@@ -13,6 +13,7 @@ import { useDocumentTitle } from "@/hooks/use-document-title"
 import { activeOperationalBranches } from "@/lib/branches/operational"
 import { getStockLotCutoverState, postOpeningStock } from "@/lib/inventory/api"
 import { notify } from "@/lib/utilities/notify"
+import { formatGodownLabel } from "@/lib/warehouse/labels"
 import {
   openingStockSchema,
   type OpeningStockValues,
@@ -115,7 +116,7 @@ export function OpeningStockPage() {
           <option value="">Choose a godown</option>
           {branches.map((branch) => (
             <option key={branch.id} value={branch.id}>
-              {branch.name}
+              {formatGodownLabel({ code: branch.code, name: branch.name })}
             </option>
           ))}
         </SelectField>

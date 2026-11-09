@@ -22,6 +22,7 @@ import {
 import { adjustmentActions, type AdjustmentStatus } from "@/lib/adjustment/rules"
 import { getStockLotCutoverState, listStockLotBalances } from "@/lib/inventory/api"
 import { notify } from "@/lib/utilities/notify"
+import { formatGodownLabel } from "@/lib/warehouse/labels"
 
 const tone: Record<AdjustmentStatus, StatusTone> = {
   draft: "neutral",
@@ -108,7 +109,7 @@ export function AdjustmentDetailPage() {
             </StatusBadge>
           </div>
           <div className="grid gap-3 rounded-2xl bg-card p-4 ring-1 ring-border md:grid-cols-2">
-            <p className="text-sm">Godown: {request.godown_name}</p>
+            <p className="text-sm">Godown: {formatGodownLabel({ name: request.godown_name })}</p>
             <p className="text-sm">Verification: <Link className="underline-offset-4 hover:underline" to={`/stock-verification/${request.verification_id}`}>{request.verification_number}</Link></p>
             <p className="text-sm">Reason: {request.reason_code}</p>
             <p className="text-sm">Photo: {request.evidence_id}</p>

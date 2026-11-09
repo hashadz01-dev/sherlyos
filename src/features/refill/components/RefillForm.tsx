@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button"
 import { activeOperationalBranches } from "@/lib/branches/operational"
 import type { RefillLineInput, RefillOptions } from "@/lib/refill/api"
 import { parseRequestedCases, validateRefillLines } from "@/lib/refill/rules"
+import { formatGodownLabel } from "@/lib/warehouse/labels"
 
 export type RefillFormValues = {
   supplierId: string
@@ -96,7 +97,7 @@ export function RefillForm({
           <option value="">Select a godown</option>
           {godowns.map((godown) => (
             <option key={godown.id} value={godown.id}>
-              {godown.code} · {godown.name}
+              {formatGodownLabel({ code: godown.code, name: godown.name })}
             </option>
           ))}
         </select>

@@ -4,6 +4,7 @@
  */
 import { getSupabaseBrowserClient } from "@/lib/supabase/client"
 import { toUserRpcMessage } from "@/lib/rpc/user-error"
+import { formatGodownLabel } from "@/lib/warehouse/labels"
 
 /** Role-level company-wide scope. Not branches.access_all and not Admin. */
 export const ACCOUNTS_COMPANY_WIDE_GODOWN_PERMISSION = "accounts.godowns.all"
@@ -33,14 +34,17 @@ export const COMPANY_WIDE_GODOWN_ACCESS_LABEL = "All godowns — Company-wide"
 
 /** Default UAT wording when Accounts has no user_branch_assignments. */
 export const MISSING_GODOWN_ASSIGNMENT_MESSAGE =
-  "You are not assigned to Godown-1. Contact an administrator to request access."
+  "You are not assigned to Godown 1. Contact an administrator to request access."
 
 /**
  * Operator-facing copy for a missing site grant.
  * Pass the known godown name only when the caller is already authorized to see it.
  */
 export function missingSiteAssignmentMessage(godownName?: string | null) {
-  const name = godownName?.trim() || "Godown-1"
+  const name = formatGodownLabel({
+    name: godownName?.trim() || "Godown 1",
+    code: godownName,
+  })
   return `You are not assigned to ${name}. Contact an administrator to request access.`
 }
 

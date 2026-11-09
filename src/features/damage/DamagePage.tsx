@@ -16,6 +16,7 @@ import { useDamageAccess } from "@/features/damage/hooks/use-damage-access"
 import { useStockLocations } from "@/features/inventory/location-options"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { getDamageDashboard } from "@/lib/damage/api"
+import { formatGodownLabel } from "@/lib/warehouse/labels"
 import { useState } from "react"
 
 export function DamagePage() {
@@ -103,7 +104,7 @@ export function DamagePage() {
             <option value="all">All authorized godowns</option>
             {(locations.branches.data ?? []).map((branch) => (
               <option key={branch.id} value={branch.id}>
-                {branch.name}
+                {formatGodownLabel({ code: branch.code, name: branch.name })}
               </option>
             ))}
           </select>

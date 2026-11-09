@@ -32,6 +32,7 @@ import {
   listStockRefillRequests,
 } from "@/lib/refill/api"
 import { utcDayEndExclusive, utcDayStart } from "@/lib/reports/format"
+import { formatGodownLabel } from "@/lib/warehouse/labels"
 
 export function RefillPage() {
   useDocumentTitle("Stock Refill")
@@ -136,7 +137,7 @@ export function RefillPage() {
                       </td>
                       <td className="px-4 py-3">{row.supplier_name}</td>
                       <td className="px-4 py-3">
-                        {row.godown_name}
+                        {formatGodownLabel({ name: row.godown_name, code: row.godown_code })}
                         {row.godown_active ? "" : " (inactive)"}
                       </td>
                       <td className="px-4 py-3">

@@ -10,6 +10,7 @@ import { useDocumentTitle } from "@/hooks/use-document-title"
 import { useAccess } from "@/lib/access/use-access"
 import { listStockAdjustments, type AdjustmentSummary } from "@/lib/adjustment/api"
 import type { AdjustmentStatus } from "@/lib/adjustment/rules"
+import { formatGodownLabel } from "@/lib/warehouse/labels"
 
 const tone: Record<AdjustmentStatus, StatusTone> = {
   draft: "neutral",
@@ -29,7 +30,7 @@ function AdjustmentCard({ row }: { row: AdjustmentSummary }) {
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="font-medium">{row.request_number}</p>
-          <p className="text-sm text-muted-foreground">{row.godown_name}</p>
+          <p className="text-sm text-muted-foreground">{formatGodownLabel({ name: row.godown_name })}</p>
         </div>
         <StatusBadge tone={tone[row.status]}>{row.status}</StatusBadge>
       </div>
@@ -123,7 +124,7 @@ export function AdjustmentsPage() {
             {rows.map((row) => (
               <tr key={row.id} className="border-b">
                 <td className="py-3 pr-3"><Link className="font-medium underline-offset-4 hover:underline" to={`/stock-adjustments/${row.id}`}>{row.request_number}</Link></td>
-                <td className="py-3 pr-3">{row.godown_name}</td>
+                <td className="py-3 pr-3">{formatGodownLabel({ name: row.godown_name })}</td>
                 <td className="py-3 pr-3">{row.verification_number}</td>
                 <td className="py-3 pr-3">{row.requested_by_name}</td>
                 <td className="py-3 pr-3">{row.exceptional ? "Exceptional" : "Ordinary"}</td>

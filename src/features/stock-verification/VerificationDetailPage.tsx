@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { useAccess } from "@/lib/access/use-access"
 import { notify } from "@/lib/utilities/notify"
+import { formatGodownLabel } from "@/lib/warehouse/labels"
 import {
   addVerificationFoundProduct,
   closeStockVerification,
@@ -120,7 +121,7 @@ function Summary({ detail }: { detail: VerificationDetail }) {
         Status <StatusBadge tone={statusTone[header.status]}>{header.status}</StatusBadge>
       </p>
       <p>Business date {header.business_date}</p>
-      <p>Godown {header.godown_name}</p>
+      <p>Godown {formatGodownLabel({ name: header.godown_name })}</p>
       <p>Started by {header.started_by_name ?? "Unknown"}</p>
       <p>
         Scope {detail.scopes.map((scope) => `${scope.zone_code}/${scope.crate_code}`).join(", ")}

@@ -25,6 +25,7 @@ import { useStockLocations } from "@/features/inventory/location-options"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { listDamageReports, type DamageReportSummary } from "@/lib/damage/api"
 import type { DamageStatus } from "@/lib/damage/rules"
+import { formatGodownLabel } from "@/lib/warehouse/labels"
 
 const emptyFilters: DamageFilterState = {
   search: "",
@@ -46,7 +47,7 @@ function ReportCard({ row }: { row: DamageReportSummary }) {
           <p className="font-medium">{row.report_number}</p>
           <p className="text-sm text-muted-foreground">
             {formatClientDamageCategory(row.scenario)} ·{" "}
-            {formatDamageScenario(row.scenario)} · {row.godown_name}
+            {formatDamageScenario(row.scenario)} · {formatGodownLabel({ name: row.godown_name })}
           </p>
         </div>
         <StatusBadge tone={damageStatusTone[row.status]}>
@@ -158,7 +159,7 @@ export function DamageReportsPage() {
         }}
         godowns={(locations.branches.data ?? []).map((branch) => ({
           id: branch.id,
-          name: branch.name,
+          name: formatGodownLabel({ code: branch.code, name: branch.name }),
         }))}
         onClear={() => {
           setFilters(emptyFilters)
@@ -218,7 +219,7 @@ export function DamageReportsPage() {
                   {formatDamageScenario(row.scenario)}
                 </td>
                 <td className="py-2 pr-3">{sourceReferenceLabel(row)}</td>
-                <td className="py-2 pr-3">{row.godown_name}</td>
+                <td className="py-2 pr-3">{formatGodownLabel({ name: row.godown_name })}</td>
                 <td className="py-2 pr-3">{row.reporter_name ?? "—"}</td>
                 <td className="py-2 pr-3">{formatDate(row.created_at)}</td>
                 <td className="py-2 pr-3">

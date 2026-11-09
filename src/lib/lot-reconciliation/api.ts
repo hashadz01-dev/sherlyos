@@ -1,6 +1,7 @@
 import { loadRows } from "@/lib/masters/api"
 import { toUserRpcMessage } from "@/lib/rpc/user-error"
 import { getSupabaseBrowserClient } from "@/lib/supabase/client"
+import { formatGodownLabel } from "@/lib/warehouse/labels"
 import type {
   ExpiryPolicy,
   LotCondition,
@@ -205,7 +206,10 @@ async function enrichList(rows: LotReconciliationListRpc[]): Promise<LotReconcil
       "name",
     )
     for (const branch of branches) {
-      godownNames.set(branch.id, `${branch.name} (${branch.code})`)
+      godownNames.set(
+        branch.id,
+        formatGodownLabel({ code: branch.code, name: branch.name }),
+      )
     }
   } catch {
     // List remains usable without names.

@@ -23,6 +23,7 @@ import {
 import { loadOrderBranches, loadOrderLineRows, loadOrderShops } from "@/lib/orders/api"
 import { formatOrderTimestamp, readableSiteLabel } from "@/lib/orders/verification"
 import { matchesSearch } from "@/lib/masters/filters"
+import { formatGodownLabel } from "@/lib/warehouse/labels"
 
 const tone: Record<DeliveryNoteStatus, StatusTone> = {
   draft: "neutral",
@@ -227,7 +228,7 @@ export function DeliveriesPage() {
               <option value="all">All godowns</option>
               {(branches.data ?? []).map((branch) => (
                 <option key={branch.id} value={branch.id}>
-                  {branch.name}
+                  {formatGodownLabel({ code: branch.code, name: branch.name })}
                 </option>
               ))}
             </FilterSelect>

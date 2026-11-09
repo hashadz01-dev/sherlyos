@@ -12,6 +12,7 @@ import {
   isDriverHandoverCopy,
   type InvoicePreviewCopy,
 } from "@/lib/invoices/rules"
+import { formatGodownLabel } from "@/lib/warehouse/labels"
 
 function asCopy(note: InvoiceNoteDetail): InvoicePreviewCopy {
   return note.copy ?? "driver"
@@ -95,7 +96,15 @@ export function buildInvoiceHandoverPdf(note: InvoiceNoteDetail): Uint8Array {
   doc.setFont("helvetica", "normal")
   doc.setFontSize(9)
   const identityLines = driver
-    ? [text(note.shop.address), note.godown ? `From godown ${note.godown.name} (${note.godown.code})` : ""]
+    ? [
+        text(note.shop.address),
+        note.godown
+          ? `From godown ${formatGodownLabel({
+              code: note.godown.code,
+              name: note.godown.name,
+            })}`
+          : "",
+      ]
     : [
         note.seller_identity?.available
           ? text(note.seller_identity.registered_address)

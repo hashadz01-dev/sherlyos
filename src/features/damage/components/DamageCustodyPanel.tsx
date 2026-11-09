@@ -15,6 +15,7 @@ import {
 } from "@/lib/damage/api"
 import { canConfirmShopReturnCustody } from "@/lib/damage/rules"
 import { notify } from "@/lib/utilities/notify"
+import { formatGodownLabel } from "@/lib/warehouse/labels"
 
 export function DamageCustodyPanel({
   report,
@@ -103,7 +104,7 @@ export function DamageCustodyPanel({
         </div>
         <div>
           <dt className="text-muted-foreground">Receiving godown</dt>
-          <dd>{report.godown_name}</dd>
+          <dd>{formatGodownLabel({ name: report.godown_name })}</dd>
         </div>
         <div>
           <dt className="text-muted-foreground">Report status</dt>

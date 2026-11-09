@@ -38,6 +38,7 @@ import {
   damageStatusTone,
   formatDamageStatus,
 } from "@/features/damage/utils/labels"
+import { formatGodownLabel } from "@/lib/warehouse/labels"
 import {
   collectSubmitBlockers,
   mapDamageMutationError,
@@ -521,7 +522,7 @@ function DamageReportEditor({
           <option value="">Select godown</option>
           {godownOptions.map((branch) => (
             <option key={branch.id} value={branch.id}>
-              {branch.name}
+              {formatGodownLabel({ code: branch.code, name: branch.name })}
             </option>
           ))}
         </select>

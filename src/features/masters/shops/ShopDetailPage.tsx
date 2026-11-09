@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react"
-import { Link, useParams, useSearchParams } from "react-router"
+import { Link, useNavigate, useParams, useSearchParams } from "react-router"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { cn } from "cn"
 import { PhoneLink } from "@/components/shared/ContactLinks"
@@ -8,7 +8,7 @@ import { LoadingBlock } from "@/components/shared/LoadingState"
 import { PageHeader } from "@/components/shared/PageHeader"
 import { StatusBadge, type StatusTone } from "@/components/shared/StatusBadge"
 import { Button } from "@/components/ui/button"
-import { FilterToolbar, SearchField } from "@/features/masters/MasterControls"
+import { ConfirmDeleteDialog, FilterToolbar, SearchField } from "@/features/masters/MasterControls"
 import {
   AssignForm,
   ShopDialog,
@@ -68,6 +68,7 @@ const TAB_LABEL: Record<ShopDetailTab, string> = {
 
 export function ShopDetailPage() {
   const { shopId = "" } = useParams()
+  const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const requested = params.get("tab") ?? "overview"
   const tab: ShopDetailTab = isShopDetailTab(requested) ? requested : "overview"
@@ -84,6 +85,7 @@ export function ShopDetailPage() {
     can("delivery_notes.acknowledge") ||
     can("operations.monitor")
   const [editing, setEditing] = useState(false)
+  const [deleteOpen, setDeleteOpen] = useState(false)
 
   const shop = useQuery({
     queryKey: shopKeys.detail(shopId),
@@ -190,6 +192,20 @@ export function ShopDetailPage() {
     onError: (error: Error) => notify.error(error.message),
   })
 
+  /** Hard delete only succeeds when the shop has no operational history. */
+  const remove = useMutation({
+    mutationFn: () => callRpc("delete_shop", { target_shop: shopId }),
+    onSuccess: async () => {
+      setDeleteOpen(false)
+      notify.success("Shop deleted")
+      await queryClient.invalidateQueries({ queryKey: ["shops"] })
+      await queryClient.invalidateQueries({ queryKey: ["shop-assignments"] })
+      await queryClient.invalidateQueries({ queryKey: ["shop-route-memberships"] })
+      navigate("/masters/shops")
+    },
+    onError: (error: Error) => notify.error(error.message),
+  })
+
   const visibleTabs = shopDetailTabs.filter((item) => {
     if (item === "orders") return canReadOrders
     if (item === "deliveries") return canReadDeliveries
@@ -235,10 +251,17 @@ export function ShopDetailPage() {
         title={row.name}
         description="Shop record, visit route, and operational history. Sales statement amounts are invoice-note previews, not tax invoices."
         action={
-          canEditShop ? (
-            <Button className="print:hidden" onClick={() => setEditing(true)}>
-              Edit shop
-            </Button>
+          canEditShop || canAssign ? (
+            <span className="print:hidden flex flex-wrap gap-2">
+              {canEditShop ? (
+                <Button onClick={() => setEditing(true)}>Edit shop</Button>
+              ) : null}
+              {canAssign ? (
+                <Button variant="destructive" onClick={() => setDeleteOpen(true)}>
+                  Delete
+                </Button>
+              ) : null}
+            </span>
           ) : null
         }
       />
@@ -302,6 +325,13 @@ export function ShopDetailPage() {
           onSave={(values) => save.mutate(values)}
         />
       ) : null}
+      <ConfirmDeleteDialog
+        open={deleteOpen}
+        name={row.name}
+        pending={remove.isPending}
+        onOpenChange={setDeleteOpen}
+        onConfirm={() => remove.mutate()}
+      />
     </section>
   )
 }

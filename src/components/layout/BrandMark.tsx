@@ -2,19 +2,53 @@ import { useEffect, useState } from "react"
 import { Link } from "react-router"
 import { cn } from "cn"
 
-const logoSrc = "/branding/sherlys-logo.png"
+/** Cache-bust after transparent crop so browsers do not keep the old opaque mark. */
+const logoSrc = "/branding/sherlys-logo.png?v=3"
+
+/**
+ * Login uses stacked `lg` so the wordmark and product name share one left edge.
+ * Shell sizes stay a compact horizontal pair.
+ */
+const sizes = {
+  compact: {
+    layout: "row" as const,
+    gap: "gap-2.5",
+    logo: "h-8 w-[5.75rem]",
+    title: "text-base",
+    subtitle: "text-xs",
+  },
+  default: {
+    layout: "row" as const,
+    gap: "gap-3",
+    logo: "h-10 w-[7.25rem]",
+    title: "text-lg",
+    subtitle: "text-xs",
+  },
+  lg: {
+    layout: "stack" as const,
+    gap: "gap-3",
+    logo: "h-14 w-[11rem] sm:h-16 sm:w-[12.5rem]",
+    title: "text-3xl sm:text-4xl",
+    subtitle: "text-sm sm:text-base",
+  },
+} as const
 
 export function BrandMark({
   compact = false,
+  size,
   tone = "light",
   onNavigate,
 }: {
   compact?: boolean
+  /** Prefer `size` for new call sites. `compact` maps to size compact. */
+  size?: keyof typeof sizes
   tone?: "light" | "dark"
   /** Closes the mobile sheet after the logo is used as a home link. */
   onNavigate?: () => void
 }) {
   const [logoReady, setLogoReady] = useState(false)
+  const scale = sizes[size ?? (compact ? "compact" : "default")]
+  const stacked = scale.layout === "stack"
 
   useEffect(() => {
     const image = new Image()
@@ -28,8 +62,9 @@ export function BrandMark({
       to="/"
       onClick={onNavigate}
       className={cn(
-        "flex min-w-0 items-center rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
-        compact ? "gap-2.5" : "gap-3",
+        "flex min-w-0 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
+        stacked ? "flex-col items-start" : "flex-row items-center",
+        scale.gap,
         tone === "light" && "focus-visible:outline-white",
       )}
     >
@@ -37,26 +72,23 @@ export function BrandMark({
         <img
           src={logoSrc}
           alt="Sherly's"
-          className={cn(
-            "rounded-xl bg-white object-contain p-1.5",
-            compact ? "h-10 w-16" : "h-14 w-24",
-          )}
+          className={cn("shrink-0 object-contain object-left", scale.logo)}
         />
       ) : null}
       <div className="min-w-0">
         <p
           className={cn(
             "font-semibold tracking-tight",
-            compact ? "text-base" : "text-lg",
+            scale.title,
             tone === "light" ? "text-white" : "text-navy",
           )}
         >
           SherlysOS
         </p>
-        {compact ? null : (
+        {compact || size === "compact" ? null : (
           <p
             className={cn(
-              "text-xs",
+              scale.subtitle,
               tone === "light" ? "text-white/60" : "text-muted-foreground",
             )}
           >

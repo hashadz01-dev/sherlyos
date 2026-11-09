@@ -24,6 +24,7 @@ import {
   formatExceptionalKind,
   formatExceptionalStatus,
 } from "@/lib/damage/rules"
+import { formatGodownLabel } from "@/lib/warehouse/labels"
 
 type ExceptionalFilterState = {
   search: string
@@ -167,7 +168,7 @@ export function DamageExceptionalApprovalsPage() {
             <option value="all">All authorized godowns</option>
             {(locations.branches.data ?? []).map((branch) => (
               <option key={branch.id} value={branch.id}>
-                {branch.name}
+                {formatGodownLabel({ code: branch.code, name: branch.name })}
               </option>
             ))}
           </select>
@@ -235,7 +236,7 @@ export function DamageExceptionalApprovalsPage() {
                 <td className="py-2 pr-3">
                   {formatDamageScenario(row.scenario)}
                 </td>
-                <td className="py-2 pr-3">{row.godown_name}</td>
+                <td className="py-2 pr-3">{formatGodownLabel({ name: row.godown_name })}</td>
                 <td className="py-2 pr-3">{formatDate(row.requested_at)}</td>
                 <td className="py-2 pr-3">{formatCases(row.total_cases ?? 0)}</td>
                 <td className="py-2 pr-3">

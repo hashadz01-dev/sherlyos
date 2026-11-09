@@ -1,4 +1,5 @@
 import { callRpc } from "@/lib/masters/api"
+import { getSupabaseBrowserClient } from "@/lib/supabase/client"
 
 export type ReceivingRefillOption = {
   id: string
@@ -63,6 +64,14 @@ export type ReceiptTransaction = {
   quantity: number
 }
 
+export type ReceiptReceivingProof = {
+  id: string
+  finalized: boolean
+  mime_type: string | null
+  uploaded_at: string
+  note?: string | null
+}
+
 export type StockReceipt = {
   id: string
   receipt_number: string
@@ -93,6 +102,7 @@ export type StockReceipt = {
   lines: ReceiptLine[]
   transactions: ReceiptTransaction[]
   audit: ReceiptAudit[]
+  receiving_proofs?: ReceiptReceivingProof[]
 }
 
 export type ReceiptSummary = {
@@ -216,4 +226,77 @@ export function classifyUnclassifiedProductForReceiving(
       new_policy: newPolicy,
     },
   )
+}
+
+function bytesToBase64(bytes: Uint8Array) {
+  let binary = ""
+  const chunk = 0x8000
+  for (let index = 0; index < bytes.length; index += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(index, index + chunk))
+  }
+  return btoa(binary)
+}
+
+/** Signed preview for finalized receiving proofs only. Never log the returned URL. */
+export async function receiptReceivingProofPreview(proofId: string) {
+  const located = await callRpc<{
+    bucket: string
+    path: string
+    mime_type: string | null
+  }>("get_receipt_receiving_proof_url", { target_proof: proofId })
+  const supabase = getSupabaseBrowserClient()
+  if (!supabase) {
+    throw new Error("Supabase is not configured.")
+  }
+  const signed = await supabase.storage
+    .from(located.bucket)
+    .createSignedUrl(located.path, 60)
+  if (signed.error || !signed.data?.signedUrl) {
+    throw new Error(signed.error?.message ?? "Receiving proof preview is unavailable.")
+  }
+  return signed.data.signedUrl
+}
+
+/**
+ * Create catalog row, upload bytes to the private bucket, then finalize through
+ * the trusted RPC. Browser upload success is never treated as finalization.
+ */
+export async function uploadReceiptReceivingProof(
+  receiptId: string,
+  file: File,
+  note: string,
+  onStatus?: (status: "uploading" | "finalizing") => void,
+) {
+  const created = await callRpc<{ id: string; bucket: string; path: string }>(
+    "create_receipt_receiving_proof_upload",
+    {
+      target_receipt: receiptId,
+      photo_note: note.trim() || null,
+    },
+  )
+  const supabase = getSupabaseBrowserClient()
+  if (!supabase) {
+    throw new Error("Supabase is not configured.")
+  }
+  onStatus?.("uploading")
+  const uploaded = await supabase.storage
+    .from(created.bucket)
+    .upload(created.path, file, { contentType: file.type, upsert: false })
+  if (uploaded.error) {
+    throw new Error(uploaded.error.message)
+  }
+  onStatus?.("finalizing")
+  const payload = new Uint8Array(await file.arrayBuffer())
+  await callRpc<null>("finalize_receipt_receiving_proof_upload", {
+    target_proof: created.id,
+    image_base64: bytesToBase64(payload),
+  })
+  return created.id
+}
+
+/** Remove a receiving proof before the receipt is posted or cancelled. */
+export function discardReceiptReceivingProof(targetProof: string) {
+  return callRpc<StockReceipt>("discard_receipt_receiving_proof", {
+    target_proof: targetProof,
+  })
 }

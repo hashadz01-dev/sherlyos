@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/shared/PageHeader"
 import { StatusBadge } from "@/components/shared/StatusBadge"
 import { Button } from "@/components/ui/button"
 import {
+  ConfirmDeleteDialog,
   ConfirmStatusDialog,
   FilterSelect,
   FilterToolbar,
@@ -47,6 +48,7 @@ export function ShopsPage() {
   const [weekdayFilter, setWeekdayFilter] = useState("all")
   const [editing, setEditing] = useState<ShopListRow | "new" | null>(null)
   const [statusTarget, setStatusTarget] = useState<ShopListRow | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<ShopListRow | null>(null)
   const canAssign = can("shops.assign")
 
   const shops = useQuery({
@@ -136,6 +138,19 @@ export function ShopsPage() {
       setStatusTarget(null)
       notify.success("Shop status updated")
       await queryClient.invalidateQueries({ queryKey: ["shops"] })
+    },
+    onError: (error: Error) => notify.error(error.message),
+  })
+
+  /** Hard delete only succeeds when the shop has no operational history. */
+  const remove = useMutation({
+    mutationFn: (shop: ShopListRow) => callRpc("delete_shop", { target_shop: shop.id }),
+    onSuccess: async () => {
+      setDeleteTarget(null)
+      notify.success("Shop deleted")
+      await queryClient.invalidateQueries({ queryKey: ["shops"] })
+      await queryClient.invalidateQueries({ queryKey: ["shop-assignments"] })
+      await queryClient.invalidateQueries({ queryKey: ["shop-route-memberships"] })
     },
     onError: (error: Error) => notify.error(error.message),
   })
@@ -276,13 +291,23 @@ export function ShopsPage() {
                             )}
                           </p>
                         </div>
-                        <span className="flex items-center gap-2">
+                        <span className="flex flex-wrap items-center gap-2">
                           <StatusBadge tone={shop.is_active ? "success" : "neutral"}>
                             {shop.is_active ? "Active" : "Inactive"}
                           </StatusBadge>
                           {canEdit(shop.id) ? (
+                            <Button variant="outline" onClick={() => setEditing(shop)}>
+                              Edit
+                            </Button>
+                          ) : null}
+                          {canEdit(shop.id) ? (
                             <Button variant="outline" onClick={() => setStatusTarget(shop)}>
                               {shop.is_active ? "Deactivate" : "Activate"}
+                            </Button>
+                          ) : null}
+                          {canAssign ? (
+                            <Button variant="destructive" onClick={() => setDeleteTarget(shop)}>
+                              Delete
                             </Button>
                           ) : null}
                         </span>
@@ -362,6 +387,17 @@ export function ShopsPage() {
         }}
         onConfirm={() => {
           if (statusTarget) toggle.mutate(statusTarget)
+        }}
+      />
+      <ConfirmDeleteDialog
+        open={Boolean(deleteTarget)}
+        name={deleteTarget?.name ?? "shop"}
+        pending={remove.isPending}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null)
+        }}
+        onConfirm={() => {
+          if (deleteTarget) remove.mutate(deleteTarget)
         }}
       />
     </section>

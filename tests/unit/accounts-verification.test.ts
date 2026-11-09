@@ -167,7 +167,7 @@ describe("verification queue helpers", () => {
   })
 
   it("never displays a raw godown UUID", () => {
-    expect(readableSiteLabel("Godown-1", "Godown")).toBe("Godown-1")
+    expect(readableSiteLabel("Godown-1", "Godown")).toBe("Godown 1")
     expect(readableSiteLabel("a5728a9c-2f50-49f0-9b80-e2c2f72667ec", "Godown")).toBe("Godown")
     expect(readableSiteLabel(undefined, "Godown")).toBe("Godown")
   })

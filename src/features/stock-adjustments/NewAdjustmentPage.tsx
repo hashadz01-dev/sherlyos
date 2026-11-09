@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { createStockAdjustment, listAdjustmentCandidates } from "@/lib/adjustment/api"
 import { reasonForQuantities } from "@/lib/adjustment/rules"
+import { formatGodownLabel } from "@/lib/warehouse/labels"
 
 export function NewAdjustmentPage() {
   useDocumentTitle("New stock adjustment")
@@ -49,7 +50,7 @@ export function NewAdjustmentPage() {
             <option value="">Select a verification</option>
             {(candidates.data ?? []).map((item) => (
               <option key={item.verification_id} value={item.verification_id}>
-                {item.verification_number} · {item.godown_name}
+                {item.verification_number} · {formatGodownLabel({ name: item.godown_name })}
               </option>
             ))}
           </select>

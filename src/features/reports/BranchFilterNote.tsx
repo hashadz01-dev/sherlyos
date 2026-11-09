@@ -3,6 +3,7 @@ import {
   partitionReportBranches,
   type ReportBranchOption,
 } from "@/lib/branches/operational"
+import { formatGodownLabel } from "@/lib/warehouse/labels"
 
 /** Approved policy: reporting includes inactive godowns; operations do not. */
 export function BranchFilterNote() {
@@ -31,7 +32,7 @@ export function ReportBranchSelect({
       <optgroup label="Active operational godowns">
         {active.map((branch) => (
           <option key={branch.id} value={branch.id}>
-            {branch.code ? `${branch.name} (${branch.code})` : branch.name}
+            {formatGodownLabel({ code: branch.code, name: branch.name })}
           </option>
         ))}
       </optgroup>
@@ -39,7 +40,8 @@ export function ReportBranchSelect({
         <optgroup label="Inactive / Historical">
           {inactive.map((branch) => (
             <option key={branch.id} value={branch.id}>
-              {branch.code ? `${branch.name} (${branch.code})` : branch.name} (inactive)
+              {formatGodownLabel({ code: branch.code, name: branch.name })}{" "}
+              (inactive)
             </option>
           ))}
         </optgroup>

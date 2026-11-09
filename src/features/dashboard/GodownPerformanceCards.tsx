@@ -2,6 +2,7 @@ import { Link } from "react-router"
 import type { DashboardBranchStock } from "@/lib/reports/api"
 import type { ReportBranchOption } from "@/lib/branches/operational"
 import { DASHBOARD_DESTINATIONS } from "@/features/dashboard/metric-map"
+import { formatGodownLabel } from "@/lib/warehouse/labels"
 
 /**
  * Per-godown snapshot cards. Utilization is omitted: configured capacity is not
@@ -43,10 +44,10 @@ export function GodownPerformanceCards({
                 className="block rounded-2xl bg-slate-50 p-4 ring-1 ring-slate-200/80 transition hover:bg-white hover:ring-slate-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
               >
                 <p className="text-sm font-semibold text-slate-900">
-                  {row.branch_name}
-                  <span className="ml-2 font-normal text-muted-foreground">
-                    {row.branch_code}
-                  </span>
+                  {formatGodownLabel({
+                    code: row.branch_code,
+                    name: row.branch_name,
+                  })}
                 </p>
                 {inactive ? (
                   <p className="mt-1 text-xs text-muted-foreground">

@@ -12,6 +12,7 @@ import { useStockLocations } from "@/features/inventory/location-options"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { useAuth } from "@/hooks/use-auth"
 import { useAccess } from "@/lib/access/use-access"
+import { formatGodownLabel } from "@/lib/warehouse/labels"
 import {
   addLotReconciliationFoundProduct,
   applyLegacyLotAttribution,
@@ -105,8 +106,12 @@ export function LotReconciliationDetailPage() {
         canAdmin: can("stock.lots.legacy.reconcile"),
       })
     : null
-  const godownName =
-    locations.branches.data?.find((branch) => branch.id === header?.godown_id)?.name ?? header?.godown_id
+  const godownRow = locations.branches.data?.find(
+    (branch) => branch.id === header?.godown_id,
+  )
+  const godownName = godownRow
+    ? formatGodownLabel({ code: godownRow.code, name: godownRow.name })
+    : (header?.godown_id ?? "Godown")
 
   return (
     <section>

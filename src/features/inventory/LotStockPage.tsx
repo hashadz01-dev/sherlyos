@@ -18,6 +18,7 @@ import { InventoryLinks } from "@/features/inventory/InventoryLinks"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { listStockLotBalances, type StockLotBalance } from "@/lib/inventory/api"
 import { matchesSearch } from "@/lib/masters/filters"
+import { formatGodownLabel } from "@/lib/warehouse/labels"
 import { useQuery } from "@tanstack/react-query"
 
 /**
@@ -36,7 +37,10 @@ export function LotStockPage() {
   const godowns = useMemo(() => {
     const rows = new Map<string, string>()
     for (const row of lots.data ?? []) {
-      rows.set(row.godown_id, row.godown_code)
+      rows.set(
+        row.godown_id,
+        formatGodownLabel({ code: row.godown_code }),
+      )
     }
     return [...rows.entries()]
   }, [lots.data])
@@ -150,7 +154,7 @@ function LotBalanceRow({ row }: { row: StockLotBalance }) {
         {row.product_name}
         <span className="ml-2 text-muted-foreground">{row.product_sku}</span>
       </RecordCell>
-      <RecordCell>{row.godown_code}</RecordCell>
+      <RecordCell>{formatGodownLabel({ code: row.godown_code })}</RecordCell>
       <RecordCell>{row.crate_code}</RecordCell>
       <RecordCell className="text-right font-medium tabular-nums">{row.quantity}</RecordCell>
     </RecordRow>

@@ -158,7 +158,7 @@ describe("DN waiting queue states", () => {
     expect(await screen.findByRole("heading", { name: "Verified Orders Awaiting Delivery Note" })).toBeInTheDocument()
     expect(await screen.findByText("SO-20261030-000025")).toBeInTheDocument()
     expect(screen.getAllByText(/Haritha Thevara/).length).toBeGreaterThan(0)
-    expect(screen.getAllByText(/Godown-1/).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/Godown 1/).length).toBeGreaterThan(0)
     expect(await screen.findByText("2")).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "Create Delivery Note" })).toHaveAttribute(
       "href",

@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/shared/PageHeader"
 import { StatusBadge } from "@/components/shared/StatusBadge"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { formatCases, formatPercent } from "@/lib/warehouse/capacity"
+import { formatGodownLabel } from "@/lib/warehouse/labels"
 import { matchTargetZone, plannedCrateCode, zonePreviewCratePath } from "@/lib/warehouse/layout"
 import { buildCrateBoard } from "@/lib/warehouse/model"
 import {
@@ -52,7 +53,12 @@ export function ZoneCratesPage() {
         items={[
           { label: "Godowns", to: "/godowns" },
           {
-            label: board?.godown?.name ?? "Godown",
+            label: board?.godown
+              ? formatGodownLabel({
+                  code: board.godown.code,
+                  name: board.godown.name,
+                })
+              : "Godown",
             to: zonesPath,
           },
           { label: board?.zone?.name ?? "Zone" },

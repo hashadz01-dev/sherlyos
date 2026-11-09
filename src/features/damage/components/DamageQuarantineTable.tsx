@@ -8,6 +8,7 @@ import {
   formatIsolationClass,
 } from "@/features/damage/utils/labels"
 import type { DamageQuarantineRow } from "@/lib/damage/api"
+import { formatGodownLabel } from "@/lib/warehouse/labels"
 
 export function DamageQuarantineTable({
   rows,
@@ -44,7 +45,7 @@ export function DamageQuarantineTable({
           {rows.map((row) => (
             <tr key={row.hold_id} className="border-b last:border-0">
               <td className="py-2 pr-3">
-                {row.godown_name}
+                {formatGodownLabel({ name: row.godown_name })}
                 {row.godown_active ? "" : " (inactive)"}
               </td>
               <td className="py-2 pr-3">{row.zone_code ?? "—"}</td>

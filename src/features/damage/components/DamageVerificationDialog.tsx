@@ -2,6 +2,7 @@ import { AppModal } from "@/components/shared/AppModal"
 import { Button } from "@/components/ui/button"
 import { formatCases } from "@/features/damage/utils/labels"
 import type { DamageReportDetail } from "@/lib/damage/api"
+import { formatGodownLabel } from "@/lib/warehouse/labels"
 
 export function DamageVerificationDialog({
   report,
@@ -56,7 +57,7 @@ export function DamageVerificationDialog({
         </div>
         <div>
           <dt className="text-muted-foreground">Godown</dt>
-          <dd>{report.godown_name}</dd>
+          <dd>{formatGodownLabel({ name: report.godown_name })}</dd>
         </div>
         <div>
           <dt className="text-muted-foreground">Reported quantity</dt>

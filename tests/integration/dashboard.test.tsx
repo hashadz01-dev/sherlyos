@@ -163,7 +163,7 @@ describe("dashboard", () => {
       screen.getByText(/include inactive godown stock/i),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole("option", { name: "Closed godown (G0) (inactive)" }),
+      screen.getByRole("option", { name: "Closed godown (inactive)" }),
     ).toBeInTheDocument()
     expect(screen.getByRole("heading", { name: "Stock Distribution" })).toBeInTheDocument()
     expect(screen.queryByText("Orders Today")).not.toBeInTheDocument()
@@ -226,7 +226,7 @@ describe("dashboard", () => {
 
     expect((await screen.findAllByText("Submitted")).length).toBeGreaterThan(0)
     expect(
-      screen.queryByText(/You are not assigned to Godown-1/i),
+      screen.queryByText(/You are not assigned to Godown 1/i),
     ).not.toBeInTheDocument()
     expect(
       screen.getByRole("link", { name: "Open Verified orders" }),

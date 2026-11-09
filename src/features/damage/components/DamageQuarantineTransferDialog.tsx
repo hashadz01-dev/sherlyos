@@ -2,6 +2,7 @@ import { AppModal } from "@/components/shared/AppModal"
 import { Button } from "@/components/ui/button"
 import { formatCases } from "@/features/damage/utils/labels"
 import type { DamageReportDetail } from "@/lib/damage/api"
+import { formatGodownLabel } from "@/lib/warehouse/labels"
 
 export function DamageQuarantineTransferDialog({
   report,
@@ -57,7 +58,7 @@ export function DamageQuarantineTransferDialog({
         <div>
           <dt className="text-muted-foreground">Destination</dt>
           <dd>
-            Authorized quarantine crate at {report.godown_name}. The crate is
+            Authorized quarantine crate at {formatGodownLabel({ name: report.godown_name })}. The crate is
             selected by the backend.
           </dd>
         </div>

@@ -22,6 +22,7 @@ import {
   transferStockSchema,
   type TransferStockValues,
 } from "@/lib/validations/inventory"
+import { formatGodownLabel } from "@/lib/warehouse/labels"
 
 const emptyValues: TransferStockValues = {
   branchId: "",
@@ -166,7 +167,7 @@ export function TransfersPage() {
           <option value="">Choose a godown</option>
           {branches.map((branch) => (
             <option key={branch.id} value={branch.id}>
-              {branch.name}
+              {formatGodownLabel({ code: branch.code, name: branch.name })}
             </option>
           ))}
         </SelectField>

@@ -1,6 +1,10 @@
 import type { AvailabilitySnapshot } from "@/lib/orders/availability"
 import { matchesSearch } from "@/lib/masters/filters"
 import type { StatusTone } from "@/components/shared/StatusBadge"
+import {
+  formatGodownLabel,
+  isNumberedGodownLabel,
+} from "@/lib/warehouse/labels"
 
 /** Queue row shape from list_orders. Case totals are joined separately. */
 export type QueueOrder = {
@@ -201,11 +205,17 @@ const UUID_SHAPE =
 
 /**
  * Show a human site name. Never fall back to a raw UUID when the catalog
- * row is missing from the current RLS scope.
+ * row is missing from the current RLS scope. Numbered godown titles such as
+ * Godown-1 / gd_1 become “Godown 1”.
  */
 export function readableSiteLabel(name: string | null | undefined, fallback: string) {
   const trimmed = name?.trim() ?? ""
-  if (trimmed && !UUID_SHAPE.test(trimmed)) return trimmed
+  if (trimmed && !UUID_SHAPE.test(trimmed)) {
+    if (isNumberedGodownLabel(trimmed)) {
+      return formatGodownLabel({ name: trimmed, code: trimmed })
+    }
+    return trimmed
+  }
   return fallback
 }
 

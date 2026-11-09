@@ -17,6 +17,7 @@ import { InventoryLinks } from "@/features/inventory/InventoryLinks"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { listStockBalances, type StockBalance } from "@/lib/inventory/api"
 import { matchesSearch } from "@/lib/masters/filters"
+import { formatGodownLabel } from "@/lib/warehouse/labels"
 import { useQuery } from "@tanstack/react-query"
 
 export function InventoryPage() {
@@ -31,7 +32,10 @@ export function InventoryPage() {
   const godowns = useMemo(() => {
     const rows = new Map<string, string>()
     for (const row of balances.data ?? []) {
-      rows.set(row.godown_id, `${row.godown_name} (${row.godown_code})`)
+      rows.set(
+        row.godown_id,
+        formatGodownLabel({ code: row.godown_code, name: row.godown_name }),
+      )
     }
     return [...rows.entries()]
   }, [balances.data])
@@ -124,7 +128,9 @@ export function InventoryPage() {
 function BalanceRow({ row }: { row: StockBalance }) {
   return (
     <RecordRow>
-      <RecordCell>{row.godown_name}</RecordCell>
+      <RecordCell>
+        {formatGodownLabel({ code: row.godown_code, name: row.godown_name })}
+      </RecordCell>
       <RecordCell>
         {row.zone_code}
         <span className="ml-2 text-muted-foreground">{row.zone_name}</span>

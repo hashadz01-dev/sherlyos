@@ -24,6 +24,7 @@ import {
   damageHoldStatuses,
   damageScenarios,
 } from "@/lib/damage/rules"
+import { formatGodownLabel } from "@/lib/warehouse/labels"
 
 type QuarantineFilters = {
   godownId: string
@@ -120,7 +121,7 @@ export function DamageQuarantinePage() {
             <option value="all">All authorized godowns</option>
             {(locations.branches.data ?? []).map((branch) => (
               <option key={branch.id} value={branch.id}>
-                {branch.name}
+                {formatGodownLabel({ code: branch.code, name: branch.name })}
                 {branch.is_active ? "" : " (inactive)"}
               </option>
             ))}

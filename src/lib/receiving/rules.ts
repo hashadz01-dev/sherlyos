@@ -8,6 +8,24 @@ export const receiptStatuses = [
 
 export type ReceiptStatus = (typeof receiptStatuses)[number]
 
+/** Private bucket limits for stock-receipt-receiving-proofs. */
+export const receiptReceivingProofMaxBytes = 10 * 1024 * 1024
+export const receiptReceivingProofMimeTypes = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+] as const
+export const receiptReceivingProofMaxCount = 5
+
+export function isSupportedReceiptReceivingProofMime(mime: string) {
+  return (receiptReceivingProofMimeTypes as readonly string[]).includes(mime)
+}
+
+/** Proofs can change while the receipt is still open for receiving work. */
+export function canEditReceiptReceivingProofs(status: ReceiptStatus) {
+  return status === "draft" || status === "submitted" || status === "held"
+}
+
 export type ReceiptLineInput = {
   documentCases: number
   countedCases: number

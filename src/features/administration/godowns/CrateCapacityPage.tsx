@@ -6,6 +6,7 @@ import { LoadingBlock } from "@/components/shared/LoadingState"
 import { PageHeader } from "@/components/shared/PageHeader"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { formatCases, formatPercent } from "@/lib/warehouse/capacity"
+import { formatGodownLabel } from "@/lib/warehouse/labels"
 import { buildCrateDetail } from "@/lib/warehouse/model"
 import {
   crateCapacityPath,
@@ -59,7 +60,12 @@ export function CrateCapacityPage() {
         items={[
           { label: "Godowns", to: "/godowns" },
           {
-            label: detail?.godown.name ?? "Godown",
+            label: detail?.godown
+              ? formatGodownLabel({
+                  code: detail.godown.code,
+                  name: detail.godown.name,
+                })
+              : "Godown",
             to: godown ? godownZonesPath(godown, godowns) : `/godowns/${godownId}/zones`,
           },
           {
@@ -163,7 +169,10 @@ export function CrateCapacityPage() {
             slot={slot}
             crateCode={detail.crate.code}
             zoneName={detail.zone.name}
-            godownName={detail.godown.name}
+            godownName={formatGodownLabel({
+              code: detail.godown.code,
+              name: detail.godown.name,
+            })}
             products={detail.products}
             lots={detail.lots}
             quarantine={detail.quarantine}

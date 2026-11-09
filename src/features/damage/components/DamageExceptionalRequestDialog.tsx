@@ -2,6 +2,7 @@ import { AppModal } from "@/components/shared/AppModal"
 import { Button } from "@/components/ui/button"
 import { formatCases } from "@/features/damage/utils/labels"
 import type { DamageReportDetail } from "@/lib/damage/api"
+import { formatGodownLabel } from "@/lib/warehouse/labels"
 import {
   exceptionalDispositionKinds,
   formatExceptionalKind,
@@ -67,7 +68,7 @@ export function DamageExceptionalRequestDialog({
         </div>
         <div>
           <dt className="text-muted-foreground">Godown</dt>
-          <dd>{report.godown_name}</dd>
+          <dd>{formatGodownLabel({ name: report.godown_name })}</dd>
         </div>
         <div>
           <dt className="text-muted-foreground">Remaining isolated</dt>

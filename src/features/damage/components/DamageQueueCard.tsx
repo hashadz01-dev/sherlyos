@@ -8,6 +8,7 @@ import {
   formatDate,
 } from "@/features/damage/utils/labels"
 import type { DamageQueueItem } from "@/lib/damage/api"
+import { formatGodownLabel } from "@/lib/warehouse/labels"
 import {
   formatExceptionalStatus,
   type DamageStatus,
@@ -54,7 +55,7 @@ export function DamageQueueCard({
                 <div className="min-w-0">
                   <p className="truncate font-medium">{item.report_number}</p>
                   <p className="truncate text-xs text-muted-foreground">
-                    {formatDamageScenario(item.scenario)} · {item.godown_name}
+                    {formatDamageScenario(item.scenario)} · {formatGodownLabel({ name: item.godown_name })}
                   </p>
                   <p className="text-xs text-muted-foreground">
                     {formatDate(item.created_at)}

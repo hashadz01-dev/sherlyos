@@ -25,6 +25,7 @@ import {
   listDamageReports,
   type DamageReportSummary,
 } from "@/lib/damage/api"
+import { formatGodownLabel } from "@/lib/warehouse/labels"
 import {
   formatVerificationQueueState,
   verificationQueueState,
@@ -121,7 +122,7 @@ export function DamageVerificationPage() {
         }}
         godowns={(locations.branches.data ?? []).map((branch) => ({
           id: branch.id,
-          name: branch.name,
+          name: formatGodownLabel({ code: branch.code, name: branch.name }),
         }))}
         onClear={() => {
           setFilters(emptyFilters)
@@ -179,7 +180,7 @@ export function DamageVerificationPage() {
                 </td>
                 <td className="py-2 pr-3">{sourceReferenceLabel(row)}</td>
                 <td className="py-2 pr-3">
-                  {row.godown_name}
+                  {formatGodownLabel({ name: row.godown_name })}
                   {row.godown_active === false ? " (inactive)" : ""}
                 </td>
                 <td className="py-2 pr-3">{row.reporter_name ?? "—"}</td>

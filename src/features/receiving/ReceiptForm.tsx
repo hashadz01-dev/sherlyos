@@ -7,6 +7,7 @@ import { getStockRefillReceivingReconciliation } from "@/lib/refill/api"
 import type { ReceivingOptions } from "@/lib/receiving/api"
 import { acceptedCases } from "@/lib/receiving/rules"
 import { receiptFormSchema, type ReceiptFormValues } from "@/lib/validations/receiving"
+import { formatGodownLabel } from "@/lib/warehouse/labels"
 import {
   emptyReceiptLine,
   type ReceiptDraft,
@@ -117,7 +118,7 @@ export function ReceiptForm({
           <option value="">Unlinked receiving</option>
           {refillRequests.map((request) => (
             <option key={request.id} value={request.id}>
-              {request.request_number} · {request.supplier_name} · {request.godown_name}
+              {request.request_number} · {request.supplier_name} · {formatGodownLabel({ name: request.godown_name })}
             </option>
           ))}
         </SelectField>

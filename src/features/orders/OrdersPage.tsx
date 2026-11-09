@@ -32,6 +32,7 @@ import {
   verificationStatusTone,
   type OrderWorkflowMode,
 } from "@/lib/orders/verification"
+import { formatGodownLabel } from "@/lib/warehouse/labels"
 
 function OrdersQueue({ mode }: { mode: OrderWorkflowMode }) {
   const isVerification = mode === "verification"
@@ -141,7 +142,7 @@ function OrdersQueue({ mode }: { mode: OrderWorkflowMode }) {
               <option value="all">All godowns</option>
               {(branches.data ?? []).map((branch) => (
                 <option key={branch.id} value={branch.id}>
-                  {branch.name}
+                  {formatGodownLabel({ code: branch.code, name: branch.name })}
                 </option>
               ))}
             </FilterSelect>

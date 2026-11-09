@@ -109,7 +109,7 @@ describe("order verification queue", () => {
     renderQueue()
 
     expect(await screen.findByText("No orders in verification")).toBeInTheDocument()
-    expect(screen.queryByText(/You are not assigned to Godown-1/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/You are not assigned to Godown 1/i)).not.toBeInTheDocument()
   })
 
   it("lists a previously verified order on the default verification queue", async () => {

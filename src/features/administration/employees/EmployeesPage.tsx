@@ -15,6 +15,7 @@ import { useAccess } from "@/lib/access/use-access"
 import { fetchAllRows } from "@/lib/supabase/fetch-all"
 import { getSupabaseBrowserClient } from "@/lib/supabase/client"
 import { notify } from "@/lib/utilities/notify"
+import { formatGodownLabel } from "@/lib/warehouse/labels"
 
 type Profile = {
   id: string
@@ -154,7 +155,9 @@ export function EmployeesPage() {
   const selectedGodownAccess = selected
     ? describeEmployeeGodownAccess({
         roleCodes: selected.roles.map((role) => role.code),
-        assignedBranchNames: selected.branches.map((branch) => branch.name),
+        assignedBranchNames: selected.branches.map((branch) =>
+          formatGodownLabel({ code: branch.code, name: branch.name }),
+        ),
       })
     : null
   const filtered = useMemo(() => {
@@ -167,10 +170,14 @@ export function EmployeesPage() {
         employee.full_name,
         employee.employee_code ?? "",
         ...employee.roles.map((role) => role.name),
-        ...employee.branches.map((branch) => branch.name),
+        ...employee.branches.map((branch) =>
+          formatGodownLabel({ code: branch.code, name: branch.name }),
+        ),
         describeEmployeeGodownAccess({
           roleCodes: employee.roles.map((role) => role.code),
-          assignedBranchNames: employee.branches.map((branch) => branch.name),
+          assignedBranchNames: employee.branches.map((branch) =>
+            formatGodownLabel({ code: branch.code, name: branch.name }),
+          ),
         }).accessLabel,
       ]
         .join(" ")
@@ -369,7 +376,10 @@ export function EmployeesPage() {
                   <option value="">Choose a godown</option>
                   {(directory.data?.branches ?? []).map((branch) => (
                     <option key={branch.id} value={branch.id}>
-                      {branch.name}
+                      {formatGodownLabel({
+                        code: branch.code,
+                        name: branch.name,
+                      })}
                     </option>
                   ))}
                 </select>

@@ -11,6 +11,7 @@ import { useReportBranchFilter } from "@/features/reports/use-report-branch-filt
 import { useAuth } from "@/hooks/use-auth"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { listInventoryReport, reportKeys } from "@/lib/reports/api"
+import { formatGodownLabel } from "@/lib/warehouse/labels"
 
 export function InventoryReportPage() {
   useDocumentTitle("Inventory report")
@@ -81,7 +82,12 @@ export function InventoryReportPage() {
         >
           {report.data.rows.map((row) => (
             <tr key={row.row_key} className="border-t border-slate-100">
-              <td className="px-4 py-3">{row.branch_name}</td>
+              <td className="px-4 py-3">
+                {formatGodownLabel({
+                  code: row.branch_code,
+                  name: row.branch_name,
+                })}
+              </td>
               <td className="px-4 py-3">{row.zone_code ?? "—"}</td>
               <td className="px-4 py-3">{row.crate_code ?? "—"}</td>
               <td className="px-4 py-3">

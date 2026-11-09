@@ -33,6 +33,7 @@ import {
   isValidDecisionReason,
   refillMutationIdempotencyKey,
 } from "@/lib/refill/rules"
+import { formatGodownLabel } from "@/lib/warehouse/labels"
 
 export function RefillDetailPage() {
   const { requestId = "" } = useParams()
@@ -233,7 +234,10 @@ export function RefillDetailPage() {
             <div>
               <dt className="text-muted-foreground">Destination godown</dt>
               <dd>
-                {request.godown_code} · {request.godown_name}
+                {formatGodownLabel({
+                  code: request.godown_code,
+                  name: request.godown_name,
+                })}
                 {request.godown_active ? "" : " (inactive)"}
               </dd>
             </div>

@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/shared/PageHeader"
 import { StatusBadge } from "@/components/shared/StatusBadge"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { formatCases, formatPercent } from "@/lib/warehouse/capacity"
+import { formatGodownLabel } from "@/lib/warehouse/labels"
 import { plannedZonePath } from "@/lib/warehouse/layout"
 import { buildZoneBoard } from "@/lib/warehouse/model"
 import { godownZonesPath, locationSegment, matchLocation, zoneCratesPath } from "@/lib/warehouse/paths"
@@ -39,11 +40,25 @@ export function GodownZonesPage() {
       <WarehouseBreadcrumbs
         items={[
           { label: "Godowns", to: "/godowns" },
-          { label: board?.godown?.name ?? "Godown" },
+          {
+            label: board?.godown
+              ? formatGodownLabel({
+                  code: board.godown.code,
+                  name: board.godown.name,
+                })
+              : "Godown",
+          },
         ]}
       />
       <PageHeader
-        title={board?.godown?.name ?? "Godown zones"}
+        title={
+          board?.godown
+            ? formatGodownLabel({
+                code: board.godown.code,
+                name: board.godown.name,
+              })
+            : "Godown zones"
+        }
         description="Zones A–E are the planned normal layout. Zone F is the planned quarantine layout. Locations that already exist under other codes stay listed separately."
         action={<WarehouseBackLink to="/godowns" label="Back to godowns" />}
       />
@@ -72,7 +87,12 @@ export function GodownZonesPage() {
           <StatusBadge tone={board.godown.is_active ? "success" : "neutral"}>
             {board.godown.is_active ? "Active" : "Inactive"}
           </StatusBadge>
-          <span className="text-sm text-muted-foreground">{board.godown.code}</span>
+          <span className="text-sm text-muted-foreground">
+            {formatGodownLabel({
+              code: board.godown.code,
+              name: board.godown.name,
+            })}
+          </span>
         </div>
       ) : null}
       <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">

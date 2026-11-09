@@ -2,6 +2,7 @@ import { AppModal } from "@/components/shared/AppModal"
 import { Button } from "@/components/ui/button"
 import { formatCases } from "@/features/damage/utils/labels"
 import type { DamageReportDetail } from "@/lib/damage/api"
+import { formatGodownLabel } from "@/lib/warehouse/labels"
 
 export function DamageCustodyConfirmDialog({
   report,
@@ -75,7 +76,7 @@ export function DamageCustodyConfirmDialog({
         </div>
         <div>
           <dt className="text-muted-foreground">Receiving godown</dt>
-          <dd>{report.godown_name}</dd>
+          <dd>{formatGodownLabel({ name: report.godown_name })}</dd>
         </div>
       </dl>
     </AppModal>

@@ -16,6 +16,7 @@ import {
 } from "@/lib/damage/api"
 import { collectOrdinaryWriteoffBlockers } from "@/lib/damage/rules"
 import { notify } from "@/lib/utilities/notify"
+import { formatGodownLabel } from "@/lib/warehouse/labels"
 
 function newWriteoffKey() {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
@@ -53,7 +54,8 @@ export function DamageOrdinaryWriteoffPanel({
     remainingHolds
       .map((hold) => hold.crate_code)
       .filter(Boolean)
-      .join(", ") || report.godown_name
+      .join(", ") ||
+      formatGodownLabel({ name: report.godown_name })
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)

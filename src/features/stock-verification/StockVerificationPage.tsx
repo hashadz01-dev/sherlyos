@@ -13,6 +13,7 @@ import { useAccess } from "@/lib/access/use-access"
 import { matchesSearch } from "@/lib/masters/filters"
 import { listStockVerifications, type VerificationSummary } from "@/lib/verification/api"
 import { missingVerificationNotice, type VerificationStatus } from "@/lib/verification/rules"
+import { formatGodownLabel } from "@/lib/warehouse/labels"
 
 const statusTone: Record<VerificationStatus, StatusTone> = {
   draft: "neutral",
@@ -37,7 +38,14 @@ export function StockVerificationPage() {
   const rows = verifications.data?.verifications ?? []
   const indicators = verifications.data?.indicators ?? []
   const missingNotice = missingVerificationNotice(indicators)
-  const godowns = [...new Map(rows.map((row) => [row.godown_id, row.godown_name])).entries()]
+  const godowns = [
+    ...new Map(
+      rows.map((row) => [
+        row.godown_id,
+        formatGodownLabel({ name: row.godown_name }),
+      ]),
+    ).entries(),
+  ]
   const visible = rows.filter((row) => {
     if (status !== "all" && row.status !== status) return false
     if (godownId !== "all" && row.godown_id !== godownId) return false
@@ -141,7 +149,7 @@ export function StockVerificationPage() {
                     </Link>
                     <StatusBadge tone={statusTone[row.status]}>{row.status}</StatusBadge>
                   </div>
-                  <p>{row.business_date} · {row.godown_name}</p>
+                  <p>{row.business_date} · {formatGodownLabel({ name: row.godown_name })}</p>
                   <p>{row.scope_codes || `${row.crate_count} crates`}</p>
                   <p>
                     {row.counted_count}/{row.line_count} counted · {row.discrepancy_count} discrepancies
@@ -188,7 +196,7 @@ function VerificationRow({ row }: { row: VerificationSummary }) {
         </Link>
       </td>
       <td className="px-4 py-3">{row.business_date}</td>
-      <td className="px-4 py-3">{row.godown_name}</td>
+      <td className="px-4 py-3">{formatGodownLabel({ name: row.godown_name })}</td>
       <td className="px-4 py-3">
         <StatusBadge tone={statusTone[row.status]}>{row.status}</StatusBadge>
       </td>

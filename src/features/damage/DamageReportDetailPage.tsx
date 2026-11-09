@@ -31,6 +31,7 @@ import {
 } from "@/features/damage/utils/labels"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { getDamageReport } from "@/lib/damage/api"
+import { formatGodownLabel } from "@/lib/warehouse/labels"
 
 function DetailSection({
   title,
@@ -130,7 +131,7 @@ export function DamageReportDetailPage() {
                 </div>
                 <div>
                   <dt className="text-muted-foreground">Godown</dt>
-                  <dd>{report.godown_name}</dd>
+                  <dd>{formatGodownLabel({ name: report.godown_name })}</dd>
                 </div>
                 <div>
                   <dt className="text-muted-foreground">Reporter</dt>

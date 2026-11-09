@@ -1,8 +1,12 @@
+/**
+ * Delivery-note detail: compact workflow actions + embedded invoice-style DELIVERY NOTE.
+ * Company-identity config warnings and history dumps stay off the main document view.
+ */
 import { useState } from "react"
 import { Link, useParams } from "react-router"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { DeliveryNoteDocument } from "@/features/delivery-notes/DeliveryNoteDocument"
 import { AppModal } from "@/components/shared/AppModal"
-import { PhoneLink } from "@/components/shared/ContactLinks"
 import { LoadingBlock } from "@/components/shared/LoadingState"
 import { PageHeader } from "@/components/shared/PageHeader"
 import { StatusBadge, type StatusTone } from "@/components/shared/StatusBadge"
@@ -18,6 +22,11 @@ import {
   voidDeliveryNote,
   type DeliveryNoteStatus,
 } from "@/lib/delivery-notes/api"
+import {
+  listShopTaxIdentities,
+  listStatutorySellerIdentities,
+  statutoryKeys,
+} from "@/lib/statutory/api"
 
 const tone: Record<DeliveryNoteStatus, StatusTone> = {
   draft: "neutral",
@@ -25,11 +34,6 @@ const tone: Record<DeliveryNoteStatus, StatusTone> = {
   sent: "warning",
   acknowledged: "success",
   voided: "danger",
-}
-
-function formatStamp(value: string | null | undefined) {
-  if (!value) return "—"
-  return value.slice(0, 19).replace("T", " ")
 }
 
 export function DeliveryNoteDetailPage() {
@@ -56,9 +60,31 @@ export function DeliveryNoteDetailPage() {
       can("delivery_notes.acknowledge") ||
       can("operations.monitor"),
   })
+  const sellers = useQuery({
+    queryKey: statutoryKeys.sellers,
+    queryFn: listStatutorySellerIdentities,
+  })
+  const shopTax = useQuery({
+    queryKey: detail.data?.shop.id
+      ? statutoryKeys.shops(detail.data.shop.id)
+      : ["statutory-shop-tax", "none"],
+    queryFn: () => listShopTaxIdentities(detail.data?.shop.id),
+    enabled: Boolean(detail.data?.shop.id),
+  })
 
   const note = detail.data?.delivery_note
   useDocumentTitle(note ? note.delivery_note_number : "Delivery note")
+
+  const seller =
+    sellers.data?.find((row) => row.status === "verified") ??
+    sellers.data?.find((row) => row.status === "submitted") ??
+    sellers.data?.[0] ??
+    null
+  const shopTaxRow =
+    shopTax.data?.find((row) => row.status === "verified") ??
+    shopTax.data?.find((row) => row.status === "submitted") ??
+    shopTax.data?.[0] ??
+    null
 
   const canIssue = can("delivery_notes.issue")
   const canAcknowledge = can("delivery_notes.acknowledge")
@@ -67,16 +93,13 @@ export function DeliveryNoteDetailPage() {
   const canAck = canAcknowledge && note?.status === "sent"
   const canVoid =
     canIssue && note != null && ["draft", "generated", "sent"].includes(note.status)
-  const canOpenPrint = note != null && ["generated", "sent", "acknowledged"].includes(note.status)
-  const totalCases = (detail.data?.lines ?? []).reduce(
-    (sum, line) => sum + line.requested_cases,
-    0,
-  )
+  const canPrint = note != null && ["generated", "sent", "acknowledged"].includes(note.status)
 
   async function refresh() {
     await queryClient.invalidateQueries({ queryKey: ["delivery-notes"] })
     await queryClient.invalidateQueries({ queryKey: ["delivery-note", noteId] })
     await queryClient.invalidateQueries({ queryKey: ["verified-orders-without-dn"] })
+    await queryClient.invalidateQueries({ queryKey: ["company-print-identity"] })
   }
 
   const generate = useMutation({
@@ -160,152 +183,77 @@ export function DeliveryNoteDetailPage() {
     generate.isPending || send.isPending || acknowledge.isPending || voidNote.isPending
 
   return (
-    <section className="min-w-0">
-      <PageHeader
-        title={note?.delivery_note_number ?? "Delivery note"}
-        description="Draft, generate, send, acknowledge, void, or open the printable view. Acknowledgement is paperwork only and does not change stock. Packing cannot start until this note is acknowledged."
-        action={
-          <Button asChild variant="outline">
-            <Link to="/deliveries">Back</Link>
-          </Button>
-        }
-      />
+    <section className="delivery-note min-w-0">
+      <div className="print:hidden">
+        <PageHeader
+          title={note?.delivery_note_number ?? "Delivery note"}
+          description={
+            note && detail.data
+              ? `${detail.data.shop.name} · ${detail.data.order.order_number}`
+              : "Delivery note"
+          }
+          action={
+            <div className="flex flex-wrap gap-2">
+              <Button asChild variant="outline">
+                <Link to="/deliveries">Back</Link>
+              </Button>
+              {canPrint ? (
+                <Button type="button" onClick={() => window.print()}>
+                  Print
+                </Button>
+              ) : null}
+            </div>
+          }
+        />
+      </div>
 
       {detail.isLoading ? <LoadingBlock label="Loading delivery note" /> : null}
       {detail.error ? (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="text-sm text-destructive print:hidden">
           {detail.error.message}
         </p>
       ) : null}
 
       {note && detail.data ? (
-        <div className="grid gap-6">
-          <div className="flex flex-wrap items-center gap-3">
-            <StatusBadge tone={tone[note.status]}>{note.status}</StatusBadge>
-            <p className="text-sm text-muted-foreground">Version {note.version}</p>
-          </div>
-
-          <dl className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <dt className="text-sm text-muted-foreground">Order</dt>
-              <dd>
-                <Link className="underline" to={`/orders/${detail.data.order.id}`}>
-                  {detail.data.order.order_number}
-                </Link>
-              </dd>
-            </div>
-            <div>
-              <dt className="text-sm text-muted-foreground">Shop</dt>
-              <dd>{detail.data.shop.name}</dd>
-            </div>
-            <div>
-              <dt className="text-sm text-muted-foreground">Phone</dt>
-              <dd>
-                <PhoneLink value={detail.data.shop.phone} empty="—" />
-              </dd>
-            </div>
-            <div>
-              <dt className="text-sm text-muted-foreground">Address</dt>
-              <dd>{detail.data.shop.address ?? "—"}</dd>
-            </div>
-            <div>
-              <dt className="text-sm text-muted-foreground">Godown</dt>
-              <dd>
-                {detail.data.godown.name} ({detail.data.godown.code})
-              </dd>
-            </div>
-            <div>
-              <dt className="text-sm text-muted-foreground">Total cases</dt>
-              <dd>{totalCases}</dd>
-            </div>
-            <div>
-              <dt className="text-sm text-muted-foreground">Sent</dt>
-              <dd>{formatStamp(note.sent_at)}</dd>
-            </div>
-            <div>
-              <dt className="text-sm text-muted-foreground">Acknowledged</dt>
-              <dd>{formatStamp(note.acknowledged_at)}</dd>
-            </div>
-            {note.void_reason ? (
-              <div className="sm:col-span-2">
-                <dt className="text-sm text-muted-foreground">Void reason</dt>
-                <dd>{note.void_reason}</dd>
+        <div className="grid gap-4">
+          <div className="rounded-2xl bg-white p-4 ring-1 ring-slate-200/80 print:hidden">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-3">
+                <StatusBadge tone={tone[note.status]}>{note.status}</StatusBadge>
+                <p className="text-sm text-muted-foreground">Version {note.version}</p>
               </div>
-            ) : null}
-          </dl>
-
-          <div>
-            <h2 className="mb-2 text-sm font-medium">Lines</h2>
-            <ul className="grid gap-2">
-              {detail.data.lines.map((line) => (
-                <li
-                  key={line.id}
-                  className="flex items-center justify-between gap-3 rounded-2xl bg-card px-4 py-3 text-sm ring-1 ring-border"
-                >
-                  <span>
-                    {line.sku} · {line.product_name}
-                  </span>
-                  <span>{line.requested_cases} cases</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {actionSuccess ? (
-            <p role="status" className="text-sm text-emerald-700">
-              {actionSuccess}
-            </p>
-          ) : null}
-          {actionError ? (
-            <p role="alert" className="text-sm text-destructive">
-              {actionError}
-            </p>
-          ) : null}
-
-          <div className="grid gap-4">
-            {canGenerate ? (
-              <Button onClick={() => generate.mutate()} disabled={pending} className="w-full sm:w-auto">
-                Generate delivery note
-              </Button>
-            ) : null}
-
-            {canSend ? (
-              <Button
-                onClick={() => setSendOpen(true)}
-                disabled={pending}
-                className="w-full sm:w-auto"
-              >
-                Send to godown
-              </Button>
-            ) : null}
-
-            {canAck ? (
-              <Button
-                onClick={() => setAckOpen(true)}
-                disabled={pending}
-                className="w-full sm:w-auto"
-              >
-                Acknowledge receipt
-              </Button>
-            ) : null}
-
-            {canOpenPrint ? (
-              <div className="grid gap-2">
-                {identity.data && !identity.data.ready ? (
-                  <p role="status" className="rounded-2xl bg-muted px-4 py-3 text-sm">
-                    Official printing requires configured company identity (legal name and
-                    registered address). Configure `company.legal_name` and
-                    `company.registered_address` before printing.
-                  </p>
+              <div className="flex flex-wrap gap-2">
+                {canGenerate ? (
+                  <Button onClick={() => generate.mutate()} disabled={pending}>
+                    Generate
+                  </Button>
                 ) : null}
-                <Button asChild variant="outline" className="w-full sm:w-auto">
-                  <Link to={`/deliveries/${note.id}/print`}>Open print view</Link>
-                </Button>
+                {canSend ? (
+                  <Button onClick={() => setSendOpen(true)} disabled={pending}>
+                    Send to godown
+                  </Button>
+                ) : null}
+                {canAck ? (
+                  <Button onClick={() => setAckOpen(true)} disabled={pending}>
+                    Acknowledge
+                  </Button>
+                ) : null}
               </div>
+            </div>
+
+            {actionSuccess ? (
+              <p role="status" className="mt-3 text-sm text-emerald-700">
+                {actionSuccess}
+              </p>
+            ) : null}
+            {actionError ? (
+              <p role="alert" className="mt-3 text-sm text-destructive">
+                {actionError}
+              </p>
             ) : null}
 
             {canVoid ? (
-              <div className="grid gap-2">
+              <div className="mt-4 grid gap-2 border-t border-slate-100 pt-4">
                 <label className="grid gap-1 text-sm">
                   Void reason
                   <textarea
@@ -336,25 +284,12 @@ export function DeliveryNoteDetailPage() {
             ) : null}
           </div>
 
-          <div>
-            <h2 className="mb-2 text-sm font-medium">History</h2>
-            <ul className="grid gap-2">
-              {detail.data.events.map((event) => (
-                <li
-                  key={event.id}
-                  className="rounded-2xl bg-card px-4 py-3 text-sm ring-1 ring-border"
-                >
-                  <p className="font-medium">
-                    {event.event_type} → {event.to_status}
-                  </p>
-                  <p className="text-muted-foreground">
-                    v{event.version} · {event.created_at.slice(0, 19).replace("T", " ")}
-                  </p>
-                  {event.note ? <p className="mt-1">{event.note}</p> : null}
-                </li>
-              ))}
-            </ul>
-          </div>
+          <DeliveryNoteDocument
+            detail={detail.data}
+            company={identity.data ?? null}
+            seller={seller}
+            shopTax={shopTaxRow}
+          />
         </div>
       ) : null}
 

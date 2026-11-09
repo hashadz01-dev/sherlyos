@@ -222,28 +222,37 @@ main .overflow-x-auto {
     color: black;
   }
 
-  .dn-print {
+  .dn-print,
+  .delivery-note {
     padding: 0 !important;
   }
 
-  .invoice-handover {
+  .invoice-handover,
+  .invoice-tax {
     padding: 0 !important;
   }
 
-  .invoice-handover-print {
+  .invoice-handover-print,
+  .invoice-tax-print,
+  .delivery-note-print {
     max-width: none !important;
     padding: 0 !important;
   }
 
-  .invoice-handover-print thead {
+  .invoice-handover-print thead,
+  .invoice-tax-print thead,
+  .delivery-note-print thead {
     display: table-header-group;
   }
 
-  .invoice-handover-print tr {
+  .invoice-handover-print tr,
+  .invoice-tax-print tr,
+  .delivery-note-print tr {
     break-inside: avoid;
   }
 
-  .invoice-handover-watermark {
+  .invoice-handover-watermark,
+  .invoice-tax-watermark {
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }

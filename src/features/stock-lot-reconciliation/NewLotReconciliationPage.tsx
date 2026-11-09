@@ -15,6 +15,7 @@ import {
   reconciliationErrorMessage,
 } from "@/lib/lot-reconciliation/rules"
 import { notify } from "@/lib/utilities/notify"
+import { formatGodownLabel } from "@/lib/warehouse/labels"
 
 export function NewLotReconciliationPage() {
   useDocumentTitle("New lot reconciliation")
@@ -109,7 +110,7 @@ export function NewLotReconciliationPage() {
               <option value="">Select a godown</option>
               {branches.map((branch) => (
                 <option key={branch.id} value={branch.id}>
-                  {branch.name} ({branch.code})
+                  {formatGodownLabel({ code: branch.code, name: branch.name })}
                 </option>
               ))}
             </select>

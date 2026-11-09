@@ -20,6 +20,7 @@ import {
   statusTone,
 } from "@/lib/lot-reconciliation/rules"
 import { matchesSearch } from "@/lib/masters/filters"
+import { formatGodownLabel } from "@/lib/warehouse/labels"
 
 export function LotReconciliationPage() {
   useDocumentTitle("Lot reconciliation")
@@ -35,7 +36,14 @@ export function LotReconciliationPage() {
     queryFn: listLotReconciliations,
   })
   const rows = sessions.data ?? []
-  const godowns = [...new Map(rows.map((row) => [row.godown_id, row.godown_name])).entries()]
+  const godowns = [
+    ...new Map(
+      rows.map((row) => [
+        row.godown_id,
+        formatGodownLabel({ name: row.godown_name }),
+      ]),
+    ).entries(),
+  ]
   const visible = rows.filter((row) => {
     if (status !== "all" && row.status !== status) return false
     if (godownId !== "all" && row.godown_id !== godownId) return false
@@ -161,7 +169,7 @@ function SessionCard({
         </Link>
         <StatusBadge tone={statusTone[row.status]}>{row.status}</StatusBadge>
       </div>
-      <p>{row.godown_name}</p>
+      <p>{formatGodownLabel({ name: row.godown_name })}</p>
       <p>{row.crate_count} crates · {row.unmatched_lines} unmatched</p>
       <p>Created by {actorLabel(row.created_by, currentUserId)}</p>
       <p>Created {formatTimestamp(row.created_at)}</p>
@@ -192,7 +200,7 @@ function SessionRow({
           {row.session_number}
         </Link>
       </td>
-      <td className="px-4 py-3">{row.godown_name}</td>
+      <td className="px-4 py-3">{formatGodownLabel({ name: row.godown_name })}</td>
       <td className="px-4 py-3">{row.crate_count}</td>
       <td className="px-4 py-3">
         <StatusBadge tone={statusTone[row.status]}>{row.status}</StatusBadge>

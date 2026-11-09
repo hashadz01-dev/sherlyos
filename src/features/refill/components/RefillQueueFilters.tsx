@@ -17,6 +17,7 @@ import {
   refillStatuses,
 } from "@/lib/refill/rules"
 import type { RefillQueueFilterState } from "@/features/refill/utils/queue-filters"
+import { formatGodownLabel } from "@/lib/warehouse/labels"
 
 function FilterSelect({
   label,
@@ -93,7 +94,7 @@ export function RefillQueueFilters({
             .filter((godown) => godown.is_active)
             .map((godown) => (
               <option key={godown.id} value={godown.id}>
-                {godown.code} · {godown.name}
+                {formatGodownLabel({ code: godown.code, name: godown.name })}
               </option>
             ))}
         </optgroup>
@@ -103,7 +104,8 @@ export function RefillQueueFilters({
               .filter((godown) => !godown.is_active)
               .map((godown) => (
                 <option key={godown.id} value={godown.id}>
-                  {godown.code} · {godown.name} (inactive)
+                  {formatGodownLabel({ code: godown.code, name: godown.name })}{" "}
+                  (inactive)
                 </option>
               ))}
           </optgroup>

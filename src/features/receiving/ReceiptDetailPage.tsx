@@ -8,6 +8,7 @@ import { StatusBadge, type StatusTone } from "@/components/shared/StatusBadge"
 import { TextField } from "@/components/forms/TextField"
 import { Button } from "@/components/ui/button"
 import { ReceiptForm } from "@/features/receiving/ReceiptForm"
+import { ReceiptReceivingProofPanel } from "@/features/receiving/ReceiptReceivingProofPanel"
 import type { ReceiptDraft } from "@/features/receiving/receipt-draft"
 import { useAuth } from "@/hooks/use-auth"
 import { useDocumentTitle } from "@/hooks/use-document-title"
@@ -28,6 +29,7 @@ import {
   type StockReceipt,
 } from "@/lib/receiving/api"
 import {
+  canEditReceiptReceivingProofs,
   receiptActions,
   receiptLineNeedsExpiryClassification,
   receiptTotals,
@@ -37,6 +39,7 @@ import {
 import type { ReceiptWorkflowMode } from "@/lib/receiving/verification"
 import { notify } from "@/lib/utilities/notify"
 import type { ReceiptFormValues } from "@/lib/validations/receiving"
+import { formatGodownLabel } from "@/lib/warehouse/labels"
 
 const statusTone: Record<ReceiptStatus, StatusTone> = {
   draft: "neutral",
@@ -55,6 +58,9 @@ const auditLabel: Record<string, string> = {
   verify_stock_receipt: "Verified and posted",
   cancel_stock_receipt: "Cancelled",
   classify_unclassified_product_for_receiving: "Expiry policy classified",
+  create_receipt_receiving_proof_upload: "Receiving proof upload started",
+  finalize_receipt_receiving_proof_upload: "Receiving proof attached",
+  discard_receipt_receiving_proof: "Receiving proof removed",
 }
 
 function ReceiptRecordPage({ mode }: { mode: ReceiptWorkflowMode }) {
@@ -123,6 +129,11 @@ function ReceiptDetail({
       receipt.status === "submitted" ||
       receipt.status === "held") &&
     (can("receiving.execute") || can("receiving.verify"))
+  // Store Keepers edit their own open receipts; Godown Managers can attach while verifying.
+  const canEditReceivingProofs =
+    canEditReceiptReceivingProofs(receipt.status) &&
+    (can("receiving.verify") ||
+      (can("receiving.execute") && session?.user.id === receipt.created_by))
   const attributionsReady = useMemo(() => {
     if (!dualWriteEnabled) return true
     return receipt.lines.every((line) => {
@@ -241,7 +252,7 @@ function ReceiptDetail({
     <>
       <PageHeader
         title={receipt.receipt_number}
-        description={`${receipt.supplier_name} · ${receipt.godown_name} · ${receipt.document_reference}`}
+        description={`${receipt.supplier_name} · ${formatGodownLabel({ name: receipt.godown_name, code: receipt.godown_code })} · ${receipt.document_reference}`}
         action={
           <div className="flex flex-wrap items-center gap-2">
             <Button asChild variant="outline">
@@ -319,6 +330,11 @@ function ReceiptDetail({
           onSaved={refresh}
         />
       ) : null}
+      <ReceiptReceivingProofPanel
+        receipt={receipt}
+        canEdit={canEditReceivingProofs}
+        onChanged={refresh}
+      />
       <div className="mt-4 flex flex-wrap gap-2">
         {actions.canSubmit ? (
           <Button disabled={submit.isPending} onClick={() => submit.mutate()}>

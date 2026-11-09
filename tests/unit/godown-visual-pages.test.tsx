@@ -173,10 +173,10 @@ describe("godown visual navigation", () => {
   it("shows reserve classification and hides creation without permission", () => {
     access.permissions = ["employees.read"]
     renderAt("/godowns")
-    expect(screen.getByText("Godown-7")).toBeInTheDocument()
-    expect(screen.getByText(/gd_7 · Reserve/)).toBeInTheDocument()
+    expect(screen.getByText("Godown 7")).toBeInTheDocument()
+    expect(screen.getByText("Reserve")).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Create godown" })).not.toBeInTheDocument()
-    expect(screen.getByRole("link", { name: "Open zones for Godown-1" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Open zones for Godown 1" })).toHaveAttribute(
       "href",
       "/godowns/gd_1/zones",
     )

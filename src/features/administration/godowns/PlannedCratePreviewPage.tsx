@@ -12,6 +12,7 @@ import {
   plannedZonePath,
   TARGET_ZONES,
 } from "@/lib/warehouse/layout"
+import { formatGodownLabel } from "@/lib/warehouse/labels"
 import {
   godownZonesPath,
   locationSegment,
@@ -95,7 +96,12 @@ export function PlannedCratePreviewPage() {
       <WarehouseBreadcrumbs
         items={[
           { label: "Godowns", to: "/godowns" },
-          { label: godown?.name ?? "Godown", to: zonesPath },
+          {
+            label: godown
+              ? formatGodownLabel({ code: godown.code, name: godown.name })
+              : "Godown",
+            to: zonesPath,
+          },
           { label: zoneLabel, to: backToCrates },
           { label: `${code} preview` },
         ]}

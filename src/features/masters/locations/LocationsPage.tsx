@@ -25,6 +25,7 @@ import {
   type CrateValues,
   type ZoneValues,
 } from "@/lib/validations/masters"
+import { formatGodownLabel } from "@/lib/warehouse/labels"
 
 type Branch = { id: string; code: string; name: string; is_active: boolean }
 type Zone = {
@@ -202,13 +203,13 @@ export function LocationsPage() {
           {(branches.data ?? []).length === 0 ? <option value="">No authorized godown</option> : null}
           {(branches.data ?? []).map((item) => (
             <option key={item.id} value={item.id}>
-              {item.name} ({item.code})
+              {formatGodownLabel({ code: item.code, name: item.name })}
             </option>
           ))}
         </FilterSelect>
         <p className="self-center text-sm text-muted-foreground">
           {branch
-            ? `${branch.name} is ${branch.is_active ? "active" : "inactive"}. A zone cannot be moved to another godown.`
+            ? `${formatGodownLabel({ code: branch.code, name: branch.name })} is ${branch.is_active ? "active" : "inactive"}. A zone cannot be moved to another godown.`
             : "No godown is available for this account."}
         </p>
       </div>

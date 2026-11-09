@@ -114,3 +114,37 @@ export function ConfirmStatusDialog({
     />
   )
 }
+
+/** Permanent remove for master rows that still have no operational history. */
+export function ConfirmDeleteDialog({
+  open,
+  name,
+  pending,
+  onOpenChange,
+  onConfirm,
+}: {
+  open: boolean
+  name: string
+  pending: boolean
+  onOpenChange: (open: boolean) => void
+  onConfirm: () => void
+}) {
+  return (
+    <AppModal
+      open={open}
+      onOpenChange={onOpenChange}
+      title={`Delete ${name}?`}
+      description="This permanently removes the shop. Shops with orders, deliveries, invoices, or other history cannot be deleted — deactivate those instead."
+      footer={
+        <>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button variant="destructive" onClick={onConfirm} disabled={pending}>
+            Delete
+          </Button>
+        </>
+      }
+    />
+  )
+}

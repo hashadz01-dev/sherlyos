@@ -17,6 +17,7 @@ import { useAccess } from "@/lib/access/use-access"
 import { matchesSearch } from "@/lib/masters/filters"
 import { listStockReceipts, type ReceiptSummary } from "@/lib/receiving/api"
 import type { ReceiptStatus } from "@/lib/receiving/rules"
+import { formatGodownLabel } from "@/lib/warehouse/labels"
 import {
   awaitingReceiptVerification,
   RECEIPT_VERIFICATION_DEFAULT_STATUS,
@@ -52,7 +53,14 @@ function ReceiptsQueue({ mode }: { mode: ReceiptWorkflowMode }) {
   const awaiting = awaitingReceiptVerification(rows)
   // Verification never lists Store Keeper drafts, even when Status is All.
   const scoped = isVerification ? receiptVerificationRows(rows, status) : rows
-  const godowns = [...new Map(scoped.map((row) => [row.godown_id, row.godown_name])).entries()]
+  const godowns = [
+    ...new Map(
+      scoped.map((row) => [
+        row.godown_id,
+        formatGodownLabel({ name: row.godown_name, code: row.godown_code }),
+      ]),
+    ).entries(),
+  ]
   const visible = scoped.filter((row) => {
     if (!isVerification && status !== "all" && row.status !== status) return false
     if (godownId !== "all" && row.godown_id !== godownId) return false
@@ -203,7 +211,7 @@ function ReceiptRow({
         </Link>
       </td>
       <td className="px-4 py-3">{row.supplier_name}</td>
-      <td className="px-4 py-3">{row.godown_name}</td>
+      <td className="px-4 py-3">{formatGodownLabel({ name: row.godown_name, code: row.godown_code })}</td>
       <td className="px-4 py-3">{row.document_reference}</td>
       <td className="px-4 py-3">{row.refill_request_number ?? "—"}</td>
       <td className="px-4 py-3">{row.received_date}</td>

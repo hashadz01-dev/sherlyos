@@ -164,7 +164,7 @@ test("unassigned Accounts sees submitted salesperson orders and not Admin screen
   await login(page, fixture.emails.accountsNone)
   await expect(page.getByRole("link", { name: "Order verification", exact: true })).toBeVisible()
   await expect(page.getByRole("link", { name: "Employees" })).toHaveCount(0)
-  await expect(page.getByText(/You are not assigned to Godown-1/i)).toHaveCount(0)
+  await expect(page.getByText(/You are not assigned to Godown 1/i)).toHaveCount(0)
 
   await page.goto("/orders/verification")
   await expect(page.getByRole("heading", { name: "Order verification" })).toBeVisible({

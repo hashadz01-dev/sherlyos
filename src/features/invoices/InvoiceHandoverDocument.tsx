@@ -5,6 +5,7 @@ import {
   formatInr,
   isDriverHandoverCopy,
 } from "@/lib/invoices/rules"
+import { formatGodownLabel } from "@/lib/warehouse/labels"
 
 function stamp(value: string | null | undefined) {
   if (!value) return "—"
@@ -84,7 +85,10 @@ export function InvoiceHandoverDocument({ note }: { note: InvoiceNoteDetail }) {
           <div>
             <dt className="text-neutral-600">Godown</dt>
             <dd>
-              {note.godown.name} ({note.godown.code})
+              {formatGodownLabel({
+                code: note.godown.code,
+                name: note.godown.name,
+              })}
             </dd>
           </div>
         ) : null}

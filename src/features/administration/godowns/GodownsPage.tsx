@@ -13,6 +13,7 @@ import { useAccess } from "@/lib/access/use-access"
 import { toUserRpcMessage } from "@/lib/rpc/user-error"
 import { getSupabaseBrowserClient } from "@/lib/supabase/client"
 import { formatCases } from "@/lib/warehouse/capacity"
+import { formatGodownLabel } from "@/lib/warehouse/labels"
 import { notify } from "@/lib/utilities/notify"
 import { buildGodownCards } from "@/lib/warehouse/model"
 import { godownZonesPath } from "@/lib/warehouse/paths"
@@ -141,16 +142,18 @@ export function GodownsPage() {
             <Link
               to={godownZonesPath(card, cards)}
               className="absolute inset-0 z-0 cursor-pointer rounded-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
-              aria-label={`Open zones for ${card.name}`}
+              aria-label={`Open zones for ${formatGodownLabel({ code: card.code, name: card.name })}`}
             />
             <div className="pointer-events-none flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <span className="flex items-center gap-2">
                   <Warehouse className="size-4 text-slate-500" aria-hidden="true" />
-                  <span className="font-medium">{card.name}</span>
+                  <span className="font-medium">
+                    {formatGodownLabel({ code: card.code, name: card.name })}
+                  </span>
                 </span>
                 <span className="mt-1 block text-xs text-muted-foreground">
-                  {card.code} · {card.classification}
+                  {card.classification}
                 </span>
               </div>
               <StatusBadge tone={card.active ? "success" : "neutral"}>

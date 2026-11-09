@@ -11,6 +11,7 @@ import {
 import { EmptyState } from "@/components/shared/EmptyState"
 import type { DashboardBranchStock } from "@/lib/reports/api"
 import type { ReportBranchOption } from "@/lib/branches/operational"
+import { formatGodownLabel } from "@/lib/warehouse/labels"
 
 type ChartRow = {
   branchId: string
@@ -39,10 +40,15 @@ export function InventoryDistributionChart({
   const data: ChartRow[] = rows.map((row) => {
     const listed = branches.find((branch) => branch.id === row.branch_id)
     const inactive = listed ? !listed.is_active : false
+    // Chart ticks and tooltips share the people-facing title (Godown 1), not gd_1.
+    const label = formatGodownLabel({
+      code: row.branch_code,
+      name: row.branch_name,
+    })
     return {
       branchId: row.branch_id,
-      name: row.branch_name,
-      short: row.branch_code || row.branch_name.slice(0, 8),
+      name: label,
+      short: label,
       code: row.branch_code,
       cartons: row.cartons,
       inactive,
@@ -110,8 +116,8 @@ export function InventoryDistributionChart({
                     const row = payload?.[0]?.payload as ChartRow | undefined
                     if (!row) return ""
                     return row.inactive
-                      ? `${row.name} (${row.code}) · Inactive / Historical`
-                      : `${row.name} (${row.code})`
+                      ? `${row.name} · Inactive / Historical`
+                      : row.name
                   }}
                   contentStyle={{
                     borderRadius: 10,

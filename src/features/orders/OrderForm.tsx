@@ -3,6 +3,7 @@ import { ProductSearchField } from "@/components/forms/ProductSearchField"
 import { Button } from "@/components/ui/button"
 import { activeOperationalBranches } from "@/lib/branches/operational"
 import type { OrderCatalogBranch, OrderCatalogProduct, OrderCatalogShop, OrderLineInput, OrderSource } from "@/lib/orders/api"
+import { formatGodownLabel } from "@/lib/warehouse/labels"
 
 export type OrderFormValues = {
   shopId: string
@@ -94,7 +95,7 @@ export function OrderForm({
           <option value="">Select a godown</option>
           {activeBranches.map((branch) => (
             <option key={branch.id} value={branch.id}>
-              {branch.name}
+              {formatGodownLabel({ code: branch.code, name: branch.name })}
             </option>
           ))}
         </select>

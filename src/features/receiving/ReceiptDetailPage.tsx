@@ -36,7 +36,6 @@ import {
   receivingErrorMessage,
   type ReceiptStatus,
 } from "@/lib/receiving/rules"
-import type { ReceiptWorkflowMode } from "@/lib/receiving/verification"
 import { notify } from "@/lib/utilities/notify"
 import type { ReceiptFormValues } from "@/lib/validations/receiving"
 import { formatGodownLabel } from "@/lib/warehouse/labels"
@@ -63,7 +62,7 @@ const auditLabel: Record<string, string> = {
   discard_receipt_receiving_proof: "Receiving proof removed",
 }
 
-function ReceiptRecordPage({ mode }: { mode: ReceiptWorkflowMode }) {
+function ReceiptRecordPage() {
   const { receiptId = "" } = useParams()
   const receipt = useQuery({
     queryKey: ["stock-receipt", receiptId],
@@ -80,18 +79,12 @@ function ReceiptRecordPage({ mode }: { mode: ReceiptWorkflowMode }) {
           {receipt.error.message}
         </p>
       ) : null}
-      {receipt.data ? <ReceiptDetail receipt={receipt.data} mode={mode} /> : null}
+      {receipt.data ? <ReceiptDetail receipt={receipt.data} /> : null}
     </section>
   )
 }
 
-function ReceiptDetail({
-  receipt,
-  mode,
-}: {
-  receipt: StockReceipt
-  mode: ReceiptWorkflowMode
-}) {
+function ReceiptDetail({ receipt }: { receipt: StockReceipt }) {
   const { session } = useAuth()
   const { can } = useAccess()
   const queryClient = useQueryClient()
@@ -256,17 +249,7 @@ function ReceiptDetail({
         action={
           <div className="flex flex-wrap items-center gap-2">
             <Button asChild variant="outline">
-              <Link
-                to={
-                  mode === "verification"
-                    ? "/receiving/verification"
-                    : "/receiving"
-                }
-              >
-                {mode === "verification"
-                  ? "Back to receipt verification"
-                  : "Back to receiving"}
-              </Link>
+              <Link to="/receiving">Back to receiving</Link>
             </Button>
             <StatusBadge tone={statusTone[receipt.status]}>{receipt.status}</StatusBadge>
           </div>
@@ -721,11 +704,7 @@ function ReceiptLines({ receipt }: { receipt: StockReceipt }) {
 }
 
 export function ReceiptDetailPage() {
-  return <ReceiptRecordPage mode="capture" />
-}
-
-export function ReceiptVerificationDetailPage() {
-  return <ReceiptRecordPage mode="verification" />
+  return <ReceiptRecordPage />
 }
 
 function Fact({ label, value }: { label: string; value: string }) {

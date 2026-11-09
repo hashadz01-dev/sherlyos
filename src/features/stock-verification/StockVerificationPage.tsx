@@ -88,9 +88,9 @@ export function StockVerificationPage() {
               Submitted supplier receipts are verified under{" "}
               <Link
                 className="font-medium underline-offset-2 hover:underline"
-                to="/receiving/verification"
+                to="/receiving?panel=verification"
               >
-                Receipt verification
+                Receiving
               </Link>
               . This page is the daily crate count and does not post inbound stock.
             </p>

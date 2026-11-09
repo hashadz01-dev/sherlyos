@@ -172,16 +172,6 @@ export const navigationItems: AppNavItem[] = [
     ],
   },
   {
-    to: "/receiving/verification",
-    label: "Receipt verification",
-    title: "Receipt verification",
-    description:
-      "Godown Manager reviews submitted supplier receipts, posts accepted cartons, and reopens past verifications.",
-    group: "Operations",
-    icon: ClipboardCheck,
-    permission: "receiving.verify",
-  },
-  {
     to: "/stock-verification",
     label: "Daily count",
     title: "Daily Stock Verification",

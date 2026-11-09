@@ -53,13 +53,6 @@ export function OperationsModuleGrid({
         title: "Receiving",
         icon: Package,
         pending: data.operations.pending_receiving,
-        to: DASHBOARD_DESTINATIONS.receiving,
-      },
-      {
-        id: "receipt-verify",
-        title: "Receipt verification",
-        icon: ClipboardCheck,
-        pending: data.operations.pending_receiving,
         to: DASHBOARD_DESTINATIONS.receiptVerification,
       },
       {

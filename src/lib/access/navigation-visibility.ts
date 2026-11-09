@@ -66,7 +66,6 @@ export function isNavigationPathActive(itemTo: string, pathname: string, end?: b
   }
   if (itemTo === "/receiving") {
     if (pathname === "/receiving") return true
-    if (pathname.startsWith("/receiving/verification")) return false
     return pathname.startsWith("/receiving/")
   }
   if (end) return pathname === itemTo

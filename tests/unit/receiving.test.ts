@@ -11,9 +11,8 @@ import {
 } from "@/lib/receiving/rules"
 import {
   awaitingReceiptVerification,
-  RECEIPT_VERIFICATION_DEFAULT_STATUS,
   receiptRecordPath,
-  receiptVerificationRows,
+  receivingVerificationRows,
 } from "@/lib/receiving/verification"
 import { isNavigationPathActive } from "@/lib/access/navigation-visibility"
 import { receiptFormSchema } from "@/lib/validations/receiving"
@@ -182,39 +181,23 @@ describe("receiving navigation", () => {
     ])
   })
 
-  it("exposes a Godown Manager receipt verification queue", () => {
+  it("keeps verification and details inside one Receiving window", () => {
+    expect(navigationItems.find((item) => item.to === "/receiving/box")).toBeUndefined()
     expect(
-      navigationItems.find((item) => item.to === "/receiving/verification")?.permission,
-    ).toBe("receiving.verify")
-    expect(
-      navigationItems.find((item) => item.to === "/receiving/verification")?.label,
-    ).toBe("Receipt verification")
-    expect(isNavigationPathActive("/receiving", "/receiving/verification")).toBe(false)
+      navigationItems.find((item) => item.to === "/receiving/verification"),
+    ).toBeUndefined()
+    expect(isNavigationPathActive("/receiving", "/receiving")).toBe(true)
     expect(
       isNavigationPathActive(
         "/receiving",
-        "/receiving/verification/96173d7e-3d94-4843-96c2-c7bb6d6eea",
-      ),
-    ).toBe(false)
-    expect(isNavigationPathActive("/receiving/verification", "/receiving/verification")).toBe(
-      true,
-    )
-    expect(
-      isNavigationPathActive(
-        "/receiving/verification",
-        "/receiving/verification/96173d7e-3d94-4843-96c2-c7bb6d6eea",
+        "/receiving/96173d7e-3d94-4843-96c2-c7bb6d6eea",
       ),
     ).toBe(true)
-    expect(receiptRecordPath("verification", "abc")).toBe("/receiving/verification/abc")
-    expect(receiptRecordPath("capture", "abc")).toBe("/receiving/abc")
+    expect(receiptRecordPath("abc")).toBe("/receiving/abc")
   })
 })
 
-describe("receipt verification queue", () => {
-  it("defaults the GM inbox to verification history, including posted receipts", () => {
-    expect(RECEIPT_VERIFICATION_DEFAULT_STATUS).toBe("all")
-  })
-
+describe("receiving verification section", () => {
   it("treats submitted and held receipts as awaiting verification", () => {
     expect(
       awaitingReceiptVerification([
@@ -226,13 +209,18 @@ describe("receipt verification queue", () => {
     ).toEqual(["2", "3"])
   })
 
-  it("lists posted history on the verification queue and keeps drafts off it", () => {
+  it("lists posted history in verification and keeps drafts off it", () => {
     const rows = [
       { id: "1", status: "draft" },
       { id: "2", status: "submitted" },
       { id: "3", status: "posted" },
     ] as never
-    expect(receiptVerificationRows(rows, "all").map((row) => row.id)).toEqual(["2", "3"])
-    expect(receiptVerificationRows(rows, "posted").map((row) => row.id)).toEqual(["3"])
+    expect(receivingVerificationRows(rows, "all").map((row) => row.id)).toEqual([
+      "2",
+      "3",
+    ])
+    expect(receivingVerificationRows(rows, "posted").map((row) => row.id)).toEqual([
+      "3",
+    ])
   })
 })

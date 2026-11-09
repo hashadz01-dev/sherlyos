@@ -1,9 +1,9 @@
 /**
- * Capture list and Godown Manager verification inbox share list_stock_receipts.
- * Submitted receipts never belonged on daily crate counts.
+ * One Receiving window with two in-page sections:
+ * Receiving verification (GM inbox) and Received order details (full receipt list).
  */
-import { useState } from "react"
-import { Link } from "react-router"
+import { useMemo, useState } from "react"
+import { Link, useSearchParams } from "react-router"
 import { useQuery } from "@tanstack/react-query"
 import { PackageOpen } from "lucide-react"
 import { EmptyState } from "@/components/shared/EmptyState"
@@ -17,15 +17,15 @@ import { useAccess } from "@/lib/access/use-access"
 import { matchesSearch } from "@/lib/masters/filters"
 import { listStockReceipts, type ReceiptSummary } from "@/lib/receiving/api"
 import type { ReceiptStatus } from "@/lib/receiving/rules"
-import { formatGodownLabel } from "@/lib/warehouse/labels"
 import {
   awaitingReceiptVerification,
-  RECEIPT_VERIFICATION_DEFAULT_STATUS,
   receiptRecordPath,
-  receiptVerificationEmptyCopy,
-  receiptVerificationRows,
-  type ReceiptWorkflowMode,
+  receivingVerificationEmptyCopy,
+  receivingVerificationRows,
+  type ReceivingPanel,
 } from "@/lib/receiving/verification"
+import { formatGodownLabel } from "@/lib/warehouse/labels"
+import { cn } from "cn"
 
 const statusTone: Record<ReceiptStatus, StatusTone> = {
   draft: "neutral",
@@ -35,15 +35,29 @@ const statusTone: Record<ReceiptStatus, StatusTone> = {
   cancelled: "danger",
 }
 
-function ReceiptsQueue({ mode }: { mode: ReceiptWorkflowMode }) {
-  const isVerification = mode === "verification"
-  useDocumentTitle(isVerification ? "Receipt verification" : "Stock receiving")
+const PANEL_LABEL: Record<ReceivingPanel, string> = {
+  verification: "Receiving verification",
+  details: "Received order details",
+}
+
+export function ReceivingPage() {
+  useDocumentTitle("Stock receiving")
   const { can } = useAccess()
+  const [params, setParams] = useSearchParams()
+  const canVerify = can("receiving.verify")
+  const requested = params.get("panel")
+  const panel: ReceivingPanel =
+    requested === "verification" && canVerify
+      ? "verification"
+      : requested === "details"
+        ? "details"
+        : canVerify
+          ? "verification"
+          : "details"
+
   const [search, setSearch] = useState("")
   // Explicit union: FilterSelect emits string; ReceiptStatus|"all" is the filter domain.
-  const [status, setStatus] = useState<ReceiptStatus | "all">(
-    isVerification ? RECEIPT_VERIFICATION_DEFAULT_STATUS : "all",
-  )
+  const [status, setStatus] = useState<ReceiptStatus | "all">("all")
   const [godownId, setGodownId] = useState("all")
   const receipts = useQuery({
     queryKey: ["stock-receipts"],
@@ -51,16 +65,20 @@ function ReceiptsQueue({ mode }: { mode: ReceiptWorkflowMode }) {
   })
   const rows = receipts.data ?? []
   const awaiting = awaitingReceiptVerification(rows)
-  // Verification never lists Store Keeper drafts, even when Status is All.
-  const scoped = isVerification ? receiptVerificationRows(rows, status) : rows
-  const godowns = [
-    ...new Map(
-      scoped.map((row) => [
-        row.godown_id,
-        formatGodownLabel({ name: row.godown_name, code: row.godown_code }),
-      ]),
-    ).entries(),
-  ]
+  const isVerification = panel === "verification"
+  const scoped = isVerification ? receivingVerificationRows(rows, status) : rows
+  const godowns = useMemo(
+    () =>
+      [
+        ...new Map(
+          scoped.map((row) => [
+            row.godown_id,
+            formatGodownLabel({ name: row.godown_name, code: row.godown_code }),
+          ]),
+        ).entries(),
+      ] as [string, string][],
+    [scoped],
+  )
   const visible = scoped.filter((row) => {
     if (!isVerification && status !== "all" && row.status !== status) return false
     if (godownId !== "all" && row.godown_id !== godownId) return false
@@ -75,40 +93,69 @@ function ReceiptsQueue({ mode }: { mode: ReceiptWorkflowMode }) {
     ])
   })
   const empty = isVerification
-    ? receiptVerificationEmptyCopy(status)
+    ? receivingVerificationEmptyCopy(status)
     : {
         title: "No receipts",
         description: "Receipts you are allowed to see will appear here.",
       }
 
+  const visiblePanels = (
+    [
+      canVerify ? "verification" : null,
+      "details",
+    ] as const
+  ).filter((item): item is ReceivingPanel => item !== null)
+
+  function selectPanel(next: ReceivingPanel) {
+    const nextParams = new URLSearchParams(params)
+    nextParams.set("panel", next)
+    setParams(nextParams, { replace: true })
+    setStatus("all")
+    setSearch("")
+    setGodownId("all")
+  }
+
   return (
     <section>
       <PageHeader
-        title={isVerification ? "Receipt verification" : "Stock receiving"}
-        description={
-          isVerification
-            ? "Review Store Keeper submissions, post accepted cartons, and reopen past verifications. This is not the daily crate count."
-            : "Record supplier deliveries, separate damaged cases, and verify accepted cartons before they enter inventory."
-        }
+        title="Stock receiving"
+        description="Record supplier deliveries, separate damaged cases, and verify accepted cartons before they enter inventory."
         action={
-          <div className="flex flex-wrap gap-2">
-            {isVerification ? (
-              <Button asChild variant="outline">
-                <Link to="/receiving">All receipts</Link>
-              </Button>
-            ) : can("receiving.verify") ? (
-              <Button asChild variant="outline">
-                <Link to="/receiving/verification">Receipt verification</Link>
-              </Button>
-            ) : null}
-            {!isVerification && can("receiving.execute") ? (
-              <Button asChild>
-                <Link to="/receiving/new">New receipt</Link>
-              </Button>
-            ) : null}
-          </div>
+          can("receiving.execute") ? (
+            <Button asChild>
+              <Link to="/receiving/new">New receipt</Link>
+            </Button>
+          ) : null
         }
       />
+
+      {visiblePanels.length > 1 ? (
+        <nav
+          className="mb-4 flex flex-wrap gap-1 border-b border-slate-200"
+          aria-label="Receiving sections"
+        >
+          {visiblePanels.map((item) => (
+            <button
+              key={item}
+              type="button"
+              className={cn(
+                "px-3 py-2 text-sm font-medium",
+                panel === item
+                  ? "border-b-2 border-slate-900 text-slate-900"
+                  : "text-muted-foreground",
+              )}
+              aria-current={panel === item ? "page" : undefined}
+              onClick={() => selectPanel(item)}
+            >
+              {PANEL_LABEL[item]}
+              {item === "verification" && awaiting.length > 0
+                ? ` (${awaiting.length})`
+                : null}
+            </button>
+          ))}
+        </nav>
+      ) : null}
+
       {receipts.isLoading ? <LoadingBlock label="Loading receipts" /> : null}
       {receipts.error ? (
         <p role="alert" className="text-sm text-destructive">
@@ -122,20 +169,8 @@ function ReceiptsQueue({ mode }: { mode: ReceiptWorkflowMode }) {
               role="status"
               className="mb-4 max-w-3xl rounded-2xl bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900 ring-1 ring-amber-200"
             >
-              {awaiting.length} receipt{awaiting.length === 1 ? "" : "s"} awaiting review.
-              Posted receipts stay in this list after verification.
-            </p>
-          ) : null}
-          {!isVerification && can("receiving.verify") && awaiting.length > 0 ? (
-            <p
-              role="status"
-              className="mb-4 max-w-3xl rounded-2xl bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900 ring-1 ring-amber-200"
-            >
               {awaiting.length} receipt{awaiting.length === 1 ? "" : "s"} awaiting
-              Godown Manager verification.{" "}
-              <Link className="font-medium underline-offset-2 hover:underline" to="/receiving/verification">
-                Open the verification queue
-              </Link>
+              review. Posted receipts stay listed after verification.
             </p>
           ) : null}
           <FilterToolbar>
@@ -162,7 +197,11 @@ function ReceiptsQueue({ mode }: { mode: ReceiptWorkflowMode }) {
             </FilterSelect>
           </FilterToolbar>
           {visible.length === 0 ? (
-            <EmptyState icon={PackageOpen} title={empty.title} description={empty.description} />
+            <EmptyState
+              icon={PackageOpen}
+              title={empty.title}
+              description={empty.description}
+            />
           ) : (
             <div className="overflow-x-auto rounded-2xl bg-white ring-1 ring-slate-200">
               <table className="w-full min-w-[60rem] text-left text-sm">
@@ -181,7 +220,7 @@ function ReceiptsQueue({ mode }: { mode: ReceiptWorkflowMode }) {
                 </thead>
                 <tbody>
                   {visible.map((row) => (
-                    <ReceiptRow key={row.id} row={row} mode={mode} />
+                    <ReceiptRow key={row.id} row={row} />
                   ))}
                 </tbody>
               </table>
@@ -193,25 +232,21 @@ function ReceiptsQueue({ mode }: { mode: ReceiptWorkflowMode }) {
   )
 }
 
-function ReceiptRow({
-  row,
-  mode,
-}: {
-  row: ReceiptSummary
-  mode: ReceiptWorkflowMode
-}) {
+function ReceiptRow({ row }: { row: ReceiptSummary }) {
   return (
     <tr className="border-t border-slate-100">
       <td className="px-4 py-3 font-medium">
         <Link
           className="underline-offset-4 hover:underline"
-          to={receiptRecordPath(mode, row.id)}
+          to={receiptRecordPath(row.id)}
         >
           {row.receipt_number}
         </Link>
       </td>
       <td className="px-4 py-3">{row.supplier_name}</td>
-      <td className="px-4 py-3">{formatGodownLabel({ name: row.godown_name, code: row.godown_code })}</td>
+      <td className="px-4 py-3">
+        {formatGodownLabel({ name: row.godown_name, code: row.godown_code })}
+      </td>
       <td className="px-4 py-3">{row.document_reference}</td>
       <td className="px-4 py-3">{row.refill_request_number ?? "—"}</td>
       <td className="px-4 py-3">{row.received_date}</td>
@@ -219,16 +254,9 @@ function ReceiptRow({
         <StatusBadge tone={statusTone[row.status]}>{row.status}</StatusBadge>
       </td>
       <td className="px-4 py-3">{row.creator_name ?? "Unknown"}</td>
-      <td className="px-4 py-3">{row.verified_at ? "Verified" : "Not verified"}</td>
+      <td className="px-4 py-3">
+        {row.verified_at ? "Verified" : "Not verified"}
+      </td>
     </tr>
   )
-}
-
-export function ReceivingPage() {
-  return <ReceiptsQueue mode="capture" />
-}
-
-/** Godown Manager inbox for submitted work and posted verification history. */
-export function ReceiptVerificationPage() {
-  return <ReceiptsQueue mode="verification" />
 }

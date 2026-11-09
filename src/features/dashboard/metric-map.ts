@@ -105,7 +105,7 @@ export const DASHBOARD_DESTINATIONS = {
   dispatch: "/dispatch",
   deliveries: "/delivery-runs",
   receiving: "/receiving",
-  receiptVerification: "/receiving/verification",
+  receiptVerification: "/receiving?panel=verification",
   stockVerification: "/stock-verification",
   adjustments: "/stock-adjustments",
   damage: "/damage",

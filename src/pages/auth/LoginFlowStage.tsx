@@ -480,10 +480,11 @@ function placePlates(
   })
 }
 
-const FLOOR_DOTS = Array.from({ length: 22 }, (_, row) =>
-  Array.from({ length: 30 }, (_, col) => ({
-    x: col * 28 + (row % 2 ? 14 : 0),
-    y: row * 14,
+/** Staggered floor field. Sized past the viewBox so slice never shows a bare edge. */
+const FLOOR_DOTS = Array.from({ length: 36 }, (_, row) =>
+  Array.from({ length: 40 }, (_, col) => ({
+    x: col * 28 + (row % 2 ? 14 : 0) - 14,
+    y: row * 14 - 7,
   })),
 ).flat()
 
@@ -1186,9 +1187,17 @@ export function LoginFlowStage() {
       >
         <div
           ref={floorRef}
-          className="absolute top-[-30%] left-[-30%] h-[160%] w-[160%]"
+          className="absolute top-[-45%] left-[-45%] h-[190%] w-[190%]"
         >
-          <svg viewBox="0 0 860 320" className="h-full w-full">
+          {/*
+            slice covers the tall navy panel. meet letterboxed and left bare
+            bands above and below the figures after the stage went full-bleed.
+          */}
+          <svg
+            viewBox="0 0 860 480"
+            preserveAspectRatio="xMidYMid slice"
+            className="h-full w-full"
+          >
             <g fill="var(--hairline-lo)">
               {FLOOR_DOTS.map((dot) => (
                 <circle

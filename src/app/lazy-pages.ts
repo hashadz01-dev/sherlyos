@@ -169,11 +169,6 @@ export const ReceivingPage = lazy(() =>
     default: m.ReceivingPage,
   })),
 )
-export const ReceiptVerificationPage = lazy(() =>
-  import("@/features/receiving/ReceivingPage").then((m) => ({
-    default: m.ReceiptVerificationPage,
-  })),
-)
 export const ReceiptEditorPage = lazy(() =>
   import("@/features/receiving/ReceiptEditorPage").then((m) => ({
     default: m.ReceiptEditorPage,
@@ -182,11 +177,6 @@ export const ReceiptEditorPage = lazy(() =>
 export const ReceiptDetailPage = lazy(() =>
   import("@/features/receiving/ReceiptDetailPage").then((m) => ({
     default: m.ReceiptDetailPage,
-  })),
-)
-export const ReceiptVerificationDetailPage = lazy(() =>
-  import("@/features/receiving/ReceiptDetailPage").then((m) => ({
-    default: m.ReceiptVerificationDetailPage,
   })),
 )
 export const StockVerificationPage = lazy(() =>

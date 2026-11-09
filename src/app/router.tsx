@@ -1,4 +1,9 @@
-import { createBrowserRouter, Navigate, type RouteObject } from "react-router"
+import {
+  createBrowserRouter,
+  Navigate,
+  useParams,
+  type RouteObject,
+} from "react-router"
 import { AppShell } from "@/app/layouts/AppShell"
 import {
   AdjustmentDetailPage,
@@ -65,8 +70,6 @@ import {
   ProductsPage,
   ReceiptDetailPage,
   ReceiptEditorPage,
-  ReceiptVerificationDetailPage,
-  ReceiptVerificationPage,
   ReceivingPage,
   EditRefillRequestPage,
   NewRefillRequestPage,
@@ -506,21 +509,18 @@ export const appRouteObjects: RouteObject[] = [
               </RequireAnyPermission>
             ),
           },
+          // Legacy inbox URLs open the verification section inside Receiving.
+          {
+            path: "receiving/box",
+            element: <Navigate to="/receiving?panel=verification" replace />,
+          },
           {
             path: "receiving/verification",
-            element: (
-              <RequirePermission permission="receiving.verify">
-                <ReceiptVerificationPage />
-              </RequirePermission>
-            ),
+            element: <Navigate to="/receiving?panel=verification" replace />,
           },
           {
             path: "receiving/verification/:receiptId",
-            element: (
-              <RequirePermission permission="receiving.verify">
-                <ReceiptVerificationDetailPage />
-              </RequirePermission>
-            ),
+            element: <LegacyReceiptVerificationRedirect />,
           },
           {
             path: "receiving/new",
@@ -977,5 +977,11 @@ export const appRouteObjects: RouteObject[] = [
     ],
   },
 ]
+
+/** Old GM verification detail URLs land on the shared receipt page. */
+function LegacyReceiptVerificationRedirect() {
+  const { receiptId = "" } = useParams()
+  return <Navigate to={`/receiving/${receiptId}`} replace />
+}
 
 export const router = createBrowserRouter(appRouteObjects)

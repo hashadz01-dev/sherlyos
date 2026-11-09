@@ -6,7 +6,6 @@ import {
   discardReceiptReceivingProof,
   receiptReceivingProofPreview,
   uploadReceiptReceivingProof,
-  type ReceiptReceivingProof,
   type StockReceipt,
 } from "@/lib/receiving/api"
 import {
@@ -171,7 +170,8 @@ export function ReceiptReceivingProofPanel({
     }
   }
 
-  async function removeProof(proof: ReceiptReceivingProof | SessionProof) {
+  // Visible rows are a display shape; discard only needs the proof id.
+  async function removeProof(proof: { id: string }) {
     setError(null)
     setRemovingId(proof.id)
     try {

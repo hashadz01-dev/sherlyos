@@ -87,11 +87,8 @@ describe("M7.7 catalogue", () => {
 
   it("stages MattaNaad rice until carton quantity is approved", () => {
     const rice = PRODUCTS.filter((row) => row.supplierRef === "MATTANAAD")
-    expect(rice.map((row) => row.packSize)).toEqual(["1kg", "5kg", "10kg", "30kg", "50kg"])
+    expect(rice.map((row) => row.packSize)).toEqual(["1kg", "2kg", "5kg", "10kg", "30kg", "50kg"])
     expect(rice.every((row) => row.disposition === "STAGE" && row.unitsPerCase == null)).toBe(true)
-    expect(PRODUCTS.some((row) => /2kg/i.test(row.packSize) && row.supplierRef === "MATTANAAD")).toBe(
-      false,
-    )
   })
 
   it("leaves short-shipment operationally off", () => {

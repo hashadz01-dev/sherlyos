@@ -11,6 +11,7 @@ export type ProductSearchRow = {
   supplier_id: string | null
   billing_unit?: string | null
   billed_units_per_case?: number | string | null
+  image_url?: string | null
 }
 
 function client() {
@@ -56,7 +57,7 @@ export async function getProduct(productId: string): Promise<ProductSearchRow | 
   const result = await client()
     .from("products")
     .select(
-      "id, sku, name, is_active, expiry_policy, category_id, supplier_id, billing_unit, billed_units_per_case",
+      "id, sku, name, is_active, expiry_policy, category_id, supplier_id, billing_unit, billed_units_per_case, image_url",
     )
     .eq("id", productId)
     .maybeSingle()

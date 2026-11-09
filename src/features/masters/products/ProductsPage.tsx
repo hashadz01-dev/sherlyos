@@ -49,6 +49,7 @@ type Product = {
   expiry_policy: "expiry_controlled" | "non_expiring" | null
   billing_unit?: string | null
   billed_units_per_case?: number | string | null
+  image_url?: string | null
 }
 
 type Named = { id: string; name: string; is_active: boolean }

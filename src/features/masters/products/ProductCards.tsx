@@ -24,6 +24,8 @@ export type ProductCardData = {
   expiry_policy: "expiry_controlled" | "non_expiring" | null
   billing_unit?: string | null
   billed_units_per_case?: number | string | null
+  /** Pack photo from search_products / products.image_url when present. */
+  image_url?: string | null
 }
 
 type TileTint = {
@@ -106,17 +108,16 @@ export function categoryTint(categoryName: string | null): TileTint {
 }
 
 /**
- * The products table has no photo column, and search_products does not
- * return one. If a later row includes an image field, the tile uses it
- * and falls back when the value is blank.
+ * Prefer products.image_url from search_products. Older shapes (image /
+ * photo_url) stay as soft fallbacks so a future RPC rename does not blank
+ * the tile while the UI catches up.
  */
 export function readProductImage(product: ProductCardData): string | null {
   const extra = product as ProductCardData & {
-    image_url?: unknown
     image?: unknown
     photo_url?: unknown
   }
-  for (const value of [extra.image_url, extra.image, extra.photo_url]) {
+  for (const value of [product.image_url, extra.image, extra.photo_url]) {
     if (typeof value === "string" && value.trim()) return value.trim()
   }
   return null
@@ -305,7 +306,8 @@ export function ProductCard({
           <img
             src={imageUrl}
             alt=""
-            className="h-full w-full object-cover"
+            // Pack shots sit on white; contain keeps the bag intact on the tint wash.
+            className="h-full w-full object-contain p-3"
             onError={() => setImageFailed(true)}
           />
         ) : (

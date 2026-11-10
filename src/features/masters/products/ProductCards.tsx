@@ -307,7 +307,8 @@ export function ProductCard({
             src={imageUrl}
             alt=""
             // Pack shots sit on white; contain keeps the bag intact on the tint wash.
-            className="h-full w-full object-contain p-3"
+            // Tighter pad so catalogue thumbs read larger on the tile.
+            className="h-full w-full object-contain p-2"
             onError={() => setImageFailed(true)}
           />
         ) : (

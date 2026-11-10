@@ -1,0 +1,49 @@
+# UAT frontend CD via Netlify CLI (owner token).
+# Bypasses Free-plan "unrecognized Git contributor" blocks on private repos.
+name: Deploy UAT to Netlify
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-uat-netlify
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Same guard as Netlify builds: development project only, no service_role.
+      - name: Build
+        run: npm run build
+        env:
+          NETLIFY: "true"
+          SHERLYS_RELEASE_TARGET: development
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+
+      - name: Deploy to Netlify production
+        run: >
+          npx netlify-cli deploy
+          --prod
+          --no-build
+          --dir=dist
+          --message "${{ github.event.head_commit.message || github.sha }}"
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}

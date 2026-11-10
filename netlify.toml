@@ -1,10 +1,17 @@
 # Development frontend only. Do not reuse this file for production.
 # Site env: VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY.
 # Never add service_role, database passwords, or access tokens here.
+#
+# Continuous deploy for UAT is GitHub Actions → Netlify CLI
+# (.github/workflows/deploy-uat-netlify.yml). That path avoids Free-plan
+# "unrecognized Git contributor" blocks on private repos. Keep this file for
+# headers/redirects/Node and for any rare Netlify-side build.
 
 [build]
   command = "npm run build"
   publish = "dist"
+  # Skip Netlify Git builds when continuous deploy is still linked; Actions owns CD.
+  ignore = "exit 0"
 
 [build.environment]
   SHERLYS_RELEASE_TARGET = "development"

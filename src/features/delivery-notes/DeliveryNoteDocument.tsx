@@ -8,21 +8,22 @@ import type {
   DeliveryNotePrintPayload,
 } from "@/lib/delivery-notes/api"
 import type { ShopTaxIdentity, StatutorySellerIdentity } from "@/lib/statutory/api"
-import { formatGodownLabel } from "@/lib/warehouse/labels"
 
 function dash(value: string | null | undefined) {
   const trimmed = value?.trim()
   return trimmed ? trimmed : "—"
 }
 
+/** Print date as DD-MMM-YY (e.g. 11-Nov-26). */
 function formatNoteDate(value: string | null | undefined) {
   if (!value) return "—"
   const raw = value.includes("T") ? value : `${value}T00:00:00`
   const date = new Date(raw)
   if (Number.isNaN(date.getTime())) return value
-  return date
-    .toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "2-digit" })
-    .replace(/ /g, "-")
+  const day = String(date.getDate()).padStart(2, "0")
+  const month = date.toLocaleDateString("en-GB", { month: "short" })
+  const year = String(date.getFullYear()).slice(-2)
+  return `${day}-${month}-${year}`
 }
 
 export type DeliveryNoteDocumentProps = {
@@ -58,6 +59,7 @@ export function DeliveryNoteDocument({
   const noteDate = formatNoteDate(
     note.generated_at ?? note.sent_at ?? note.created_at,
   )
+  const isAcknowledged = note.status === "acknowledged"
 
   return (
     <article className="delivery-note-print relative mx-auto max-w-[210mm] border border-black bg-white text-black">
@@ -96,24 +98,18 @@ export function DeliveryNoteDocument({
         </div>
         <div className="min-w-[42mm] text-right">
           <p className="text-sm font-bold tracking-wide">DELIVERY NOTE</p>
+          {/* Stacked one-per-line for Accounts and Godown Manager views. */}
           <p className="mt-2">
-            <span className="text-neutral-600">Note No.</span>{" "}
-            <span className="font-semibold">{note.delivery_note_number}</span>
-          </p>
-          <p>
             <span className="text-neutral-600">Dated</span>{" "}
             <span className="font-semibold">{noteDate}</span>
           </p>
           <p className="mt-1">
-            <span className="text-neutral-600">Ref. No.</span>{" "}
-            {dash(detail.order.order_number)}
+            <span className="text-neutral-600">Note No.</span>{" "}
+            <span className="font-semibold">{note.delivery_note_number}</span>
           </p>
           <p className="mt-1">
-            <span className="text-neutral-600">Godown</span>{" "}
-            {formatGodownLabel({
-              code: detail.godown.code,
-              name: detail.godown.name,
-            })}
+            <span className="text-neutral-600">Ref. No.</span>{" "}
+            <span className="font-semibold">{dash(detail.order.order_number)}</span>
           </p>
         </div>
       </div>
@@ -215,7 +211,22 @@ export function DeliveryNoteDocument({
       </div>
 
       <div className="relative grid grid-cols-1 gap-6 px-3 py-3 text-xs sm:grid-cols-2">
-        <div>
+        <div className="relative min-h-[56px]">
+          {/* Stamp appears only after Godown Manager acknowledges the note. */}
+          {isAcknowledged ? (
+            <div
+              aria-label="Received verified"
+              className="pointer-events-none absolute left-2 top-0 z-10 flex h-[46px] w-[118px] -rotate-12 flex-col items-center justify-center rounded-sm border-[2.5px] border-emerald-700/80 bg-emerald-50/40 px-1 text-center leading-tight text-emerald-800 shadow-sm print:bg-transparent"
+            >
+              <span className="text-[10px] font-bold tracking-[0.12em]">RECEIVED</span>
+              <span className="text-[9px] font-semibold tracking-[0.18em]">VERIFIED</span>
+              {note.acknowledged_at ? (
+                <span className="mt-0.5 text-[8px] tabular-nums">
+                  {formatNoteDate(note.acknowledged_at)}
+                </span>
+              ) : null}
+            </div>
+          ) : null}
           <div className="min-h-[28px] border-b border-black/50" />
           <p className="mt-1">Receiver signature</p>
         </div>

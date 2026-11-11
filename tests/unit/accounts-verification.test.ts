@@ -101,34 +101,24 @@ describe("verification queue helpers", () => {
       ["shop-1", "Haritha Thevara"],
       ["shop-2", "Other Shop"],
     ])
-    const branchName = new Map([
-      ["g1", "Godown-1"],
-      ["g2", "Godown-2"],
-    ])
     const found = filterOrderQueueRows(rows, {
       search: "Haritha",
       shopId: "all",
-      branchId: "all",
       shopName,
-      branchName,
     })
     expect(found.map((row) => row.order_number)).toEqual(["SO-20261030-000025"])
     const byNumber = filterOrderQueueRows(rows, {
       search: "SO-20261030-000025",
       shopId: "all",
-      branchId: "all",
       shopName,
-      branchName,
     })
     expect(byNumber).toHaveLength(1)
-    const unauthorizedScope = filterOrderQueueRows(rows, {
+    const byShop = filterOrderQueueRows(rows, {
       search: "",
-      shopId: "all",
-      branchId: "g1",
+      shopId: "shop-1",
       shopName,
-      branchName,
     })
-    expect(unauthorizedScope.map((row) => row.id)).toEqual(["a"])
+    expect(byShop.map((row) => row.id)).toEqual(["a"])
   })
 
   it("paginates the filtered queue", () => {
@@ -174,23 +164,18 @@ describe("verification queue helpers", () => {
 })
 
 describe("verification blocked reasons", () => {
-  it("does not block Accounts verification for a missing godown assignment", () => {
+  it("treats stock-ready submitted orders as eligible without a site nomination", () => {
     const block = describeVerificationBlock({
       orderFound: true,
       canVerify: true,
-      assignedBranchCount: 0,
     })
     expect(block.kind).toBe("eligible")
-    expect(block.message).not.toMatch(/Godown-1/i)
   })
 
   it("does not mark a stock-blocked order as approved", () => {
     const block = describeVerificationBlock({
       orderFound: true,
       canVerify: true,
-      assignedBranchCount: 1,
-      orderBranchId: "g1",
-      assignedBranchIds: ["g1"],
       availability: {
         reserves_stock: false,
         picking_operational: false,
@@ -216,15 +201,10 @@ describe("verification blocked reasons", () => {
   it("maps unauthorized get_order to an access diagnostic", () => {
     const none = describeOrderLoadFailure({
       errorMessage: "not authorized",
-      canVerify: true,
-      assignedBranchCount: 0,
     })
     expect(none.kind).toBe("not_authorized")
-    expect(none.message).not.toMatch(/Godown-1/i)
     const otherSite = describeOrderLoadFailure({
       errorMessage: "You do not have permission to do that.",
-      canVerify: true,
-      assignedBranchCount: 2,
     })
     expect(otherSite.kind).toBe("not_authorized")
     expect(otherSite.message).not.toMatch(/SO-/)

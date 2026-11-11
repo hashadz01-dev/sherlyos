@@ -23,7 +23,6 @@ import {
   getOrder,
   holdOrder,
   InsufficientStockError,
-  loadOrderBranches,
   loadOrderProducts,
   loadOrderShops,
   submitOrder,
@@ -75,10 +74,6 @@ function OrderRecordPage({ mode }: { mode: OrderWorkflowMode }) {
     enabled: orderId !== "",
   })
   const shops = useQuery({ queryKey: ["order-shops"], queryFn: loadOrderShops })
-  const branches = useQuery({
-    queryKey: ["order-branches"],
-    queryFn: loadOrderBranches,
-  })
   const products = useQuery({
     queryKey: ["order-products"],
     queryFn: loadOrderProducts,
@@ -92,7 +87,7 @@ function OrderRecordPage({ mode }: { mode: OrderWorkflowMode }) {
       can("orders.verify") &&
       detail.data?.order.status === "submitted",
   })
-  // Assignment, not catalog visibility: get_order can succeed for unassigned Accounts.
+  // Used only for delivery-note issuer scope when the caller is site-scoped.
   const assignments = useQuery({
     queryKey: ["own-branch-assignments"],
     queryFn: loadOwnAssignedBranchIds,
@@ -104,10 +99,6 @@ function OrderRecordPage({ mode }: { mode: OrderWorkflowMode }) {
   const shopName = readableSiteLabel(
     shops.data?.find((shop) => shop.id === order?.shop_id)?.name,
     "Shop",
-  )
-  const branchName = readableSiteLabel(
-    branches.data?.find((branch) => branch.id === order?.branch_id)?.name,
-    "Godown",
   )
   const productName = new Map(
     (products.data ?? []).map((product) => [product.id, `${product.sku} · ${product.name}`]),
@@ -159,7 +150,6 @@ function OrderRecordPage({ mode }: { mode: OrderWorkflowMode }) {
       canIssue: can("delivery_notes.issue"),
       orderStatus: order?.status,
       hasActiveDeliveryNote,
-      orderBranchId: order?.branch_id,
       assignedBranchIds,
       listedInHandoverQueue: false,
       companyWideGodownAccess,
@@ -293,10 +283,6 @@ function OrderRecordPage({ mode }: { mode: OrderWorkflowMode }) {
       ? describeVerificationBlock({
           orderFound: true,
           canVerify: true,
-          assignedBranchCount: branches.data?.length ?? 0,
-          orderBranchId: order.branch_id,
-          assignedBranchIds: (branches.data ?? []).map((branch) => branch.id),
-          godownName: branchName,
           availability: availability.data,
           rpcError: actionError && shortageRows.length === 0 ? actionError : null,
         })
@@ -332,8 +318,6 @@ function OrderRecordPage({ mode }: { mode: OrderWorkflowMode }) {
           {
             describeOrderLoadFailure({
               errorMessage: detail.error.message,
-              canVerify: can("orders.verify"),
-              assignedBranchCount: branches.data?.length ?? 0,
             }).message
           }
         </p>
@@ -367,10 +351,7 @@ function OrderRecordPage({ mode }: { mode: OrderWorkflowMode }) {
             ) : null}
             <p className="text-sm text-muted-foreground">Version {order.version}</p>
           </div>
-          {verificationGate &&
-          (verificationGate.kind === "missing_godown_assignment" ||
-            verificationGate.kind === "wrong_godown" ||
-            verificationGate.kind === "not_authorized") ? (
+          {verificationGate && verificationGate.kind === "not_authorized" ? (
             <p
               role="status"
               className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-950"
@@ -385,16 +366,8 @@ function OrderRecordPage({ mode }: { mode: OrderWorkflowMode }) {
               <dd>{shopName}</dd>
             </div>
             <div>
-              <dt className="text-sm text-muted-foreground">Godown</dt>
-              <dd>{branchName}</dd>
-            </div>
-            <div>
               <dt className="text-sm text-muted-foreground">Source</dt>
               <dd>{order.source}</dd>
-            </div>
-            <div>
-              <dt className="text-sm text-muted-foreground">Reference</dt>
-              <dd>{order.source_reference ?? "—"}</dd>
             </div>
             <div className="sm:col-span-2">
               <dt className="text-sm text-muted-foreground">Notes</dt>
@@ -505,7 +478,7 @@ function OrderRecordPage({ mode }: { mode: OrderWorkflowMode }) {
           ) : null}
 
           <div>
-            <h2 className="mb-2 text-sm font-medium">Lines</h2>
+            <h2 className="mb-2 text-sm font-medium">Products</h2>
             <ul className="grid gap-2">
               {detail.data.lines.map((line) => (
                 <li
@@ -606,7 +579,7 @@ function OrderRecordPage({ mode }: { mode: OrderWorkflowMode }) {
 
             {order.status === "verified" && can("picking.allocate") && !dnAcknowledged ? (
               <p role="status" className="text-sm text-muted-foreground">
-                Godown Manager must acknowledge the delivery note before packing allocation.
+                Warehouse manager must acknowledge the delivery note before packing allocation.
               </p>
             ) : null}
 

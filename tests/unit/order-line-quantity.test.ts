@@ -21,18 +21,24 @@ describe("order line quantity capture", () => {
     ).toBe(1)
   })
 
-  it("rejects pieces without a pack size", () => {
+  it("accepts pieces-only without a pack size", () => {
     expect(
-      requestedCasesFromCapture({ cases: 0, pieces: 4, unitsPerCase: null }),
-    ).toBeNull()
+      requestedCasesFromCapture({ cases: 0, pieces: 55, unitsPerCase: null }),
+    ).toBe(55)
     expect(
       captureLineIsValid({
         productId: "p1",
         cases: 0,
-        pieces: 4,
+        pieces: 55,
         unitsPerCase: null,
       }),
-    ).toBe(false)
+    ).toBe(true)
+  })
+
+  it("accepts cases plus pieces without a pack size as a unit total", () => {
+    expect(
+      requestedCasesFromCapture({ cases: 2, pieces: 3, unitsPerCase: null }),
+    ).toBe(5)
   })
 
   it("requires a product and a positive converted quantity", () => {

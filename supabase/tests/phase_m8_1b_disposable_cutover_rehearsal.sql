@@ -709,6 +709,7 @@ declare
   started jsonb;
   delivered jsonb;
   header jsonb;
+  pod jsonb;
 begin
   header := public.get_dispatch_request(current_setting('sherlyos.dispatch_pick')::uuid);
   assigned := public.assign_dispatch_delivery(
@@ -724,11 +725,19 @@ begin
     (assigned ->> 'version')::integer,
     'm81b-go-del'
   );
+  pod := public.seed_dispatch_pod_assets(current_setting('sherlyos.dispatch_pick')::uuid);
   delivered := public.acknowledge_dispatch_delivery(
     current_setting('sherlyos.dispatch_pick')::uuid,
     'Shop keeper', 'left at counter',
     (started ->> 'version')::integer,
-    'm81b-pod'
+    'm81b-pod',
+    null,
+    (pod ->> 'pod_photo_asset')::uuid,
+    (pod ->> 'pod_signature_asset')::uuid,
+    (pod ->> 'pod_latitude')::numeric,
+    (pod ->> 'pod_longitude')::numeric,
+    (pod ->> 'pod_captured_at')::timestamptz,
+    (pod ->> 'pod_geo_accuracy_m')::numeric
   );
   if delivered ->> 'status' is distinct from 'delivered' then
     raise exception 'POD should mark delivered, got %', delivered ->> 'status';

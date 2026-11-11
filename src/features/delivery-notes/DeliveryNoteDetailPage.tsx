@@ -1,6 +1,6 @@
 /**
  * Delivery-note detail: compact workflow actions + embedded invoice-style DELIVERY NOTE.
- * Company-identity config warnings and history dumps stay off the main document view.
+ * Create already generates a usable note; this screen does not show draft/version/void.
  */
 import { useState } from "react"
 import { Link, useParams } from "react-router"
@@ -19,7 +19,6 @@ import {
   getCompanyPrintIdentity,
   getDeliveryNote,
   sendDeliveryNote,
-  voidDeliveryNote,
   type DeliveryNoteStatus,
 } from "@/lib/delivery-notes/api"
 import {
@@ -28,20 +27,30 @@ import {
   statutoryKeys,
 } from "@/lib/statutory/api"
 
-const tone: Record<DeliveryNoteStatus, StatusTone> = {
-  draft: "neutral",
+const tone: Record<Exclude<DeliveryNoteStatus, "draft">, StatusTone> = {
   generated: "info",
   sent: "warning",
   acknowledged: "success",
   voided: "danger",
 }
 
+function statusLabel(status: Exclude<DeliveryNoteStatus, "draft">) {
+  switch (status) {
+    case "generated":
+      return "Ready"
+    case "sent":
+      return "Sent"
+    case "acknowledged":
+      return "Acknowledged"
+    case "voided":
+      return "Voided"
+  }
+}
+
 export function DeliveryNoteDetailPage() {
   const { noteId = "" } = useParams()
   const { can } = useAccess()
   const queryClient = useQueryClient()
-  const [voidReason, setVoidReason] = useState("")
-  const [confirmVoid, setConfirmVoid] = useState(false)
   const [sendOpen, setSendOpen] = useState(false)
   const [ackOpen, setAckOpen] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
@@ -88,11 +97,10 @@ export function DeliveryNoteDetailPage() {
 
   const canIssue = can("delivery_notes.issue")
   const canAcknowledge = can("delivery_notes.acknowledge")
+  // Legacy notes created before one-step generate may still be draft.
   const canGenerate = canIssue && note?.status === "draft"
   const canSend = canIssue && note?.status === "generated"
   const canAck = canAcknowledge && note?.status === "sent"
-  const canVoid =
-    canIssue && note != null && ["draft", "generated", "sent"].includes(note.status)
   const canPrint = note != null && ["generated", "sent", "acknowledged"].includes(note.status)
 
   async function refresh() {
@@ -109,7 +117,7 @@ export function DeliveryNoteDetailPage() {
     },
     onSuccess: async () => {
       setActionError(null)
-      setActionSuccess("Delivery note generated.")
+      setActionSuccess("Delivery note is ready.")
       await refresh()
     },
     onError: (error: Error) => {
@@ -125,7 +133,7 @@ export function DeliveryNoteDetailPage() {
     },
     onSuccess: async () => {
       setActionError(null)
-      setActionSuccess("Delivery note sent to godown.")
+      setActionSuccess("Delivery note sent.")
       setSendOpen(false)
       await refresh()
     },
@@ -156,31 +164,7 @@ export function DeliveryNoteDetailPage() {
     },
   })
 
-  const voidNote = useMutation({
-    mutationFn: () => {
-      if (!note) throw new Error("Delivery note is not loaded.")
-      return voidDeliveryNote(
-        note.id,
-        note.version,
-        voidReason,
-        `dn-void-${crypto.randomUUID()}`,
-      )
-    },
-    onSuccess: async () => {
-      setActionError(null)
-      setActionSuccess("Delivery note voided.")
-      setVoidReason("")
-      setConfirmVoid(false)
-      await refresh()
-    },
-    onError: (error: Error) => {
-      setActionSuccess(null)
-      setActionError(error.message)
-    },
-  })
-
-  const pending =
-    generate.isPending || send.isPending || acknowledge.isPending || voidNote.isPending
+  const pending = generate.isPending || send.isPending || acknowledge.isPending
 
   return (
     <section className="delivery-note min-w-0">
@@ -219,18 +203,21 @@ export function DeliveryNoteDetailPage() {
           <div className="rounded-2xl bg-white p-4 ring-1 ring-slate-200/80 print:hidden">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-3">
-                <StatusBadge tone={tone[note.status]}>{note.status}</StatusBadge>
-                <p className="text-sm text-muted-foreground">Version {note.version}</p>
+                {note.status !== "draft" ? (
+                  <StatusBadge tone={tone[note.status]}>
+                    {statusLabel(note.status)}
+                  </StatusBadge>
+                ) : null}
               </div>
               <div className="flex flex-wrap gap-2">
                 {canGenerate ? (
                   <Button onClick={() => generate.mutate()} disabled={pending}>
-                    Generate
+                    Prepare note
                   </Button>
                 ) : null}
                 {canSend ? (
                   <Button onClick={() => setSendOpen(true)} disabled={pending}>
-                    Send to godown
+                    Send to warehouse
                   </Button>
                 ) : null}
                 {canAck ? (
@@ -251,37 +238,6 @@ export function DeliveryNoteDetailPage() {
                 {actionError}
               </p>
             ) : null}
-
-            {canVoid ? (
-              <div className="mt-4 grid gap-2 border-t border-slate-100 pt-4">
-                <label className="grid gap-1 text-sm">
-                  Void reason
-                  <textarea
-                    className="min-h-20 rounded-xl border bg-card px-3 py-2"
-                    value={voidReason}
-                    onChange={(event) => setVoidReason(event.target.value)}
-                    maxLength={500}
-                    required
-                  />
-                </label>
-                <label className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={confirmVoid}
-                    onChange={(event) => setConfirmVoid(event.target.checked)}
-                  />
-                  Confirm void
-                </label>
-                <Button
-                  variant="destructive"
-                  onClick={() => voidNote.mutate()}
-                  disabled={pending || !confirmVoid || voidReason.trim().length < 1}
-                  className="w-full sm:w-auto"
-                >
-                  Void delivery note
-                </Button>
-              </div>
-            ) : null}
           </div>
 
           <DeliveryNoteDocument
@@ -297,7 +253,7 @@ export function DeliveryNoteDetailPage() {
         open={sendOpen}
         onOpenChange={setSendOpen}
         title="Send delivery note"
-        description="Send this generated delivery note to the fulfilling godown manager."
+        description="Send this delivery note to the warehouse for acknowledgement."
         footer={
           <>
             <Button variant="outline" onClick={() => setSendOpen(false)} disabled={send.isPending}>
@@ -308,13 +264,17 @@ export function DeliveryNoteDetailPage() {
             </Button>
           </>
         }
-      />
+      >
+        <p className="text-sm text-muted-foreground">
+          Stock does not change on send. Packing starts after acknowledgement.
+        </p>
+      </AppModal>
 
       <AppModal
         open={ackOpen}
         onOpenChange={setAckOpen}
-        title="Acknowledge receipt"
-        description="Confirm that this godown has received the delivery note. This does not change stock."
+        title="Acknowledge delivery note"
+        description="Confirm the warehouse has received this delivery note."
         footer={
           <>
             <Button
@@ -325,11 +285,15 @@ export function DeliveryNoteDetailPage() {
               Cancel
             </Button>
             <Button onClick={() => acknowledge.mutate()} disabled={acknowledge.isPending}>
-              Confirm acknowledgement
+              Confirm acknowledge
             </Button>
           </>
         }
-      />
+      >
+        <p className="text-sm text-muted-foreground">
+          Acknowledgement unlocks packing allocation for this order.
+        </p>
+      </AppModal>
     </section>
   )
 }

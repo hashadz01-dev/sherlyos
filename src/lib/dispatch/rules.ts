@@ -105,12 +105,23 @@ export function dispatchDetailBackLink(input: {
   return { to: "/dispatch", label: "Back to dispatch" }
 }
 
-/** Reassignment is allowed only after consume and before the run starts. */
+/**
+ * Delivery person + vehicle are assigned on the preparing document,
+ * before Confirm dispatch consumes stock.
+ */
+export function canAssignDeliveryBeforeConfirm(
+  status: DispatchRequestStatus,
+  stockConsumed: boolean,
+) {
+  return status === "preparing" && !stockConsumed
+}
+
+/** @deprecated Use canAssignDeliveryBeforeConfirm — assignment is pre-confirm. */
 export function canReassignDelivery(
   status: DispatchRequestStatus,
   stockConsumed: boolean,
 ) {
-  return stockConsumed && status === "dispatched"
+  return canAssignDeliveryBeforeConfirm(status, stockConsumed)
 }
 
 /** Start requires a posted dispatch plus an assigned driver and vehicle. */

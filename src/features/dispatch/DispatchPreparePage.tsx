@@ -1,6 +1,6 @@
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Link, useNavigate, useParams } from "react-router"
-import { useMutation, useQuery } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { AppModal } from "@/components/shared/AppModal"
 import { LoadingBlock } from "@/components/shared/LoadingState"
 import { PageHeader } from "@/components/shared/PageHeader"
@@ -8,12 +8,22 @@ import { Button } from "@/components/ui/button"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { useAccess } from "@/lib/access/use-access"
 import {
+  assignDispatchDelivery,
   confirmDispatch,
   dispatchKeys,
+  getDispatchRequest,
+  listAssignableVehicles,
+  listDispatchAssignees,
   prepareDispatch,
   previewDispatch,
 } from "@/lib/dispatch/api"
-import { cutoverBlocksDispatch, isStaleDispatchVersion } from "@/lib/dispatch/rules"
+import {
+  cutoverBlocksDispatch,
+  DISPATCH_ASSIGNEE_EMPTY_MESSAGE,
+  isStaleDispatchVersion,
+  vehicleTypeLabel,
+} from "@/lib/dispatch/rules"
+import { notify } from "@/lib/utilities/notify"
 
 function nextKey(prefix: string) {
   return `${prefix}-${crypto.randomUUID()}`
@@ -22,9 +32,16 @@ function nextKey(prefix: string) {
 export function DispatchPreparePage() {
   const { orderId = "" } = useParams()
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const { can } = useAccess()
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
+  const [assignee, setAssignee] = useState("")
+  const [vehicle, setVehicle] = useState("")
+  const [prepareKey] = useState(() => nextKey("ds-prep"))
+  const [confirmKey] = useState(() => nextKey("ds-cfm"))
+  const autoPrepareStarted = useRef(false)
+
   const preview = useQuery({
     queryKey: dispatchKeys.preview(orderId),
     queryFn: () => previewDispatch(orderId),
@@ -33,40 +50,119 @@ export function DispatchPreparePage() {
   const data = preview.data
   useDocumentTitle(data ? `Dispatch ${data.order_number}` : "Dispatch")
 
-  const cutoverMessage = data
-    ? cutoverBlocksDispatch(data.cutover)
-    : null
-  const canConfirm = can("dispatch.confirm") && data?.eligible === true
+  const cutoverMessage = data ? cutoverBlocksDispatch(data.cutover) : null
+  const canManage = can("dispatch.confirm")
+  const canAssign = can("deliveries.assign")
+  const canPrepare =
+    canManage &&
+    data?.eligible === true &&
+    !cutoverMessage &&
+    !data.dispatch_id &&
+    data.picking_request_id != null &&
+    data.picking_version != null
 
-  const [prepareKey] = useState(() => nextKey("ds-prep"))
-  const [confirmKey] = useState(() => nextKey("ds-cfm"))
+  const dispatchDoc = useQuery({
+    queryKey: dispatchKeys.detail(data?.dispatch_id ?? ""),
+    queryFn: () => getDispatchRequest(data!.dispatch_id!),
+    enabled: Boolean(data?.dispatch_id),
+  })
 
-  const confirm = useMutation({
+  const assignees = useQuery({
+    queryKey: dispatchKeys.assignees(data?.branch_id ?? ""),
+    queryFn: () => listDispatchAssignees(data!.branch_id),
+    enabled: Boolean(data?.branch_id) && (canAssign || canManage),
+  })
+  const vehicles = useQuery({
+    queryKey: dispatchKeys.vehicles(data?.branch_id ?? ""),
+    queryFn: () => listAssignableVehicles(data!.branch_id),
+    enabled: Boolean(data?.branch_id) && (canAssign || canManage),
+  })
+
+  const document = dispatchDoc.data
+  const assignmentReady = Boolean(document?.assigned_to && document?.vehicle_id)
+  const canConfirm =
+    canManage &&
+    data?.eligible === true &&
+    !cutoverMessage &&
+    document?.status === "preparing" &&
+    !document.stock_consumed &&
+    assignmentReady
+
+  useEffect(() => {
+    if (document?.assigned_to) setAssignee(document.assigned_to)
+    if (document?.vehicle_id) setVehicle(document.vehicle_id)
+  }, [document?.assigned_to, document?.vehicle_id])
+
+  const prepare = useMutation({
     mutationFn: async () => {
       if (!data?.picking_request_id || data.picking_version == null) {
         throw new Error("Packing handoff is missing.")
       }
-      const prepared = data.dispatch_id
-        ? await confirmDispatch({
-            target_dispatch: data.dispatch_id,
-            expected_version: data.dispatch_version ?? 1,
-            idempotency_key: confirmKey,
-          })
-        : await prepareDispatch({
-            target_order: orderId,
-            expected_picking_version: data.picking_version,
-            idempotency_key: prepareKey,
-          }).then((document) =>
-            confirmDispatch({
-              target_dispatch: document.id,
-              expected_version: document.version,
-              idempotency_key: confirmKey,
-            }),
-          )
-      return prepared
+      return prepareDispatch({
+        target_order: orderId,
+        expected_picking_version: data.picking_version,
+        idempotency_key: prepareKey,
+      })
     },
-    onSuccess: (document) => {
-      navigate(`/dispatch/${document.id}`, { replace: true })
+    onSuccess: async () => {
+      setActionError(null)
+      await queryClient.invalidateQueries({ queryKey: dispatchKeys.preview(orderId) })
+    },
+    onError: (error: Error) => {
+      setActionError(
+        isStaleDispatchVersion(error)
+          ? "This dispatch changed. Refresh and try again."
+          : error.message,
+      )
+    },
+  })
+
+  // Create the preparing document so person + vehicle can be assigned first.
+  useEffect(() => {
+    if (!canPrepare || autoPrepareStarted.current) return
+    autoPrepareStarted.current = true
+    prepare.mutate()
+    // prepare.mutate is stable enough for a one-shot prepare; guard with ref.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canPrepare])
+
+  const assign = useMutation({
+    mutationFn: async () => {
+      if (!document) throw new Error("Prepare the dispatch first.")
+      return assignDispatchDelivery({
+        target_dispatch: document.id,
+        assignee,
+        expected_version: document.version,
+        idempotency_key: nextKey("ds-asn"),
+        target_vehicle: vehicle,
+      })
+    },
+    onSuccess: async () => {
+      notify.success("Delivery personnel and vehicle assigned.")
+      setActionError(null)
+      await queryClient.invalidateQueries({ queryKey: dispatchKeys.detail(document?.id ?? "") })
+      await queryClient.invalidateQueries({ queryKey: dispatchKeys.preview(orderId) })
+    },
+    onError: (error: Error) => {
+      setActionError(
+        isStaleDispatchVersion(error)
+          ? "This dispatch changed. Refresh and try again."
+          : error.message,
+      )
+    },
+  })
+
+  const confirm = useMutation({
+    mutationFn: async () => {
+      if (!document) throw new Error("Prepare and assign delivery first.")
+      return confirmDispatch({
+        target_dispatch: document.id,
+        expected_version: document.version,
+        idempotency_key: confirmKey,
+      })
+    },
+    onSuccess: (confirmed) => {
+      navigate(`/dispatch/${confirmed.id}`, { replace: true })
     },
     onError: (error: Error) => {
       setActionError(
@@ -82,9 +178,11 @@ export function DispatchPreparePage() {
     <section className="min-w-0">
       <PageHeader
         title={data ? `Dispatch ${data.order_number}` : "Dispatch"}
-        description="Confirm the reserved carton cases. Inventory is deducted only after this step succeeds."
+        description="Assign delivery personnel and vehicle first. Inventory is deducted only when Confirm dispatch succeeds."
       />
-      {preview.isLoading ? <LoadingBlock label="Loading dispatch preview" /> : null}
+      {preview.isLoading || (canPrepare && !data?.dispatch_id && prepare.isPending) ? (
+        <LoadingBlock label="Preparing dispatch" />
+      ) : null}
       {preview.error ? (
         <p role="alert" className="text-sm text-destructive">
           {preview.error.message}
@@ -131,8 +229,104 @@ export function DispatchPreparePage() {
               <dt className="text-slate-500">Stock consumed</dt>
               <dd>{data.stock_consumed ? "Yes" : "No"}</dd>
             </div>
+            <div>
+              <dt className="text-slate-500">Assigned to</dt>
+              <dd>{document?.assigned_to_name ?? "Unassigned"}</dd>
+            </div>
+            <div>
+              <dt className="text-slate-500">Vehicle</dt>
+              <dd>
+                {document?.vehicle_name
+                  ? `${document.vehicle_name} · ${document.vehicle_registration}`
+                  : "Unassigned"}
+              </dd>
+            </div>
           </dl>
           <ReservationTable rows={data.reservations} />
+
+          {document?.status === "preparing" && !document.stock_consumed && (canAssign || canManage) ? (
+            <form
+              className="flex flex-wrap items-end gap-2 rounded-2xl bg-white p-4 ring-1 ring-slate-200/80"
+              onSubmit={(event) => {
+                event.preventDefault()
+                if (!assignee || !vehicle) return
+                assign.mutate()
+              }}
+            >
+              <label className="grid gap-1 text-sm font-medium">
+                Assign delivery personnel
+                <select
+                  className="h-10 min-w-64 rounded-lg border border-input bg-transparent px-2.5 text-sm font-normal"
+                  value={assignee}
+                  onChange={(event) => setAssignee(event.target.value)}
+                  aria-label="Delivery assignee"
+                  disabled={assign.isPending}
+                >
+                  <option value="">Select employee</option>
+                  {(assignees.data ?? []).map((person) => (
+                    <option key={person.id} value={person.id}>
+                      {person.full_name}
+                    </option>
+                  ))}
+                </select>
+                {assignees.error ? (
+                  <span className="text-xs font-normal text-destructive">
+                    {assignees.error.message}
+                  </span>
+                ) : null}
+                {!assignees.error && (assignees.data?.length ?? 0) === 0 ? (
+                  <span className="text-xs font-normal text-muted-foreground">
+                    {DISPATCH_ASSIGNEE_EMPTY_MESSAGE}
+                  </span>
+                ) : null}
+              </label>
+              <label className="grid gap-1 text-sm font-medium">
+                Assign vehicle
+                <span className="text-xs font-normal text-muted-foreground">
+                  Shared fleet. Vehicles already on another delivery are marked in use.
+                </span>
+                <select
+                  className="h-10 min-w-64 rounded-lg border border-input bg-transparent px-2.5 text-sm font-normal"
+                  value={vehicle}
+                  onChange={(event) => setVehicle(event.target.value)}
+                  aria-label="Delivery vehicle"
+                  disabled={assign.isPending}
+                >
+                  <option value="">Select vehicle</option>
+                  {(vehicles.data ?? []).map((row) => (
+                    <option
+                      key={row.id}
+                      value={row.id}
+                      disabled={row.in_use && row.id !== document.vehicle_id}
+                    >
+                      {row.display_name} · {row.registration_number}
+                      {row.vehicle_type ? ` · ${vehicleTypeLabel[row.vehicle_type] ?? row.vehicle_type}` : ""}
+                      {row.in_use && row.id !== document.vehicle_id ? " (in use)" : ""}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <Button
+                type="submit"
+                variant="outline"
+                disabled={
+                  assign.isPending ||
+                  assignee === "" ||
+                  vehicle === "" ||
+                  (assignees.data?.length ?? 0) === 0
+                }
+              >
+                {assign.isPending ? "Assigning" : "Assign"}
+              </Button>
+            </form>
+          ) : null}
+
+          {document?.status === "preparing" && !assignmentReady ? (
+            <p role="status" className="text-sm text-slate-600">
+              Assign delivery personnel and a vehicle before confirming dispatch.
+            </p>
+          ) : null}
+
           {actionError ? (
             <p role="alert" className="text-sm text-destructive">
               {actionError}
@@ -166,7 +360,7 @@ export function DispatchPreparePage() {
             <Button
               type="button"
               onClick={() => confirm.mutate()}
-              disabled={confirm.isPending}
+              disabled={confirm.isPending || !assignmentReady}
             >
               {confirm.isPending ? "Confirming" : `Dispatch ${data?.total_cases ?? 0} cases`}
             </Button>

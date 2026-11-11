@@ -18,7 +18,7 @@ import {
   isActiveDeliveryNote,
   mergeHandoverOrderOptions,
 } from "@/lib/delivery-notes/handover"
-import { getOrder, loadOrderBranches, loadOrderProducts, loadOrderShops } from "@/lib/orders/api"
+import { getOrder, loadOrderProducts, loadOrderShops } from "@/lib/orders/api"
 import { readableSiteLabel } from "@/lib/orders/verification"
 
 export function NewDeliveryNotePage() {
@@ -48,10 +48,6 @@ export function NewDeliveryNotePage() {
     enabled: canIssue && !companyWideGodownAccess,
   })
   const shops = useQuery({ queryKey: ["order-shops"], queryFn: loadOrderShops })
-  const branches = useQuery({
-    queryKey: ["order-branches"],
-    queryFn: loadOrderBranches,
-  })
   const products = useQuery({
     queryKey: ["order-products"],
     queryFn: loadOrderProducts,
@@ -65,10 +61,6 @@ export function NewDeliveryNotePage() {
   const shopName = useMemo(
     () => new Map((shops.data ?? []).map((shop) => [shop.id, shop.name])),
     [shops.data],
-  )
-  const branchName = useMemo(
-    () => new Map((branches.data ?? []).map((branch) => [branch.id, branch.name])),
-    [branches.data],
   )
   const productName = useMemo(
     () =>
@@ -112,7 +104,6 @@ export function NewDeliveryNotePage() {
     canIssue,
     orderStatus: order?.status,
     hasActiveDeliveryNote,
-    orderBranchId: order?.branch_id,
     assignedBranchIds,
     listedInHandoverQueue,
     companyWideGodownAccess,
@@ -144,7 +135,7 @@ export function NewDeliveryNotePage() {
     <section className="min-w-0">
       <PageHeader
         title="New delivery note"
-        description="Creates a draft delivery note that copies every verified order line. Quantities cannot be edited. Stock does not change."
+        description="Creates a ready delivery note from the verified order. Quantities cannot be edited. Stock does not change."
         action={
           <Button asChild variant="outline">
             <Link to="/deliveries">Back</Link>
@@ -186,13 +177,9 @@ export function NewDeliveryNotePage() {
                 <dt className="text-sm text-muted-foreground">Shop</dt>
                 <dd>{readableSiteLabel(shopName.get(order.shop_id), "Shop")}</dd>
               </div>
-              <div>
-                <dt className="text-sm text-muted-foreground">Godown</dt>
-                <dd>{readableSiteLabel(branchName.get(order.branch_id), "Godown")}</dd>
-              </div>
             </dl>
             <div>
-              <h2 className="mb-2 text-sm font-medium">Lines to copy</h2>
+              <h2 className="mb-2 text-sm font-medium">Products</h2>
               <ul className="grid gap-2">
                 {orderDetail.data.lines.map((line) => (
                   <li
@@ -228,7 +215,7 @@ export function NewDeliveryNotePage() {
           disabled={!createEnabled}
           className="w-full sm:w-auto"
         >
-          Create draft delivery note
+          Create delivery note
         </Button>
       </div>
     </section>

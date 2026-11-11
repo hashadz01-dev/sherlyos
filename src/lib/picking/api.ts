@@ -28,6 +28,14 @@ export const pickingKeys = {
   preview: (orderId: string) => ["picking-preview", orderId] as const,
   exceptions: ["picking-exceptions"] as const,
   handoff: (id: string) => ["picking-handoff", id] as const,
+  assignees: (branchId: string) => ["packing-assignees", branchId] as const,
+}
+
+export type PackingAssignee = {
+  id: string
+  full_name: string
+  email: string | null
+  employee_code: string | null
 }
 
 export type AllocationSlice = {
@@ -86,6 +94,8 @@ export type PickingQueueRow = {
   branch_id: string
   shop_id?: string
   delivery_note_status?: string
+  /** Present once the DN gate has passed; used before a packing request exists. */
+  delivery_note_number?: string | null
   status: PickingRequestStatus
   version?: number
   assigned_to?: string | null
@@ -153,6 +163,13 @@ export type PickingDetail = {
   status: PickingRequestStatus
   version: number
   assigned_to: string | null
+  /** Readable packer label from profiles when assigned_to is set. */
+  assigned_to_name?: string | null
+  assigned_to_email?: string | null
+  assigned_by?: string | null
+  assigned_by_name?: string | null
+  assigned_by_email?: string | null
+  assigned_at?: string | null
   created_by: string
   started_at: string | null
   completed_at: string | null
@@ -202,6 +219,24 @@ export function listPickingRequests(statusFilter?: string | null) {
   return pickingRpc<PickingQueueRow[]>("list_picking_requests", {
     status_filter: statusFilter && statusFilter !== "all" ? statusFilter : null,
   }).then((rows) => asList<PickingQueueRow>(rows))
+}
+
+/** Active Store Keepers for the packing request godown. */
+export function listPackingAssignees(targetBranch: string) {
+  return pickingRpc<PackingAssignee[]>("list_packing_assignees", {
+    target_branch: targetBranch,
+  }).then((rows) => asList<PackingAssignee>(rows))
+}
+
+export function formatPackerLabel(packer: {
+  full_name?: string | null
+  email?: string | null
+  id?: string | null
+}) {
+  const name = packer.full_name?.trim()
+  if (name) return name
+  if (packer.email?.trim()) return packer.email.trim()
+  return packer.id ?? "Unknown packer"
 }
 
 export function getPickingRequest(targetRequest: string) {

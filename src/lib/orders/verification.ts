@@ -11,7 +11,7 @@ export type QueueOrder = {
   id: string
   order_number: string
   shop_id: string
-  branch_id: string
+  branch_id: string | null
   source: string
   status: string
   submitted_at: string | null
@@ -29,8 +29,6 @@ export type VerificationBlockKind =
   | "eligible"
   | "order_not_found"
   | "not_authorized"
-  | "missing_godown_assignment"
-  | "wrong_godown"
   | "blocked_by_stock"
   | "blocked_by_cutover"
   | "rpc_failed"
@@ -85,10 +83,6 @@ export function formatOrderTimestamp(value: string | null | undefined) {
 export function describeVerificationBlock(input: {
   orderFound: boolean
   canVerify: boolean
-  assignedBranchCount: number
-  orderBranchId?: string | null
-  assignedBranchIds?: string[]
-  godownName?: string | null
   availability?: AvailabilitySnapshot | null
   rpcError?: string | null
 }): VerificationBlock {
@@ -141,8 +135,6 @@ export function describeVerificationBlock(input: {
 /** Map get_order / list failures without naming a hidden order. */
 export function describeOrderLoadFailure(input: {
   errorMessage: string
-  canVerify: boolean
-  assignedBranchCount: number
 }): VerificationBlock {
   const unauthorized = /not authorized|do not have permission|permission denied/i.test(
     input.errorMessage,
@@ -166,18 +158,14 @@ export function filterOrderQueueRows(
   input: {
     search: string
     shopId: string
-    branchId: string
     shopName: Map<string, string>
-    branchName: Map<string, string>
   },
 ) {
   return rows.filter((row) => {
     if (input.shopId !== "all" && row.shop_id !== input.shopId) return false
-    if (input.branchId !== "all" && row.branch_id !== input.branchId) return false
     return matchesSearch(input.search, [
       row.order_number,
       input.shopName.get(row.shop_id) ?? "",
-      input.branchName.get(row.branch_id) ?? "",
       row.status,
       row.source,
     ])

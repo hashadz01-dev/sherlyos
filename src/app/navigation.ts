@@ -138,7 +138,7 @@ export const navigationItems: AppNavItem[] = [
     label: "Delivery notes",
     title: "Delivery notes",
     description:
-      "Create draft delivery notes from verified orders, generate printable documents, and void when required.",
+      "Create delivery notes from verified orders and send them to the warehouse for acknowledgement.",
     group: "Operations",
     icon: ScrollText,
     anyPermissions: [

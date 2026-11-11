@@ -245,6 +245,7 @@ declare
   assigned jsonb;
   started jsonb;
   delivered jsonb;
+  pod jsonb;
   txn_before integer;
   txn_after integer;
   line_id uuid;
@@ -359,9 +360,16 @@ begin
   end;
 
   perform pg_temp.as_user('driver');
+  pod := public.seed_dispatch_pod_assets((started ->> 'id')::uuid);
   delivered := public.acknowledge_dispatch_delivery(
     (started ->> 'id')::uuid, 'Shop owner', 'left at counter',
-    (started ->> 'version')::integer, 'm74a-pod-ok', 'POD-REF-1'
+    (started ->> 'version')::integer, 'm74a-pod-ok', 'POD-REF-1',
+    (pod ->> 'pod_photo_asset')::uuid,
+    (pod ->> 'pod_signature_asset')::uuid,
+    (pod ->> 'pod_latitude')::numeric,
+    (pod ->> 'pod_longitude')::numeric,
+    (pod ->> 'pod_captured_at')::timestamptz,
+    (pod ->> 'pod_geo_accuracy_m')::numeric
   );
   if delivered ->> 'status' is distinct from 'delivered' then
     raise exception 'POD should mark delivered';
@@ -714,6 +722,7 @@ declare
   assigned jsonb;
   started jsonb;
   delivered jsonb;
+  pod jsonb;
   request_id uuid;
   backorder uuid;
   txn_before integer;
@@ -778,9 +787,16 @@ begin
   started := public.start_dispatch_delivery(
     (assigned ->> 'id')::uuid, (assigned ->> 'version')::integer, 'm74a-go-short'
   );
+  pod := public.seed_dispatch_pod_assets((started ->> 'id')::uuid);
   delivered := public.acknowledge_dispatch_delivery(
     (started ->> 'id')::uuid, 'Shop owner', null,
-    (started ->> 'version')::integer, 'm74a-pod-short'
+    (started ->> 'version')::integer, 'm74a-pod-short', null,
+    (pod ->> 'pod_photo_asset')::uuid,
+    (pod ->> 'pod_signature_asset')::uuid,
+    (pod ->> 'pod_latitude')::numeric,
+    (pod ->> 'pod_longitude')::numeric,
+    (pod ->> 'pod_captured_at')::timestamptz,
+    (pod ->> 'pod_geo_accuracy_m')::numeric
   );
   if delivered ->> 'fulfilment_status' is not distinct from 'fulfilled' then
     raise exception 'short-shipped original must not become fulfilled because its first shipment was delivered';

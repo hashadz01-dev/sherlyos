@@ -175,6 +175,12 @@ export type DispatchDetail = {
   return_version?: number | null
   delivery_outcome?: string | null
   proof_reference?: string | null
+  pod_photo_path?: string | null
+  pod_signature_path?: string | null
+  pod_latitude?: number | null
+  pod_longitude?: number | null
+  pod_geo_accuracy_m?: number | null
+  pod_captured_at?: string | null
   attempted_at?: string | null
   assigned_to: string | null
   assigned_to_name: string | null
@@ -304,8 +310,81 @@ export function acknowledgeDispatchDelivery(input: {
   expected_version: number
   idempotency_key: string
   proof_reference?: string | null
+  pod_photo_asset: string
+  pod_signature_asset: string
+  p_latitude: number
+  p_longitude: number
+  p_captured_at: string
+  p_geo_accuracy_m?: number | null
 }) {
   return dispatchRpc<DispatchDetail>("acknowledge_dispatch_delivery", input)
+}
+
+function bytesToBase64(bytes: Uint8Array) {
+  let binary = ""
+  const chunk = 0x8000
+  for (let index = 0; index < bytes.length; index += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(index, index + chunk))
+  }
+  return btoa(binary)
+}
+
+/** Create catalog row, upload bytes, then finalize magic-byte verification. */
+export async function uploadDispatchPodAsset(
+  dispatchId: string,
+  assetKind: "store_photo" | "signature",
+  file: File,
+) {
+  const created = await dispatchRpc<{ id: string; bucket: string; path: string }>(
+    "create_dispatch_pod_asset_upload",
+    {
+      target_dispatch: dispatchId,
+      asset_kind: assetKind,
+    },
+  )
+  const supabase = getSupabaseBrowserClient()
+  if (!supabase) {
+    throw new DispatchRpcError("Supabase is not configured.", "PGRST000")
+  }
+  const uploaded = await supabase.storage
+    .from(created.bucket)
+    .upload(created.path, file, { contentType: file.type || "image/png", upsert: false })
+  if (uploaded.error) {
+    throw new DispatchRpcError(uploaded.error.message, "STORAGE")
+  }
+  const payload = new Uint8Array(await file.arrayBuffer())
+  await dispatchRpc<null>("finalize_dispatch_pod_asset_upload", {
+    target_asset: created.id,
+    image_base64: bytesToBase64(payload),
+  })
+  return created.id
+}
+
+/** Signed preview for a finalized POD asset. Never log the returned URL. */
+export async function dispatchPodAssetPreview(
+  dispatchId: string,
+  assetKind: "store_photo" | "signature",
+) {
+  const located = await dispatchRpc<{
+    bucket: string
+    path: string
+    mime_type: string | null
+  }>("get_dispatch_pod_asset_url", {
+    target_dispatch: dispatchId,
+    asset_kind: assetKind,
+  })
+  const supabase = getSupabaseBrowserClient()
+  if (!supabase) {
+    throw new DispatchRpcError("Supabase is not configured.", "PGRST000")
+  }
+  const signed = await supabase.storage.from(located.bucket).createSignedUrl(located.path, 60)
+  if (signed.error || !signed.data?.signedUrl) {
+    throw new DispatchRpcError(
+      signed.error?.message ?? "Proof preview is unavailable.",
+      "STORAGE",
+    )
+  }
+  return signed.data.signedUrl
 }
 
 export function recordPartialDispatchDelivery(input: {

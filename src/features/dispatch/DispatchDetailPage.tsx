@@ -20,12 +20,18 @@ import {
   recordPartialDispatchDelivery,
   reportDispatchDeliveryException,
   startDispatchDelivery,
+  uploadDispatchPodAsset,
   type AssignableVehicle,
   type DispatchDetail,
 } from "@/lib/dispatch/api"
 import { DeliveryReturnPanel } from "@/features/dispatch/DeliveryReturnPanel"
+import { DocSealPad } from "@/features/dispatch/DocSealPad"
 import {
-  canReassignDelivery,
+  StorePhotoCapture,
+  type PodGeoTag,
+} from "@/features/dispatch/StorePhotoCapture"
+import {
+  canAssignDeliveryBeforeConfirm,
   canStartDelivery,
   deliveryReturnStatusLabel,
   DISPATCH_ASSIGNEE_EMPTY_MESSAGE,
@@ -56,7 +62,9 @@ export function DispatchDetailPage() {
   const [cancelReason, setCancelReason] = useState("")
   const [recipientName, setRecipientName] = useState("")
   const [ackNotes, setAckNotes] = useState("")
-  const [proofReference, setProofReference] = useState("")
+  const [storePhoto, setStorePhoto] = useState<File | null>(null)
+  const [signatureFile, setSignatureFile] = useState<File | null>(null)
+  const [podGeo, setPodGeo] = useState<PodGeoTag | null>(null)
   const [failReason, setFailReason] = useState("")
   const [partialReason, setPartialReason] = useState("")
   const [partialQty, setPartialQty] = useState<Record<string, string>>({})
@@ -100,6 +108,11 @@ export function DispatchDetailPage() {
     )
   }
 
+  async function onActionSuccess() {
+    setActionError(null)
+    await refresh()
+  }
+
   const [confirmKey] = useState(() => nextKey("ds-cfm"))
   const confirm = useMutation({
     mutationFn: () =>
@@ -108,7 +121,7 @@ export function DispatchDetailPage() {
         expected_version: request?.version ?? 1,
         idempotency_key: confirmKey,
       }),
-    onSuccess: refresh,
+    onSuccess: onActionSuccess,
     onError,
     onSettled: () => setConfirmOpen(false),
   })
@@ -120,7 +133,7 @@ export function DispatchDetailPage() {
         cancel_reason: cancelReason,
         idempotency_key: nextKey("ds-can"),
       }),
-    onSuccess: refresh,
+    onSuccess: onActionSuccess,
     onError,
     onSettled: () => setCancelOpen(false),
   })
@@ -133,7 +146,7 @@ export function DispatchDetailPage() {
         expected_version: request?.version ?? 1,
         idempotency_key: nextKey("ds-asg"),
       }),
-    onSuccess: refresh,
+    onSuccess: onActionSuccess,
     onError,
   })
   const start = useMutation({
@@ -143,22 +156,44 @@ export function DispatchDetailPage() {
         expected_version: request?.version ?? 1,
         idempotency_key: nextKey("ds-go"),
       }),
-    onSuccess: refresh,
+    onSuccess: onActionSuccess,
     onError,
   })
   const acknowledge = useMutation({
-    mutationFn: () =>
-      acknowledgeDispatchDelivery({
+    mutationFn: async () => {
+      if (!storePhoto || !signatureFile || !podGeo) {
+        throw new Error("Store photo, geo tag, and shop-owner signature are required.")
+      }
+      // Upload both proofs before acknowledge so the RPC can require verified assets.
+      const photoAssetId = await uploadDispatchPodAsset(dispatchId, "store_photo", storePhoto)
+      const signatureAssetId = await uploadDispatchPodAsset(
+        dispatchId,
+        "signature",
+        signatureFile,
+      )
+      return acknowledgeDispatchDelivery({
         target_dispatch: dispatchId,
         recipient_name: recipientName,
         acknowledgement_notes: ackNotes.trim() === "" ? null : ackNotes.trim(),
-        proof_reference: proofReference.trim() === "" ? null : proofReference.trim(),
+        proof_reference: null,
         expected_version: request?.version ?? 1,
         idempotency_key: nextKey("ds-pod"),
-      }),
-    onSuccess: refresh,
+        pod_photo_asset: photoAssetId,
+        pod_signature_asset: signatureAssetId,
+        p_latitude: podGeo.latitude,
+        p_longitude: podGeo.longitude,
+        p_captured_at: podGeo.capturedAt,
+        p_geo_accuracy_m: podGeo.accuracyM,
+      })
+    },
+    onSuccess: onActionSuccess,
     onError,
-    onSettled: () => setAckOpen(false),
+    onSettled: () => {
+      setAckOpen(false)
+      setStorePhoto(null)
+      setSignatureFile(null)
+      setPodGeo(null)
+    },
   })
   const fail = useMutation({
     mutationFn: () =>
@@ -168,7 +203,7 @@ export function DispatchDetailPage() {
         expected_version: request?.version ?? 1,
         idempotency_key: nextKey("ds-fail"),
       }),
-    onSuccess: refresh,
+    onSuccess: onActionSuccess,
     onError,
     onSettled: () => setFailOpen(false),
   })
@@ -184,7 +219,7 @@ export function DispatchDetailPage() {
           delivered_cases: Number(partialQty[line.order_line_id] ?? "0"),
         })),
       }),
-    onSuccess: refresh,
+    onSuccess: onActionSuccess,
     onError,
     onSettled: () => setPartialOpen(false),
   })
@@ -235,7 +270,10 @@ export function DispatchDetailPage() {
           onCancel={() => setCancelOpen(true)}
           onAssign={() => assign.mutate()}
           onStart={() => start.mutate()}
-          onAck={() => setAckOpen(true)}
+          onAck={() => {
+            setActionError(null)
+            setAckOpen(true)
+          }}
           onFail={() => setFailOpen(true)}
           onPartial={() => {
             const seed: Record<string, string> = {}
@@ -298,9 +336,17 @@ export function DispatchDetailPage() {
       </AppModal>
       <AppModal
         open={ackOpen}
-        onOpenChange={setAckOpen}
+        onOpenChange={(open) => {
+          setAckOpen(open)
+          if (!open) {
+            setStorePhoto(null)
+            setSignatureFile(null)
+            setPodGeo(null)
+          }
+        }}
         title="Record proof of delivery"
-        description="This confirms the shop received the cartons. It does not change inventory. Signature images are not stored; enter a local proof reference only."
+        description="Take one geo-tagged store photo, then collect the shop owner’s signature. Inventory is not changed."
+        contentClassName="max-h-[90vh] overflow-y-auto sm:max-w-lg"
         footer={
           <>
             <Button type="button" variant="outline" onClick={() => setAckOpen(false)}>
@@ -309,14 +355,20 @@ export function DispatchDetailPage() {
             <Button
               type="button"
               onClick={() => acknowledge.mutate()}
-              disabled={acknowledge.isPending || recipientName.trim() === ""}
+              disabled={
+                acknowledge.isPending ||
+                recipientName.trim() === "" ||
+                !storePhoto ||
+                !podGeo ||
+                !signatureFile
+              }
             >
               {acknowledge.isPending ? "Saving" : "Acknowledge delivery"}
             </Button>
           </>
         }
       >
-        <div className="grid gap-3">
+        <div className="grid gap-4">
           <label className="grid gap-1 text-sm font-medium">
             Recipient name
             <input
@@ -327,16 +379,27 @@ export function DispatchDetailPage() {
               aria-label="Recipient name"
             />
           </label>
-          <label className="grid gap-1 text-sm font-medium">
-            Proof reference (optional)
-            <input
-              className="h-10 rounded-lg border border-input px-2.5 text-sm font-normal"
-              value={proofReference}
-              onChange={(event) => setProofReference(event.target.value)}
-              maxLength={200}
-              aria-label="Proof reference"
-            />
-          </label>
+          <StorePhotoCapture
+            disabled={acknowledge.isPending}
+            photo={storePhoto}
+            geo={podGeo}
+            onPhotoChange={(file) => {
+              setStorePhoto(file)
+              // Retake clears the signed seal until a new geo-tagged photo is ready.
+              if (!file) {
+                setSignatureFile(null)
+                setPodGeo(null)
+              }
+            }}
+            onGeoChange={setPodGeo}
+          />
+          <DocSealPad
+            // Remount when the geo-tagged photo changes so Save state resets.
+            key={podGeo ? podGeo.capturedAt : "awaiting-geo-photo"}
+            // Signature only after the combined geo-tagged photo is ready.
+            disabled={acknowledge.isPending || !storePhoto || !podGeo}
+            onSignatureChange={setSignatureFile}
+          />
           <label className="grid gap-1 text-sm font-medium">
             Notes (optional)
             <textarea
@@ -481,7 +544,8 @@ function DispatchBody({
   onPartial: () => void
 }) {
   const deliveryReady = request.stock_consumed && ["dispatched", "in_transit"].includes(request.status)
-  const canAssignNow = canAssign && canReassignDelivery(request.status, request.stock_consumed)
+  const canAssignNow =
+    canAssign && canAssignDeliveryBeforeConfirm(request.status, request.stock_consumed)
   const startReady = canExecute && canStartDelivery({
     status: request.status,
     assignedTo: request.assigned_to,
@@ -560,8 +624,18 @@ function DispatchBody({
           <dd>{request.recipient_name ?? "—"}</dd>
         </div>
         <div>
-          <dt className="text-slate-500">Proof reference</dt>
-          <dd>{request.proof_reference ?? "—"}</dd>
+          <dt className="text-slate-500">POD geo-tagged photo</dt>
+          <dd>
+            {request.pod_photo_path &&
+            request.pod_latitude != null &&
+            request.pod_longitude != null
+              ? `Captured · ${Number(request.pod_latitude).toFixed(5)}, ${Number(request.pod_longitude).toFixed(5)}`
+              : "—"}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-slate-500">Shop signature</dt>
+          <dd>{request.pod_signature_path ? "Sealed" : "—"}</dd>
         </div>
         {request.delivery_outcome ? (
           <div>
@@ -693,40 +767,43 @@ function DispatchBody({
         </form>
       ) : null}
 
-      <section>
-        <h2 className="mb-2 text-base font-semibold">Reserved carton cases</h2>
-        <div className="overflow-x-auto rounded-2xl bg-white ring-1 ring-slate-200/80">
-          <table className="w-min min-w-full text-left text-sm">
-            <thead className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
-              <tr>
-                <th className="px-4 py-3 font-medium">Product</th>
-                <th className="px-4 py-3 font-medium">Location</th>
-                <th className="px-4 py-3 font-medium">Lot</th>
-                <th className="px-4 py-3 font-medium">Cases</th>
-                <th className="px-4 py-3 font-medium">Hold</th>
-              </tr>
-            </thead>
-            <tbody>
-              {request.reservations.map((row) => (
-                <tr key={row.id} className="border-b border-slate-100 last:border-0">
-                  <td className="px-4 py-3">
-                    {row.sku} · {row.product_name}
-                  </td>
-                  <td className="px-4 py-3">
-                    {row.zone_code} / {row.crate_code}
-                  </td>
-                  <td className="px-4 py-3">
-                    {row.manufacturer_lot_code ?? "—"}
-                    {row.expiry_date ? ` · ${row.expiry_date}` : ""}
-                  </td>
-                  <td className="px-4 py-3">{row.reserved_cases}</td>
-                  <td className="px-4 py-3">{row.status}</td>
+      {/* Warehouse hold detail only — hide once stock is consumed (delivery location). */}
+      {!request.stock_consumed ? (
+        <section>
+          <h2 className="mb-2 text-base font-semibold">Reserved carton cases</h2>
+          <div className="overflow-x-auto rounded-2xl bg-white ring-1 ring-slate-200/80">
+            <table className="w-min min-w-full text-left text-sm">
+              <thead className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
+                <tr>
+                  <th className="px-4 py-3 font-medium">Product</th>
+                  <th className="px-4 py-3 font-medium">Location</th>
+                  <th className="px-4 py-3 font-medium">Lot</th>
+                  <th className="px-4 py-3 font-medium">Cases</th>
+                  <th className="px-4 py-3 font-medium">Hold</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
+              </thead>
+              <tbody>
+                {request.reservations.map((row) => (
+                  <tr key={row.id} className="border-b border-slate-100 last:border-0">
+                    <td className="px-4 py-3">
+                      {row.sku} · {row.product_name}
+                    </td>
+                    <td className="px-4 py-3">
+                      {row.zone_code} / {row.crate_code}
+                    </td>
+                    <td className="px-4 py-3">
+                      {row.manufacturer_lot_code ?? "—"}
+                      {row.expiry_date ? ` · ${row.expiry_date}` : ""}
+                    </td>
+                    <td className="px-4 py-3">{row.reserved_cases}</td>
+                    <td className="px-4 py-3">{row.status}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ) : null}
 
       <section>
         <h2 className="mb-2 text-base font-semibold">Delivery quantities</h2>

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react"
+﻿import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { createMemoryRouter, RouterProvider } from "react-router"
@@ -206,7 +206,7 @@ describe("New delivery note selection", () => {
     expect(screen.getByLabelText("Verified order")).toHaveValue("ord-1")
     expect(screen.getAllByText("SO-20261030-000025").length).toBeGreaterThan(0)
     expect(screen.getByText(/GOODLIFE-MILK-500ML/)).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Create draft delivery note" })).toBeEnabled()
+    expect(screen.getByRole("button", { name: "Create delivery note" })).toBeEnabled()
   })
 
   it("keeps the dropdown, details, and submit payload on the same order after a switch", async () => {
@@ -225,7 +225,7 @@ describe("New delivery note selection", () => {
     await user.selectOptions(screen.getByLabelText("Verified order"), "ord-2")
     expect(await screen.findByText("SO-ALT-000002")).toBeInTheDocument()
     expect(screen.getByLabelText("Verified order")).toHaveValue("ord-2")
-    await user.click(screen.getByRole("button", { name: "Create draft delivery note" }))
+    await user.click(screen.getByRole("button", { name: "Create delivery note" }))
     expect(dnApi.createDeliveryNote).toHaveBeenCalledWith("ord-2", expect.any(String))
   })
 
@@ -233,7 +233,7 @@ describe("New delivery note selection", () => {
     ordersApi.getOrder.mockRejectedValue(new Error("This order is not available."))
     renderPath("/deliveries/new?orderId=missing-id")
     expect(await screen.findByRole("alert")).toHaveTextContent("This order is not available.")
-    expect(screen.getByRole("button", { name: "Create draft delivery note" })).toBeDisabled()
+    expect(screen.getByRole("button", { name: "Create delivery note" })).toBeDisabled()
   })
 
   it("shows the existing note and blocks a second create", async () => {
@@ -243,10 +243,10 @@ describe("New delivery note selection", () => {
     renderPath("/deliveries/new?orderId=ord-1")
     expect(await screen.findByRole("link", { name: "Open delivery note" })).toHaveAttribute("href", "/deliveries/dn-1")
     expect(screen.getByText(/already has an active delivery note \(DN-1\)/i)).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Create draft delivery note" })).toBeDisabled()
+    expect(screen.getByRole("button", { name: "Create delivery note" })).toBeDisabled()
   })
 
-  it("shows acknowledged delivery notes in the godown inbox", async () => {
+  it("shows sent and acknowledged delivery notes in the godown inbox", async () => {
     access.roles = ["godown_manager"]
     access.permissions = ["delivery_notes.acknowledge", "godown_manager.godowns.all"]
     dnApi.listDeliveryNotes.mockResolvedValue([
@@ -256,31 +256,59 @@ describe("New delivery note selection", () => {
         order_id: "ord-1",
         shop_id: "shop-1",
         branch_id: "g1",
-        status: "acknowledged",
-        version: 4,
+        status: "sent",
+        version: 3,
         idempotency_key: "key-1",
         created_by: "user-1",
         generated_at: "2026-11-05T10:30:00+00:00",
         generated_by: "user-1",
         sent_at: "2026-11-05T10:35:33+00:00",
         sent_by: "user-1",
-        acknowledged_at: "2026-11-05T10:37:49+00:00",
-        acknowledged_by: "gm-1",
+        acknowledged_at: null,
+        acknowledged_by: null,
         voided_at: null,
         voided_by: null,
         void_reason: null,
         created_at: "2026-11-05T10:20:00+00:00",
-        updated_at: "2026-11-05T10:37:49+00:00",
+        updated_at: "2026-11-05T10:35:33+00:00",
         order_number: "SO-20261105-000028",
+        shop_name: "Haritha Thevara",
         total_cases: 1,
+      },
+      {
+        id: "dn-20",
+        delivery_note_number: "DN-20261111-000020",
+        order_id: "ord-2",
+        shop_id: "shop-1",
+        branch_id: "g1",
+        status: "acknowledged",
+        version: 1,
+        idempotency_key: "key-2",
+        created_by: "user-1",
+        generated_at: "2026-11-11T10:30:00+00:00",
+        generated_by: "user-1",
+        sent_at: "2026-11-11T10:35:33+00:00",
+        sent_by: "user-1",
+        acknowledged_at: "2026-11-11T11:00:00+00:00",
+        acknowledged_by: "user-gm",
+        voided_at: null,
+        voided_by: null,
+        void_reason: null,
+        created_at: "2026-11-11T10:20:00+00:00",
+        updated_at: "2026-11-11T11:00:00+00:00",
+        order_number: "SO-20261111-000034",
+        shop_name: "A M STORE",
+        total_cases: 5,
       },
     ])
     renderPath("/deliveries")
 
-    expect(await screen.findByText("DN-20261105-000016")).toBeInTheDocument()
+    expect(await screen.findByText("Inbox & history")).toBeInTheDocument()
+    expect(screen.getByText("DN-20261105-000016")).toBeInTheDocument()
+    expect(screen.getByText("DN-20261111-000020")).toBeInTheDocument()
+    expect(screen.getByText("sent")).toBeInTheDocument()
     expect(screen.getByText("acknowledged")).toBeInTheDocument()
-    expect(screen.getByText(/Acknowledged 2026-11-05 10:37:49/)).toBeInTheDocument()
-    expect(screen.queryByText("No sent delivery notes")).not.toBeInTheDocument()
+    expect(screen.getByText(/Acknowledged 2026-11-11 11:00:00/)).toBeInTheDocument()
     expect(dnApi.listDeliveryNotes).toHaveBeenCalledWith(
       expect.objectContaining({ status: "all" }),
     )
@@ -292,6 +320,7 @@ describe("New delivery note selection", () => {
     renderPath("/deliveries/new?orderId=ord-1")
     expect(await screen.findByText("2 cases")).toBeInTheDocument()
     expect(screen.getByLabelText("Verified order")).toHaveValue("ord-1")
-    expect(screen.getByRole("button", { name: "Create draft delivery note" })).toBeEnabled()
+    expect(screen.getByRole("button", { name: "Create delivery note" })).toBeEnabled()
   })
 })
+

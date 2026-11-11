@@ -10,7 +10,6 @@ import { useAuth } from "@/hooks/use-auth"
 import {
   createOrder,
   getOrder,
-  loadOrderBranches,
   loadOrderShops,
   setOrder,
 } from "@/lib/orders/api"
@@ -20,17 +19,13 @@ export function NewOrderPage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { can } = useAccess()
-  // Salesperson capture hides godown/source; Accounts/verifiers keep the full form.
   const simplified = can("orders.capture") && !can("orders.verify")
   const shops = useQuery({ queryKey: ["order-shops"], queryFn: loadOrderShops })
-  const branches = useQuery({ queryKey: ["order-branches"], queryFn: loadOrderBranches })
   const create = useMutation({
     mutationFn: (values: OrderFormValues) =>
       createOrder({
         shopId: values.shopId,
-        branchId: values.branchId,
         source: values.source,
-        sourceReference: values.sourceReference,
         notes: values.notes,
         lines: values.lines,
         idempotencyKey: `ord-${crypto.randomUUID()}`,
@@ -51,8 +46,8 @@ export function NewOrderPage() {
         title="New order"
         description={
           simplified
-            ? "Choose the shop and products. Notes are optional. Stock is not reserved."
-            : "Save a draft request for an authorized shop and godown. Stock is not reserved."
+            ? "Choose the shop and products. Enter cases, pieces, or both. Notes are optional. Stock is not reserved."
+            : "Save a draft request for an authorized shop. Stock is not reserved."
         }
         action={
           <Button asChild variant="outline">
@@ -60,25 +55,20 @@ export function NewOrderPage() {
           </Button>
         }
       />
-      {shops.isLoading || branches.isLoading ? (
-        <LoadingBlock label="Loading catalog" />
-      ) : null}
-      {shops.error || branches.error ? (
+      {shops.isLoading ? <LoadingBlock label="Loading catalog" /> : null}
+      {shops.error ? (
         <p role="alert" className="text-sm text-destructive">
-          {(shops.error ?? branches.error)?.message}
+          {shops.error.message}
         </p>
       ) : null}
-      {shops.data && branches.data ? (
+      {shops.data ? (
         <OrderForm
           shops={shops.data}
-          branches={branches.data}
           products={[]}
           simplified={simplified}
           initial={{
             shopId: "",
-            branchId: "",
             source: can("orders.verify") ? "accounts" : "salesperson",
-            sourceReference: "",
             notes: "",
             lines: [{ product_id: "", requested_cases: 1 }],
           }}
@@ -106,7 +96,6 @@ export function EditOrderPage() {
     enabled: orderId !== "",
   })
   const shops = useQuery({ queryKey: ["order-shops"], queryFn: loadOrderShops })
-  const branches = useQuery({ queryKey: ["order-branches"], queryFn: loadOrderBranches })
   const save = useMutation({
     mutationFn: (values: OrderFormValues) => {
       if (!detail.data) {
@@ -116,9 +105,7 @@ export function EditOrderPage() {
         orderId,
         expectedVersion: detail.data.order.version,
         shopId: values.shopId,
-        branchId: values.branchId,
         source: values.source,
-        sourceReference: values.sourceReference,
         notes: values.notes,
         lines: values.lines,
         idempotencyKey: `ord-edit-${crypto.randomUUID()}`,
@@ -143,7 +130,7 @@ export function EditOrderPage() {
         description={
           simplified
             ? "Update the shop and product lines. Status stays the same."
-            : "Replace the shop, godown, source, and lines. Status stays the same."
+            : "Replace the shop, source, and product lines. Status stays the same."
         }
         action={
           <Button asChild variant="outline">
@@ -153,12 +140,12 @@ export function EditOrderPage() {
           </Button>
         }
       />
-      {detail.isLoading || shops.isLoading || branches.isLoading ? (
+      {detail.isLoading || shops.isLoading ? (
         <LoadingBlock label="Loading order" />
       ) : null}
-      {detail.error || shops.error || branches.error ? (
+      {detail.error || shops.error ? (
         <p role="alert" className="text-sm text-destructive">
-          {(detail.error ?? shops.error ?? branches.error)?.message}
+          {(detail.error ?? shops.error)?.message}
         </p>
       ) : null}
       {order && !editable ? (
@@ -166,17 +153,14 @@ export function EditOrderPage() {
           Only the creator can edit a draft or held order.
         </p>
       ) : null}
-      {editable && detail.data && shops.data && branches.data ? (
+      {editable && detail.data && shops.data ? (
         <OrderForm
           shops={shops.data}
-          branches={branches.data}
           products={[]}
           simplified={simplified}
           initial={{
             shopId: order.shop_id,
-            branchId: order.branch_id,
             source: order.source,
-            sourceReference: order.source_reference ?? "",
             notes: order.notes ?? "",
             lines: detail.data.lines.map((line) => ({
               product_id: line.product_id,

@@ -30,15 +30,18 @@ import { matchesSearch } from "@/lib/masters/filters"
 
 const queueStatuses = dispatchRequestStatuses
 
+type DispatchQueueFilter = DispatchRequestStatus | "all"
+
 export function DispatchPage() {
   useDocumentTitle("Dispatch")
   const { can } = useAccess()
   const [search, setSearch] = useState("")
-  const [status, setStatus] = useState<DispatchRequestStatus>("ready_for_dispatch")
+  // Default to all so pending handoffs and already-dispatched history stay visible.
+  const [status, setStatus] = useState<DispatchQueueFilter>("all")
   const canConfirm = can("dispatch.confirm")
   const queue = useQuery({
     queryKey: dispatchKeys.queue(status),
-    queryFn: () => listDispatchQueue(status),
+    queryFn: () => listDispatchQueue(status === "all" ? null : status),
   })
   const rows = (queue.data ?? []).filter((row) =>
     matchesSearch(search, [row.order_number, row.request_number, row.status]),
@@ -48,7 +51,7 @@ export function DispatchPage() {
     <section className="min-w-0">
       <PageHeader
         title="Dispatch"
-        description="Confirm ready-for-dispatch picks, consume reserved carton cases once, then assign delivery."
+        description="Assign delivery personnel and vehicle, then confirm dispatch to consume stock. Confirmed dispatches stay visible under All statuses or Dispatched."
       />
       {queue.isLoading ? <LoadingBlock label="Loading dispatch queue" /> : null}
       {queue.error ? (
@@ -60,9 +63,9 @@ export function DispatchPage() {
         <>
           <div className="mb-4 max-w-sm">
             <MetricCard
-              label="In this status"
+              label={status === "all" ? "In queue" : "In this status"}
               icon={Truck}
-              hint={dispatchStatusLabel[status]}
+              hint={status === "all" ? "All statuses" : dispatchStatusLabel[status]}
               value={queue.data.length}
             />
           </div>
@@ -71,8 +74,9 @@ export function DispatchPage() {
             <FilterSelect
               label="Status"
               value={status}
-              onChange={(value) => setStatus(value as DispatchRequestStatus)}
+              onChange={(value) => setStatus(value as DispatchQueueFilter)}
             >
+              <option value="all">All statuses</option>
               {queueStatuses.map((value) => (
                 <option key={value} value={value}>
                   {dispatchStatusLabel[value]}
@@ -90,8 +94,18 @@ export function DispatchPage() {
           {rows.length === 0 ? (
             <EmptyState
               icon={Truck}
-              title="No dispatch work in this status"
-              description="Picked orders appear here after warehouse handoff. Stock is deducted only when dispatch is confirmed."
+              title={
+                status === "all"
+                  ? "No dispatch work yet"
+                  : "No dispatch work in this status"
+              }
+              description={
+                status === "ready_for_dispatch"
+                  ? "Orders appear here after packing handoff (Ready for dispatch). After Confirm dispatch they move to Dispatched."
+                  : status === "all"
+                    ? "Pending handoffs and confirmed dispatches appear here after warehouse handoff."
+                    : "No dispatch documents match this filter."
+              }
             />
           ) : (
             <RecordTable className="w-min min-w-full" caption="Dispatch queue">

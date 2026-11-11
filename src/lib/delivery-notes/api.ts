@@ -31,6 +31,8 @@ export type DeliveryNoteRow = {
   created_at: string
   updated_at: string
   order_number?: string
+  /** Present when list_delivery_notes joins shops (GM may lack shops.read). */
+  shop_name?: string | null
   total_cases?: number
 }
 
@@ -126,16 +128,18 @@ async function callDnRpc<T>(name: string, args: Record<string, unknown> = {}) {
   return result.data as T
 }
 
-export function listDeliveryNotes(input?: {
+export async function listDeliveryNotes(input?: {
   status?: string | null
   shopId?: string | null
   branchId?: string | null
 }) {
-  return callRpc<DeliveryNoteRow[]>("list_delivery_notes", {
+  const raw = await callRpc<DeliveryNoteRow[] | null>("list_delivery_notes", {
     status_filter: input?.status && input.status !== "all" ? input.status : null,
     shop_filter: input?.shopId && input.shopId !== "all" ? input.shopId : null,
     branch_filter: input?.branchId && input.branchId !== "all" ? input.branchId : null,
   })
+  // RPC returns jsonb; keep callers on a real array even if the payload is odd.
+  return Array.isArray(raw) ? raw : []
 }
 
 export function getDeliveryNote(noteId: string) {
@@ -156,11 +160,23 @@ export function getDeliveryNotePrint(noteId: string) {
   })
 }
 
-export function createDeliveryNote(orderId: string, idempotencyKey: string) {
-  return callDnRpc<DeliveryNoteDetail>("create_delivery_note", {
+/**
+ * One-step create from verification: insert the note, then generate so Accounts
+ * lands on a usable document (not a separate draft → Generate step).
+ */
+export async function createDeliveryNote(orderId: string, idempotencyKey: string) {
+  const created = await callDnRpc<DeliveryNoteDetail>("create_delivery_note", {
     target_order: orderId,
     idempotency_key: idempotencyKey,
   })
+  if (created.delivery_note.status !== "draft") {
+    return created
+  }
+  return generateDeliveryNote(
+    created.delivery_note.id,
+    created.delivery_note.version,
+    `${idempotencyKey}:generate`,
+  )
 }
 
 export function generateDeliveryNote(

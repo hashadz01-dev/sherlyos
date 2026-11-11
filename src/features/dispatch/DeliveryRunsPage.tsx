@@ -45,7 +45,7 @@ export function DeliveryRunsPage() {
             <EmptyState
               icon={Truck}
               title="No assigned deliveries"
-              description="Godown managers assign delivery personnel after dispatch confirmation."
+              description="Godown managers assign delivery personnel and a vehicle before confirming dispatch."
             />
           ) : (
             <div className="overflow-x-auto rounded-2xl bg-white ring-1 ring-slate-200/80">

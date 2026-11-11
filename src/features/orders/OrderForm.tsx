@@ -1,9 +1,7 @@
 import { useMemo, useState } from "react"
 import { ProductSearchField } from "@/components/forms/ProductSearchField"
 import { Button } from "@/components/ui/button"
-import { activeOperationalBranches } from "@/lib/branches/operational"
 import type {
-  OrderCatalogBranch,
   OrderCatalogProduct,
   OrderCatalogShop,
   OrderLineInput,
@@ -14,21 +12,19 @@ import {
   parseUnitsPerCase,
   requestedCasesFromCapture,
 } from "@/lib/orders/line-quantity"
-import { formatGodownLabel } from "@/lib/warehouse/labels"
 
 export type OrderFormValues = {
   shopId: string
-  branchId: string
   source: OrderSource
-  sourceReference: string
   notes: string
   lines: OrderLineInput[]
 }
 
 type DraftLine = {
   product_id: string
-  cases: number
-  pieces: number
+  /** Raw text so empty/backspace works; leading zeros are not forced. */
+  casesText: string
+  piecesText: string
   units_per_case: number | null
 }
 
@@ -39,32 +35,45 @@ const sources: { value: OrderSource; label: string }[] = [
   { value: "enquiry", label: "Enquiry" },
 ]
 
+/** Digits only; empty string stays empty so the field can be cleared. */
+function sanitizeQtyText(raw: string) {
+  if (raw === "") return ""
+  if (!/^\d{0,7}$/.test(raw)) return null
+  // Drop a single leading zero once more digits are typed (010 → 10).
+  if (raw.length > 1 && raw.startsWith("0")) return raw.replace(/^0+/, "") || "0"
+  return raw
+}
+
+function qtyFromText(text: string) {
+  if (text.trim() === "") return 0
+  const next = Number(text)
+  return Number.isFinite(next) ? Math.max(0, Math.floor(next)) : 0
+}
+
 function toDraftLines(lines: OrderLineInput[]): DraftLine[] {
   if (lines.length === 0) {
-    return [{ product_id: "", cases: 1, pieces: 0, units_per_case: null }]
+    return [{ product_id: "", casesText: "1", piecesText: "", units_per_case: null }]
   }
   return lines.map((line) => ({
     product_id: line.product_id,
-    cases: line.requested_cases,
-    pieces: 0,
+    casesText: String(line.requested_cases),
+    piecesText: "",
     units_per_case: null,
   }))
 }
 
 export function OrderForm({
   shops,
-  branches,
   products,
   initial,
   submitLabel,
   pending,
   error,
   onSubmit,
-  /** Salesperson capture: shop + lines only; godown/source are filled automatically. */
+  /** Capture-only UI: shop + products; source defaults for salesperson. */
   simplified = false,
 }: {
   shops: OrderCatalogShop[]
-  branches: OrderCatalogBranch[]
   products: OrderCatalogProduct[]
   initial: OrderFormValues
   submitLabel: string
@@ -73,17 +82,9 @@ export function OrderForm({
   onSubmit: (values: OrderFormValues) => void
   simplified?: boolean
 }) {
-  const activeBranches = activeOperationalBranches(branches)
-  const defaultBranchId =
-    initial.branchId || (activeBranches[0] ? activeBranches[0].id : "")
-
   const [shopId, setShopId] = useState(initial.shopId)
-  const [branchId, setBranchId] = useState(defaultBranchId)
   const [source, setSource] = useState<OrderSource>(
     simplified ? "salesperson" : initial.source,
-  )
-  const [sourceReference, setSourceReference] = useState(
-    simplified ? "" : initial.sourceReference,
   )
   const [notes, setNotes] = useState(initial.notes)
   const [lines, setLines] = useState<DraftLine[]>(() => toDraftLines(initial.lines))
@@ -94,27 +95,30 @@ export function OrderForm({
   void products
 
   const resolvedLines = useMemo(() => {
-    return lines.map((line) => ({
-      product_id: line.product_id,
-      requested_cases: requestedCasesFromCapture({
-        cases: line.cases,
-        pieces: line.pieces,
-        unitsPerCase: line.units_per_case,
-      }),
-      valid: captureLineIsValid({
-        productId: line.product_id,
-        cases: line.cases,
-        pieces: line.pieces,
-        unitsPerCase: line.units_per_case,
-      }),
-      piecesNeedPack: line.pieces > 0 && line.units_per_case == null,
-    }))
+    return lines.map((line) => {
+      const cases = qtyFromText(line.casesText)
+      const pieces = qtyFromText(line.piecesText)
+      return {
+        product_id: line.product_id,
+        cases,
+        pieces,
+        requested_cases: requestedCasesFromCapture({
+          cases,
+          pieces,
+          unitsPerCase: line.units_per_case,
+        }),
+        valid: captureLineIsValid({
+          productId: line.product_id,
+          cases,
+          pieces,
+          unitsPerCase: line.units_per_case,
+        }),
+      }
+    })
   }, [lines])
 
-  const effectiveBranchId = simplified ? defaultBranchId || branchId : branchId
   const valid =
     shopId !== "" &&
-    effectiveBranchId !== "" &&
     lines.length > 0 &&
     resolvedLines.every((line) => line.valid)
 
@@ -126,9 +130,7 @@ export function OrderForm({
         if (!valid) return
         onSubmit({
           shopId,
-          branchId: effectiveBranchId,
           source: simplified ? "salesperson" : source,
-          sourceReference: simplified ? "" : sourceReference,
           notes,
           lines: resolvedLines.map((line) => ({
             product_id: line.product_id,
@@ -156,25 +158,6 @@ export function OrderForm({
 
       {!simplified ? (
         <label className="grid gap-1 text-sm">
-          Fulfilling godown
-          <select
-            className="rounded-xl border bg-card px-3 py-2"
-            value={branchId}
-            onChange={(event) => setBranchId(event.target.value)}
-            required
-          >
-            <option value="">Select a godown</option>
-            {activeBranches.map((branch) => (
-              <option key={branch.id} value={branch.id}>
-                {formatGodownLabel({ code: branch.code, name: branch.name })}
-              </option>
-            ))}
-          </select>
-        </label>
-      ) : null}
-
-      {!simplified ? (
-        <label className="grid gap-1 text-sm">
           Source
           <select
             className="rounded-xl border bg-card px-3 py-2"
@@ -190,25 +173,13 @@ export function OrderForm({
         </label>
       ) : null}
 
-      {!simplified ? (
-        <label className="grid gap-1 text-sm">
-          Source reference
-          <input
-            className="rounded-xl border bg-card px-3 py-2"
-            value={sourceReference}
-            onChange={(event) => setSourceReference(event.target.value)}
-            maxLength={80}
-          />
-        </label>
-      ) : null}
-
       <fieldset className="grid gap-3">
-        <legend className="text-sm font-medium">Lines</legend>
+        <legend className="text-sm font-medium">Products</legend>
         {lines.map((line, index) => {
           const resolved = resolvedLines[index]
           return (
             <div key={index} className="grid gap-2">
-              <div className="grid items-start gap-2 sm:grid-cols-[1fr_6rem_6rem_auto]">
+              <div className="grid items-start gap-2 sm:grid-cols-[1fr_auto_auto]">
                 <ProductSearchField
                   label="Product"
                   value={line.product_id}
@@ -229,83 +200,71 @@ export function OrderForm({
                     )
                   }}
                 />
-                <label className="grid gap-1 text-sm">
-                  Cases
-                  <input
-                    type="number"
-                    min={0}
-                    max={1000000}
-                    className="h-10 rounded-xl border bg-card px-3 py-2"
-                    value={line.cases}
-                    onChange={(event) => {
-                      const next = Number(event.target.value)
-                      setLines((current) =>
-                        current.map((item, itemIndex) =>
-                          itemIndex === index
-                            ? {
-                                ...item,
-                                cases: Number.isFinite(next) ? Math.max(0, next) : 0,
-                              }
-                            : item,
-                        ),
-                      )
-                    }}
-                  />
-                </label>
-                <label className="grid gap-1 text-sm">
-                  Pieces
-                  <input
-                    type="number"
-                    min={0}
-                    max={1000000}
-                    className="h-10 rounded-xl border bg-card px-3 py-2"
-                    value={line.pieces}
-                    onChange={(event) => {
-                      const next = Number(event.target.value)
-                      setLines((current) =>
-                        current.map((item, itemIndex) =>
-                          itemIndex === index
-                            ? {
-                                ...item,
-                                pieces: Number.isFinite(next) ? Math.max(0, next) : 0,
-                              }
-                            : item,
-                        ),
-                      )
-                    }}
-                  />
-                </label>
-                <div className="flex items-end pt-6">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={lines.length === 1}
-                    onClick={() =>
-                      setLines((current) =>
-                        current.filter((_, itemIndex) => itemIndex !== index),
-                      )
-                    }
-                  >
-                    Remove
-                  </Button>
+                <div className="flex items-start gap-3">
+                  {/* Separate closed boxes — not a joined bar with a mid divider */}
+                  <label className="grid w-[5.5rem] gap-1 text-sm">
+                    Cases
+                    <input
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      className="h-10 w-full rounded-xl border border-slate-300 bg-card px-3 py-2 shadow-none outline-none focus-visible:border-slate-400"
+                      value={line.casesText}
+                      placeholder="0"
+                      onChange={(event) => {
+                        const next = sanitizeQtyText(event.target.value)
+                        if (next == null) return
+                        setLines((current) =>
+                          current.map((item, itemIndex) =>
+                            itemIndex === index ? { ...item, casesText: next } : item,
+                          ),
+                        )
+                      }}
+                    />
+                  </label>
+                  <label className="grid w-[5.5rem] gap-1 text-sm">
+                    Pieces
+                    <input
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      className="h-10 w-full rounded-xl border border-slate-300 bg-card px-3 py-2 shadow-none outline-none focus-visible:border-slate-400"
+                      value={line.piecesText}
+                      placeholder="0"
+                      onChange={(event) => {
+                        const next = sanitizeQtyText(event.target.value)
+                        if (next == null) return
+                        setLines((current) =>
+                          current.map((item, itemIndex) =>
+                            itemIndex === index ? { ...item, piecesText: next } : item,
+                          ),
+                        )
+                      }}
+                    />
+                  </label>
+                  <div className="flex items-end pt-6">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={lines.length === 1}
+                      onClick={() =>
+                        setLines((current) =>
+                          current.filter((_, itemIndex) => itemIndex !== index),
+                        )
+                      }
+                    >
+                      Remove
+                    </Button>
+                  </div>
                 </div>
               </div>
-              {resolved?.piecesNeedPack ? (
-                <p className="text-xs text-destructive">
-                  This product has no pack size, so pieces cannot be converted.
-                  Enter whole cases only.
-                </p>
-              ) : null}
               {line.product_id &&
-              line.units_per_case != null &&
-              (line.cases > 0 || line.pieces > 0) &&
+              ((resolved?.cases ?? 0) > 0 || (resolved?.pieces ?? 0) > 0) &&
               resolved?.requested_cases != null ? (
                 <p className="text-xs text-muted-foreground">
                   Posts as {resolved.requested_cases} case
                   {resolved.requested_cases === 1 ? "" : "s"}
                   {line.units_per_case
                     ? ` (${line.units_per_case} pieces per case)`
-                    : ""}
+                    : " (no pack size; pieces count as units)"}
                   .
                 </p>
               ) : null}
@@ -318,11 +277,11 @@ export function OrderForm({
           onClick={() =>
             setLines((current) => [
               ...current,
-              { product_id: "", cases: 1, pieces: 0, units_per_case: null },
+              { product_id: "", casesText: "1", piecesText: "", units_per_case: null },
             ])
           }
         >
-          Add line
+          Add products
         </Button>
       </fieldset>
 
@@ -335,13 +294,6 @@ export function OrderForm({
           maxLength={500}
         />
       </label>
-
-      {simplified && !defaultBranchId ? (
-        <p role="alert" className="text-sm text-destructive">
-          No active godown is available to fulfill this order. Ask an
-          administrator to activate a godown.
-        </p>
-      ) : null}
 
       {error ? (
         <p role="alert" className="text-sm text-destructive">

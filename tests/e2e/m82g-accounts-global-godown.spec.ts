@@ -174,7 +174,7 @@ test("ACC-06/17 unassigned Accounts sees the verified delivery-note queue", asyn
   })
   await page.getByRole("link", { name: "Create delivery note" }).click()
   await expect(page.getByLabel("Verified order")).toHaveValue(fixture.orderId, { timeout: 20_000 })
-  await expect(page.getByRole("button", { name: "Create draft delivery note" })).toBeEnabled()
+  await expect(page.getByRole("button", { name: "Create delivery note" })).toBeEnabled()
   await logout(page)
 })
 
@@ -205,3 +205,4 @@ test("Employee details show Accounts company-wide godown access", async ({ page 
   await page.keyboard.press("Escape")
   await logout(page)
 })
+

@@ -1,6 +1,7 @@
 /**
- * Order capture still posts whole cartons. Pieces are converted with the
- * product pack size so the salesperson can enter mixed quantities in the UI.
+ * Order capture still posts integer requested_cases.
+ * - With pack size: cases + pieces convert via billed_units_per_case.
+ * - Without pack size: pieces-only (or cases + pieces) still posts as that unit count.
  */
 
 export type CaptureLineQuantity = {
@@ -19,19 +20,23 @@ export function parseUnitsPerCase(value: unknown): number | null {
 
 /**
  * Convert cases + pieces into integer requested_cases for create_order / set_order.
- * Returns null when the mix cannot be expressed (pieces without a pack size).
+ * Pieces-only is allowed. Missing pack size posts cases+pieces as the quantity.
  */
 export function requestedCasesFromCapture(input: CaptureLineQuantity): number | null {
   const cases = Number.isFinite(input.cases) ? Math.max(0, Math.floor(input.cases)) : 0
   const pieces = Number.isFinite(input.pieces) ? Math.max(0, Math.floor(input.pieces)) : 0
   if (cases === 0 && pieces === 0) return null
 
+  const units = input.unitsPerCase
+  if (units == null) {
+    // No pack size: accept cases-only, pieces-only, or both as posted units.
+    const total = cases + pieces
+    return total >= 1 ? total : null
+  }
+
   if (pieces === 0) {
     return cases >= 1 ? cases : null
   }
-
-  const units = input.unitsPerCase
-  if (units == null) return null
 
   const totalUnits = cases * units + pieces
   const requested = Math.ceil(totalUnits / units)

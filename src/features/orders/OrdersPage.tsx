@@ -12,7 +12,6 @@ import { useDocumentTitle } from "@/hooks/use-document-title"
 import { useAccess } from "@/lib/access/use-access"
 import {
   listOrders,
-  loadOrderBranches,
   loadOrderCaseTotals,
   loadOrderShops,
 } from "@/lib/orders/api"
@@ -32,7 +31,6 @@ import {
   verificationStatusTone,
   type OrderWorkflowMode,
 } from "@/lib/orders/verification"
-import { formatGodownLabel } from "@/lib/warehouse/labels"
 
 function OrdersQueue({ mode }: { mode: OrderWorkflowMode }) {
   const isVerification = mode === "verification"
@@ -43,8 +41,7 @@ function OrdersQueue({ mode }: { mode: OrderWorkflowMode }) {
     isVerification ? VERIFICATION_DEFAULT_STATUS_FILTER : "all",
   )
   const [shopId, setShopId] = useState("all")
-  const [branchId, setBranchId] = useState("all")
-  const filterKey = `${search}|${status}|${shopId}|${branchId}`
+  const filterKey = `${search}|${status}|${shopId}`
   const [pageState, setPageState] = useState({ key: filterKey, page: 1 })
   const page = pageState.key === filterKey ? pageState.page : 1
   const orders = useQuery({
@@ -55,10 +52,6 @@ function OrdersQueue({ mode }: { mode: OrderWorkflowMode }) {
     queryKey: ["order-shops"],
     queryFn: loadOrderShops,
   })
-  const branches = useQuery({
-    queryKey: ["order-branches"],
-    queryFn: loadOrderBranches,
-  })
   const orderIds = (orders.data ?? []).map((row) => row.id)
   const caseTotals = useQuery({
     queryKey: ["order-case-totals", orderIds.join(",")],
@@ -68,15 +61,10 @@ function OrdersQueue({ mode }: { mode: OrderWorkflowMode }) {
   const shopName = useMemo(() => {
     return new Map((shops.data ?? []).map((shop) => [shop.id, shop.name]))
   }, [shops.data])
-  const branchName = useMemo(() => {
-    return new Map((branches.data ?? []).map((branch) => [branch.id, branch.name]))
-  }, [branches.data])
   const filtered = filterOrderQueueRows(orders.data ?? [], {
     search,
     shopId,
-    branchId,
     shopName,
-    branchName,
   })
   const paged = paginateRows(filtered, page, VERIFICATION_PAGE_SIZE)
 
@@ -100,12 +88,12 @@ function OrdersQueue({ mode }: { mode: OrderWorkflowMode }) {
           ) : null
         }
       />
-      {orders.isLoading || shops.isLoading || branches.isLoading ? (
+      {orders.isLoading || shops.isLoading ? (
         <LoadingBlock label={isVerification ? "Loading verification queue" : "Loading orders"} />
       ) : null}
-      {orders.error || shops.error || branches.error ? (
+      {orders.error || shops.error ? (
         <p role="alert" className="text-sm text-destructive">
-          {(orders.error ?? shops.error ?? branches.error)?.message}
+          {(orders.error ?? shops.error)?.message}
         </p>
       ) : null}
       {orders.data ? (
@@ -138,14 +126,6 @@ function OrdersQueue({ mode }: { mode: OrderWorkflowMode }) {
                 </option>
               ))}
             </FilterSelect>
-            <FilterSelect label="Godown" value={branchId} onChange={setBranchId}>
-              <option value="all">All godowns</option>
-              {(branches.data ?? []).map((branch) => (
-                <option key={branch.id} value={branch.id}>
-                  {formatGodownLabel({ code: branch.code, name: branch.name })}
-                </option>
-              ))}
-            </FilterSelect>
           </FilterToolbar>
           {filtered.length === 0 ? (
             <EmptyState
@@ -175,8 +155,7 @@ function OrdersQueue({ mode }: { mode: OrderWorkflowMode }) {
                           <div>
                             <p className="font-medium">{row.order_number}</p>
                             <p className="text-sm text-muted-foreground">
-                              {readableSiteLabel(shopName.get(row.shop_id), "Shop")} ·{" "}
-                              {readableSiteLabel(branchName.get(row.branch_id), "Godown")}
+                              {readableSiteLabel(shopName.get(row.shop_id), "Shop")}
                             </p>
                           </div>
                           <StatusBadge tone={verificationStatusTone(row.status)}>

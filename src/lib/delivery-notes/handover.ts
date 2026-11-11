@@ -61,7 +61,7 @@ export function describeHandoverQueue(input: {
     return {
       state: "ready",
       title: HANDOVER_QUEUE_TITLE,
-      message: "Create a draft delivery note. Quantities copy from the verified order and do not change stock.",
+      message: "Create a delivery note. Quantities copy from the verified order and do not change stock.",
     }
   }
   if (!input.companyWideGodownAccess && input.assignedBranchCount < 1) {
@@ -85,14 +85,13 @@ export function isActiveDeliveryNote(note: OpenDeliveryNoteSummary | null | unde
 }
 
 /**
- * Matches create_delivery_note: issue permission, verified, no open note,
- * and the caller can work at the order godown.
+ * Matches create_delivery_note: issue permission, verified, no open note.
+ * Fulfilment location is resolved from stock at DN create — not from the order.
  */
 export function canIssueDeliveryNoteForOrder(input: {
   canIssue: boolean
   orderStatus?: string | null
   hasActiveDeliveryNote: boolean
-  orderBranchId?: string | null
   assignedBranchIds: string[]
   listedInHandoverQueue: boolean
   companyWideGodownAccess?: boolean
@@ -101,8 +100,8 @@ export function canIssueDeliveryNoteForOrder(input: {
   if (input.orderStatus !== "verified") return false
   if (input.hasActiveDeliveryNote) return false
   if (input.listedInHandoverQueue || input.companyWideGodownAccess) return true
-  if (!input.orderBranchId) return false
-  return input.assignedBranchIds.includes(input.orderBranchId)
+  // Site-scoped issuers may create; RPC asserts they can work at the resolved site.
+  return input.assignedBranchIds.length > 0
 }
 
 export function describeDeliveryNoteFormBlock(input: {
@@ -142,10 +141,10 @@ export function describeDeliveryNoteFormBlock(input: {
   }
   if (input.canCreate) return null
   if (!input.companyWideGodownAccess && input.assignedBranchCount < 1) {
-    return "You are not assigned to a godown. Contact an administrator to request access before issuing a delivery note."
+    return "You are not assigned to a fulfilment site. Contact an administrator to request access before issuing a delivery note."
   }
   if (!input.listedInHandoverQueue) {
-    return "This order is not in your assigned godowns, so a delivery note cannot be created."
+    return "This order is not eligible for a delivery note under your site assignments."
   }
   return "This order is not eligible for a new delivery note."
 }

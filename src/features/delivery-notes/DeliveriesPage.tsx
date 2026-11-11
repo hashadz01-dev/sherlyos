@@ -38,6 +38,15 @@ function formatStamp(value: string | null | undefined) {
   return value.slice(0, 19).replace("T", " ")
 }
 
+/** Catalog reads are best-effort — GM often lacks shops.read. */
+async function loadCatalogOrEmpty<T>(loader: () => Promise<T[]>) {
+  try {
+    return await loader()
+  } catch {
+    return [] as T[]
+  }
+}
+
 export function DeliveriesPage() {
   useDocumentTitle("Delivery notes")
   const { can, roles } = useAccess()
@@ -46,8 +55,7 @@ export function DeliveriesPage() {
   const canAcknowledge = can("delivery_notes.acknowledge")
   const isGodownInbox = canAcknowledge && !canIssue
   const [search, setSearch] = useState("")
-  // Sent is only the acknowledgement queue. Acknowledged notes are the history,
-  // so the inbox starts on every status the godown can already view.
+  // GM defaults to all so acknowledged history stays visible after ack.
   const [status, setStatus] = useState("all")
   const [shopId, setShopId] = useState("all")
   const [branchId, setBranchId] = useState("all")
@@ -71,10 +79,13 @@ export function DeliveriesPage() {
     queryFn: loadOwnAssignedBranchIds,
     enabled: canIssue && !companyWideGodownAccess,
   })
-  const shops = useQuery({ queryKey: ["order-shops"], queryFn: loadOrderShops })
+  const shops = useQuery({
+    queryKey: ["order-shops"],
+    queryFn: () => loadCatalogOrEmpty(loadOrderShops),
+  })
   const branches = useQuery({
     queryKey: ["order-branches"],
-    queryFn: loadOrderBranches,
+    queryFn: () => loadCatalogOrEmpty(loadOrderBranches),
   })
   const queueIds = (queue.data ?? []).map((row) => row.id)
   const lineSummary = useQuery({
@@ -96,7 +107,7 @@ export function DeliveriesPage() {
     matchesSearch(search, [
       row.delivery_note_number,
       row.order_number ?? "",
-      shopName.get(row.shop_id) ?? "",
+      row.shop_name ?? shopName.get(row.shop_id) ?? "",
       branchName.get(row.branch_id) ?? "",
       row.status,
     ]),
@@ -116,8 +127,8 @@ export function DeliveriesPage() {
         title={isGodownInbox ? "Delivery note inbox" : "Delivery notes"}
         description={
           isGodownInbox
-            ? "Review delivery notes for your assigned godowns, including notes already acknowledged. Stock does not change here."
-            : "Create draft delivery notes from verified orders, generate, send to godown, and void when required."
+            ? "Review delivery notes sent for acknowledgement. Stock does not change here."
+            : "Create delivery notes from verified orders, then send them to the warehouse for acknowledgement."
         }
         action={
           canIssue ? (
@@ -128,18 +139,15 @@ export function DeliveriesPage() {
         }
       />
 
-      {notes.isLoading || shops.isLoading || branches.isLoading ? (
-        <LoadingBlock label="Loading delivery notes" />
-      ) : null}
-      {notes.error || shops.error || branches.error ? (
+      {notes.isLoading ? <LoadingBlock label="Loading delivery notes" /> : null}
+      {notes.error ? (
         <p role="alert" className="text-sm text-destructive">
-          {(notes.error ?? shops.error ?? branches.error)?.message}
+          {notes.error.message}
         </p>
       ) : null}
 
       {canIssue ? (
         <div className="mb-8 grid gap-3">
-          {/* Queue comes from list_verified_orders_without_dn, not list_orders. */}
           <h2 className="text-sm font-medium">{HANDOVER_QUEUE_TITLE}</h2>
           {handover.state === "loading" ? (
             <LoadingBlock label="Loading verified orders" />
@@ -173,12 +181,6 @@ export function DeliveriesPage() {
                           </dd>
                         </div>
                         <div>
-                          <dt className="inline">Godown: </dt>
-                          <dd className="inline">
-                            {readableSiteLabel(branchName.get(order.branch_id), "Godown")}
-                          </dd>
-                        </div>
-                        <div>
                           <dt className="inline">Verified: </dt>
                           <dd className="inline">{formatOrderTimestamp(order.verified_at)}</dd>
                         </div>
@@ -205,33 +207,39 @@ export function DeliveriesPage() {
 
       {notes.data ? (
         <>
-          <h2 className="mb-3 text-sm font-medium">Delivery notes already created</h2>
+          <h2 className="mb-3 text-sm font-medium">
+            {isGodownInbox ? "Inbox & history" : "Delivery notes already created"}
+          </h2>
           <FilterToolbar>
             <SearchField label="Search delivery notes" value={search} onChange={setSearch} />
             <FilterSelect label="Status" value={status} onChange={setStatus}>
               <option value="all">All statuses</option>
-              <option value="draft">Draft</option>
-              <option value="generated">Generated</option>
+              {!isGodownInbox ? <option value="draft">Draft</option> : null}
+              {!isGodownInbox ? <option value="generated">Generated</option> : null}
               <option value="sent">Sent</option>
               <option value="acknowledged">Acknowledged</option>
-              <option value="voided">Voided</option>
+              {!isGodownInbox ? <option value="voided">Voided</option> : null}
             </FilterSelect>
-            <FilterSelect label="Shop" value={shopId} onChange={setShopId}>
-              <option value="all">All shops</option>
-              {(shops.data ?? []).map((shop) => (
-                <option key={shop.id} value={shop.id}>
-                  {shop.name}
-                </option>
-              ))}
-            </FilterSelect>
-            <FilterSelect label="Godown" value={branchId} onChange={setBranchId}>
-              <option value="all">All godowns</option>
-              {(branches.data ?? []).map((branch) => (
-                <option key={branch.id} value={branch.id}>
-                  {formatGodownLabel({ code: branch.code, name: branch.name })}
-                </option>
-              ))}
-            </FilterSelect>
+            {!isGodownInbox && (shops.data?.length ?? 0) > 0 ? (
+              <FilterSelect label="Shop" value={shopId} onChange={setShopId}>
+                <option value="all">All shops</option>
+                {(shops.data ?? []).map((shop) => (
+                  <option key={shop.id} value={shop.id}>
+                    {shop.name}
+                  </option>
+                ))}
+              </FilterSelect>
+            ) : null}
+            {!isGodownInbox && (branches.data?.length ?? 0) > 0 ? (
+              <FilterSelect label="Godown" value={branchId} onChange={setBranchId}>
+                <option value="all">All godowns</option>
+                {(branches.data ?? []).map((branch) => (
+                  <option key={branch.id} value={branch.id}>
+                    {formatGodownLabel({ code: branch.code, name: branch.name })}
+                  </option>
+                ))}
+              </FilterSelect>
+            ) : null}
           </FilterToolbar>
 
           {rows.length === 0 ? (
@@ -241,11 +249,13 @@ export function DeliveriesPage() {
               }
               description={
                 status === "sent"
-                  ? "Sent notes for your assigned godowns will appear here for acknowledgement."
+                  ? isGodownInbox
+                    ? "When Accounts sends a delivery note, it appears here for acknowledgement."
+                    : "Sent notes will appear here for warehouse acknowledgement."
                   : status === "all"
                     ? isGodownInbox
-                      ? "Sent and acknowledged notes for your assigned godowns appear here."
-                      : "Draft and generated delivery notes for authorized godowns will appear here."
+                      ? "Sent and acknowledged notes appear here."
+                      : "Delivery notes appear here after you create them from a verified order."
                     : "No delivery notes match this filter."
               }
             />
@@ -263,8 +273,10 @@ export function DeliveriesPage() {
                     </div>
                     <p className="mt-1 text-sm text-muted-foreground">
                       {row.order_number ? `Order ${row.order_number} · ` : null}
-                      {readableSiteLabel(shopName.get(row.shop_id), "Shop")} ·{" "}
-                      {readableSiteLabel(branchName.get(row.branch_id), "Godown")}
+                      {readableSiteLabel(
+                        row.shop_name ?? shopName.get(row.shop_id),
+                        "Shop",
+                      )}
                       {typeof row.total_cases === "number"
                         ? ` · ${row.total_cases} cases`
                         : null}

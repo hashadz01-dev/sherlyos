@@ -267,7 +267,7 @@ test("DN-04 deep link preselects the verified order", async ({ page }) => {
   await expect(page.getByLabel("Verified order")).toHaveValue(fixture.openOrderId)
   await expect(page.getByText("2 cases")).toBeVisible({ timeout: 20_000 })
   await expect(page.getByText(fixture.godownName, { exact: true }).first()).toBeVisible()
-  await expect(page.getByRole("button", { name: "Create draft delivery note" })).toBeEnabled()
+  await expect(page.getByRole("button", { name: "Create delivery note" })).toBeEnabled()
   await logout(page)
 })
 
@@ -287,7 +287,7 @@ test("DN-06 invalid order id fails safely", async ({ page }) => {
   await login(page, fixture.emails.accounts)
   await page.goto("/deliveries/new?orderId=00000000-0000-0000-0000-000000000000")
   await expect(page.getByRole("alert")).toBeVisible({ timeout: 20_000 })
-  await expect(page.getByRole("button", { name: "Create draft delivery note" })).toBeDisabled()
+  await expect(page.getByRole("button", { name: "Create delivery note" })).toBeDisabled()
   await logout(page)
 })
 
@@ -314,7 +314,7 @@ test("DN-08 valid creation links the draft to the selected order", async ({ page
   await page.getByRole("link", { name: "Create delivery note" }).click()
   await expect(page).toHaveURL(new RegExp(`/deliveries/new\\?orderId=${fixture.openOrderId}`))
   await expect(page.getByLabel("Verified order")).toHaveValue(fixture.openOrderId)
-  await page.getByRole("button", { name: "Create draft delivery note" }).click()
+  await page.getByRole("button", { name: "Create delivery note" }).click()
   await expect(page).toHaveURL(/\/deliveries\/[0-9a-f-]{36}/i, { timeout: 20_000 })
   await expect(page.getByText(fixture.openOrderNumber).first()).toBeVisible()
   await expect(page.getByText("draft", { exact: true }).first()).toBeVisible()
@@ -327,7 +327,7 @@ test("DN-09 / DN-10 duplicate create is blocked and the queue drops the order", 
   await expect(page.getByRole("status")).toContainText(/already has an active delivery note/i, {
     timeout: 20_000,
   })
-  await expect(page.getByRole("button", { name: "Create draft delivery note" })).toBeDisabled()
+  await expect(page.getByRole("button", { name: "Create delivery note" })).toBeDisabled()
   await page.goto("/deliveries")
   await expect(page.getByText(fixture.openOrderNumber, { exact: true })).toHaveCount(0)
   await expect(page.getByText(fixture.altOrderNumber, { exact: true })).toBeVisible()
@@ -347,3 +347,4 @@ test("DN-12 unassigned Accounts sees company-wide verified orders", async ({ pag
   })
   await logout(page)
 })
+

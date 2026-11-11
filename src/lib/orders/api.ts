@@ -43,7 +43,7 @@ export type OrderRow = {
   id: string
   order_number: string
   shop_id: string
-  branch_id: string
+  branch_id: string | null
   source: OrderSource
   source_reference: string | null
   notes: string | null
@@ -213,18 +213,16 @@ export async function checkOrderAvailability(orderId: string) {
 
 export function createOrder(input: {
   shopId: string
-  branchId: string
   source: OrderSource
-  sourceReference?: string
   notes?: string
   lines: OrderLineInput[]
   idempotencyKey: string
 }) {
   return callOrderRpc<OrderDetail>("create_order", {
     target_shop: input.shopId,
-    target_branch: input.branchId,
+    target_branch: null,
     order_source: input.source,
-    source_reference: input.sourceReference?.trim() || null,
+    source_reference: null,
     order_notes: input.notes?.trim() || null,
     order_lines: input.lines,
     idempotency_key: input.idempotencyKey,
@@ -235,9 +233,7 @@ export function setOrder(input: {
   orderId: string
   expectedVersion: number
   shopId: string
-  branchId: string
   source: OrderSource
-  sourceReference?: string
   notes?: string
   lines: OrderLineInput[]
   idempotencyKey: string
@@ -246,9 +242,9 @@ export function setOrder(input: {
     target_order: input.orderId,
     expected_version: input.expectedVersion,
     target_shop: input.shopId,
-    target_branch: input.branchId,
+    target_branch: null,
     order_source: input.source,
-    source_reference: input.sourceReference?.trim() || null,
+    source_reference: null,
     order_notes: input.notes?.trim() || null,
     order_lines: input.lines,
     idempotency_key: input.idempotencyKey,

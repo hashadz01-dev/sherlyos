@@ -503,6 +503,7 @@ declare
   assigned jsonb;
   started jsonb;
   delivered jsonb;
+  pod jsonb;
   exceptioned jsonb;
   note_status text;
   remaining_after integer;
@@ -549,9 +550,16 @@ begin
     raise exception 'start should mark in_transit';
   end if;
 
+  pod := public.seed_dispatch_pod_assets((confirmed ->> 'id')::uuid);
   delivered := public.acknowledge_dispatch_delivery(
     (confirmed ->> 'id')::uuid, 'Shop keeper', 'left at counter',
-    (started ->> 'version')::integer, 'm3ds-pod-1'
+    (started ->> 'version')::integer, 'm3ds-pod-1', null,
+    (pod ->> 'pod_photo_asset')::uuid,
+    (pod ->> 'pod_signature_asset')::uuid,
+    (pod ->> 'pod_latitude')::numeric,
+    (pod ->> 'pod_longitude')::numeric,
+    (pod ->> 'pod_captured_at')::timestamptz,
+    (pod ->> 'pod_geo_accuracy_m')::numeric
   );
   if delivered ->> 'status' is distinct from 'delivered' then
     raise exception 'POD should mark delivered';

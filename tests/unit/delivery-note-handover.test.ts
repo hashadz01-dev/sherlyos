@@ -92,20 +92,18 @@ describe("delivery-note eligibility", () => {
         canIssue: true,
         orderStatus: "verified",
         hasActiveDeliveryNote: false,
-        orderBranchId: "g1",
         assignedBranchIds: [],
         listedInHandoverQueue: true,
       }),
     ).toBe(true)
   })
 
-  it("allows Accounts company-wide godown access without a personal assignment", () => {
+  it("allows Accounts company-wide access without a personal assignment", () => {
     expect(
       canIssueDeliveryNoteForOrder({
         canIssue: true,
         orderStatus: "verified",
         hasActiveDeliveryNote: false,
-        orderBranchId: "g1",
         assignedBranchIds: [],
         listedInHandoverQueue: false,
         companyWideGodownAccess: true,
@@ -113,11 +111,10 @@ describe("delivery-note eligibility", () => {
     ).toBe(true)
   })
 
-  it("rejects submitted, held, cancelled, duplicate, and unauthorized godowns", () => {
+  it("rejects submitted, held, cancelled, duplicate, and unassigned issuers", () => {
     const base = {
       canIssue: true,
       hasActiveDeliveryNote: false,
-      orderBranchId: "g1",
       assignedBranchIds: ["g1"],
       listedInHandoverQueue: false,
     }
@@ -135,7 +132,7 @@ describe("delivery-note eligibility", () => {
       canIssueDeliveryNoteForOrder({
         ...base,
         orderStatus: "verified",
-        assignedBranchIds: ["g2"],
+        assignedBranchIds: [],
       }),
     ).toBe(false)
   })
@@ -190,7 +187,7 @@ describe("new delivery note selector", () => {
         hasActiveDeliveryNote: false,
         canCreate: false,
       }),
-    ).toMatch(/not assigned to a godown/i)
+    ).toMatch(/not assigned to a fulfilment site/i)
     expect(
       describeDeliveryNoteFormBlock({
         canIssue: true,

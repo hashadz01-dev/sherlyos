@@ -653,6 +653,7 @@ declare
   assigned jsonb;
   started jsonb;
   delivered jsonb;
+  pod jsonb;
   replay jsonb;
   excepted jsonb;
 begin
@@ -715,12 +716,20 @@ begin
     raise exception 'driver start after deactivation failed: %', started;
   end if;
 
+  pod := public.seed_dispatch_pod_assets((started ->> 'id')::uuid);
   delivered := public.acknowledge_dispatch_delivery(
     (started ->> 'id')::uuid,
     'Shop receiver',
     'm41 pod',
     (started ->> 'version')::integer,
-    'm41ig-pod-live'
+    'm41ig-pod-live',
+    null,
+    (pod ->> 'pod_photo_asset')::uuid,
+    (pod ->> 'pod_signature_asset')::uuid,
+    (pod ->> 'pod_latitude')::numeric,
+    (pod ->> 'pod_longitude')::numeric,
+    (pod ->> 'pod_captured_at')::timestamptz,
+    (pod ->> 'pod_geo_accuracy_m')::numeric
   );
   if delivered ->> 'status' is distinct from 'delivered' then
     raise exception 'driver POD after deactivation failed: %', delivered;

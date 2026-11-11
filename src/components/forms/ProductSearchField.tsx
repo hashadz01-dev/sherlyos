@@ -75,7 +75,8 @@ export function ProductSearchField({
   const rows = matches.data ?? []
 
   return (
-    <div ref={rootRef} className="grid gap-1">
+    // Dropdown is absolutely positioned so sibling Cases/Pieces cells do not stretch.
+    <div ref={rootRef} className="relative grid gap-1">
       <label className="grid gap-1 text-sm">
         {label}
         <input
@@ -105,7 +106,7 @@ export function ProductSearchField({
         <ul
           id={listId}
           role="listbox"
-          className="max-h-48 overflow-auto rounded-lg border border-input bg-card text-sm shadow-sm"
+          className="absolute left-0 right-0 top-full z-30 mt-1 max-h-48 overflow-auto rounded-lg border border-input bg-card text-sm shadow-sm"
           onMouseDown={(event) => event.preventDefault()}
           onWheel={(event) => event.stopPropagation()}
         >

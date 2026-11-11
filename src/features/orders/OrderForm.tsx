@@ -208,7 +208,7 @@ export function OrderForm({
           const resolved = resolvedLines[index]
           return (
             <div key={index} className="grid gap-2">
-              <div className="grid gap-2 sm:grid-cols-[1fr_6rem_6rem_auto]">
+              <div className="grid items-start gap-2 sm:grid-cols-[1fr_6rem_6rem_auto]">
                 <ProductSearchField
                   label="Product"
                   value={line.product_id}
@@ -235,7 +235,7 @@ export function OrderForm({
                     type="number"
                     min={0}
                     max={1000000}
-                    className="rounded-xl border bg-card px-3 py-2"
+                    className="h-10 rounded-xl border bg-card px-3 py-2"
                     value={line.cases}
                     onChange={(event) => {
                       const next = Number(event.target.value)
@@ -258,7 +258,7 @@ export function OrderForm({
                     type="number"
                     min={0}
                     max={1000000}
-                    className="rounded-xl border bg-card px-3 py-2"
+                    className="h-10 rounded-xl border bg-card px-3 py-2"
                     value={line.pieces}
                     onChange={(event) => {
                       const next = Number(event.target.value)
@@ -275,7 +275,7 @@ export function OrderForm({
                     }}
                   />
                 </label>
-                <div className="flex items-end">
+                <div className="flex items-end pt-6">
                   <Button
                     type="button"
                     variant="outline"

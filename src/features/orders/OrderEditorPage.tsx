@@ -20,6 +20,8 @@ export function NewOrderPage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { can } = useAccess()
+  // Salesperson capture hides godown/source; Accounts/verifiers keep the full form.
+  const simplified = can("orders.capture") && !can("orders.verify")
   const shops = useQuery({ queryKey: ["order-shops"], queryFn: loadOrderShops })
   const branches = useQuery({ queryKey: ["order-branches"], queryFn: loadOrderBranches })
   const create = useMutation({
@@ -47,7 +49,11 @@ export function NewOrderPage() {
     <section className="min-w-0">
       <PageHeader
         title="New order"
-        description="Save a draft request for an authorized shop and godown. Stock is not reserved."
+        description={
+          simplified
+            ? "Choose the shop and products. Notes are optional. Stock is not reserved."
+            : "Save a draft request for an authorized shop and godown. Stock is not reserved."
+        }
         action={
           <Button asChild variant="outline">
             <Link to="/orders">Back to orders</Link>
@@ -67,6 +73,7 @@ export function NewOrderPage() {
           shops={shops.data}
           branches={branches.data}
           products={[]}
+          simplified={simplified}
           initial={{
             shopId: "",
             branchId: "",
@@ -91,6 +98,8 @@ export function EditOrderPage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { session } = useAuth()
+  const { can } = useAccess()
+  const simplified = can("orders.capture") && !can("orders.verify")
   const detail = useQuery({
     queryKey: ["order", orderId],
     queryFn: () => getOrder(orderId),
@@ -131,7 +140,11 @@ export function EditOrderPage() {
     <section className="min-w-0">
       <PageHeader
         title={order ? `Edit ${order.order_number}` : "Edit order"}
-        description="Replace the shop, godown, source, and lines. Status stays the same."
+        description={
+          simplified
+            ? "Update the shop and product lines. Status stays the same."
+            : "Replace the shop, godown, source, and lines. Status stays the same."
+        }
         action={
           <Button asChild variant="outline">
             <Link to={orderId !== "" ? `/orders/${orderId}` : "/orders"}>
@@ -158,6 +171,7 @@ export function EditOrderPage() {
           shops={shops.data}
           branches={branches.data}
           products={[]}
+          simplified={simplified}
           initial={{
             shopId: order.shop_id,
             branchId: order.branch_id,

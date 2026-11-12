@@ -41,3 +41,6 @@ supabase/.temp/
 
 # Disposable catalogue/PDF image extraction workspace
 tmp-product-extract/
+
+# Local recoverable DB dumps (never commit)
+backups/

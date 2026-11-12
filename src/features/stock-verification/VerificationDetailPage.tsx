@@ -2,11 +2,11 @@ import { useState } from "react"
 import { Link, useParams } from "react-router"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { AppModal } from "@/components/shared/AppModal"
-import { PhotoAttachFields } from "@/components/shared/PhotoAttachFields"
 import { LoadingBlock } from "@/components/shared/LoadingState"
 import { PageHeader } from "@/components/shared/PageHeader"
 import { StatusBadge, type StatusTone } from "@/components/shared/StatusBadge"
 import { Button } from "@/components/ui/button"
+import { VerificationGeoCamera } from "@/features/stock-verification/VerificationGeoCamera"
 import { Input } from "@/components/ui/input"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { useAccess } from "@/lib/access/use-access"
@@ -18,10 +18,12 @@ import {
   getStockVerification,
   reportStockDiscrepancy,
   requestVerificationRecount,
+  returnStockVerification,
   reviewVerificationDiscrepancy,
   reviewVerificationInactiveObject,
   saveVerificationCount,
   saveVerificationRecount,
+  setVerificationVarianceReason,
   submitStockVerification,
   uploadVerificationPhoto,
   verificationPhotoPreview,
@@ -32,15 +34,19 @@ import {
   canCloseVerification,
   countStatus,
   evidenceSatisfiesClosure,
+  finalConfirmedCases,
   parseCaseCount,
   photoUploadTransition,
   recountRequired,
   sameIdSet,
   suggestedClosureResult,
+  varianceReasonCodes,
+  varianceReasonLabels,
   verificationActions,
   verificationErrorMessage,
   type ClosureResult,
   type PhotoUploadState,
+  type VarianceReasonCode,
   type VerificationStatus,
 } from "@/lib/verification/rules"
 
@@ -55,6 +61,17 @@ const statusTone: Record<VerificationStatus, StatusTone> = {
 
 const closeCopy =
   "Closing this verification permanently records the physical stock check and its discrepancies. Inventory balances will not change."
+
+/** Full-width on phones so long option labels cannot stretch the card past the viewport. */
+const selectClassName =
+  "h-10 w-full min-w-0 max-w-full rounded-lg border border-input bg-transparent px-2.5 text-sm"
+
+/** ISO strings from the API wrap poorly on narrow screens; prefer a local clock. */
+function formatWhen(value: string) {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return value
+  return date.toLocaleString()
+}
 
 export function VerificationDetailPage() {
   const { verificationId = "" } = useParams()
@@ -76,36 +93,38 @@ export function VerificationDetailPage() {
     ? verificationActions({
         canVerify: can("stock.verify"),
         canCount: can("stock.count_assist"),
+        canStart: can("stock.count.start") || can("stock.verify"),
+        canSubmit: can("stock.count.submit") || can("stock.verify"),
         canReport: can("stock.discrepancy.report"),
         status: detail.data.verification.status,
       })
     : null
 
   return (
-    <section>
+    <section className="min-w-0">
       <PageHeader
         title={detail.data?.verification.verification_number ?? "Stock verification"}
-        description="Expected cases stay at the snapshot. Later ledger movement is shown separately and must be reconciled before closure."
+        description="Store Keeper counts against the frozen snapshot. Godown Manager reviews and closes without posting stock."
         action={
-          <Button variant="outline" asChild>
+          <Button variant="outline" className="w-full sm:w-auto" asChild>
             <Link to="/stock-verification">Back</Link>
           </Button>
         }
       />
       {detail.isLoading ? <LoadingBlock label="Loading verification" /> : null}
       {detail.error ? (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="text-sm break-words text-destructive">
           {detail.error.message}
         </p>
       ) : null}
       {detail.data && actions ? (
-        <div className="grid gap-6">
+        <div className="grid min-w-0 gap-6">
           <Summary detail={detail.data} />
           <Lines detail={detail.data} actions={actions} onSaved={refresh} />
           <FoundProduct detail={detail.data} actions={actions} onSaved={refresh} />
           <Evidence detail={detail.data} actions={actions} onSaved={refresh} />
+          <ManagerReturnPanel detail={detail.data} actions={actions} onSaved={refresh} />
           <ClosurePanel detail={detail.data} actions={actions} onSaved={refresh} />
-          <History detail={detail.data} />
         </div>
       ) : null}
     </section>
@@ -115,16 +134,27 @@ export function VerificationDetailPage() {
 function Summary({ detail }: { detail: VerificationDetail }) {
   const header = detail.verification
   const closure = detail.closure
+  const planned = header.planned_crate_count ?? detail.scopes.length
+  const checked = detail.scopes.filter((scope) =>
+    detail.lines
+      .filter((line) => line.crate_id === scope.crate_id)
+      .every((line) => line.counted_cases !== null),
+  ).length
   return (
-    <div className="grid gap-3 rounded-2xl bg-white p-4 text-sm ring-1 ring-slate-200 md:grid-cols-2">
+    <div className="grid min-w-0 gap-3 rounded-2xl bg-white p-4 text-sm break-words ring-1 ring-slate-200 md:grid-cols-2">
       <p>
         Status <StatusBadge tone={statusTone[header.status]}>{header.status}</StatusBadge>
       </p>
       <p>Business date {header.business_date}</p>
       <p>Godown {formatGodownLabel({ name: header.godown_name })}</p>
-      <p>Started by {header.started_by_name ?? "Unknown"}</p>
-      <p>
+      <p>Lead checker {header.started_by_name ?? "Unknown"}</p>
+      <p className="md:col-span-2">
         Scope {detail.scopes.map((scope) => `${scope.zone_code}/${scope.crate_code}`).join(", ")}
+      </p>
+      <p>
+        Planned crates {planned} · Checked crates {checked} · Completion{" "}
+        {planned > 0 ? Math.round((checked / planned) * 100) : 0}%
+        {header.daily_scope_kind ? ` · ${header.daily_scope_kind}` : ""}
       </p>
       <p>
         Progress {closure.lines_counted}/{closure.lines_total} counted
@@ -135,10 +165,30 @@ function Summary({ detail }: { detail: VerificationDetail }) {
       </p>
       <p>Movement-affected lines {closure.movement_affected}</p>
       <p>Verified photos {closure.verified_photos}</p>
+      {header.submission_revision ? <p>Submission revision {header.submission_revision}</p> : null}
+      {header.manager_return_note ? (
+        <p className="md:col-span-2 rounded-xl bg-amber-50 px-3 py-2 text-amber-950 ring-1 ring-amber-200">
+          Manager return note ({header.returned_by_name ?? "Godown Manager"}): {header.manager_return_note}
+        </p>
+      ) : null}
       {header.closure_result ? <p>Result {header.closure_result.replaceAll("_", " ")}</p> : null}
       {header.closure_note ? <p>Closure note {header.closure_note}</p> : null}
       {header.correction_request_status === "requested" ? (
-        <p>A correction is requested. Stock has not been adjusted.</p>
+        <p>
+          A correction is requested. Stock has not been adjusted.{" "}
+          <Link className="underline underline-offset-2" to="/stock-adjustments/new">
+            Open adjustment request
+          </Link>
+        </p>
+      ) : null}
+      {header.closure_result === "variance_recorded" || header.closure_result === "correction_requested" ? (
+        <p>
+          Count approval does not post inventory. Use{" "}
+          <Link className="underline underline-offset-2" to="/stock-adjustments">
+            Stock adjustments
+          </Link>{" "}
+          for a separate authorization.
+        </p>
       ) : null}
     </div>
   )
@@ -154,9 +204,9 @@ function Lines({
   onSaved: () => Promise<void>
 }) {
   return (
-    <div className="grid gap-4">
+    <div className="grid min-w-0 gap-4">
       {detail.unassigned_movements.length > 0 ? (
-        <p className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">
+        <p className="rounded-2xl bg-amber-50 px-4 py-3 text-sm break-words text-amber-900 ring-1 ring-amber-200">
           Stock moved into a selected crate for a product that is not on this verification. Add that
           product before closure.
         </p>
@@ -165,7 +215,7 @@ function Lines({
         <LineCard key={line.id} line={line} actions={actions} onSaved={onSaved} />
       ))}
       {detail.lines.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
+        <p className="text-sm break-words text-muted-foreground">
           No positive balances were in the selected crates. Add a physically found product if one is present.
         </p>
       ) : null}
@@ -185,10 +235,26 @@ function LineCard({
   const [count, setCount] = useState("")
   const [recount, setRecount] = useState("")
   const [reason, setReason] = useState(line.discrepancy_reason ?? "")
+  const [reasonCode, setReasonCode] = useState<VarianceReasonCode | "">(
+    (line.variance_reason_code as VarianceReasonCode | null) ?? "",
+  )
+  const [reasonNote, setReasonNote] = useState(line.variance_reason_note ?? "")
   const [inactiveReason, setInactiveReason] = useState("")
   const [error, setError] = useState<string | null>(null)
-  const variance = line.final_variance_cases
+  const initialVariance =
+    line.counted_cases === null ? null : line.counted_cases - line.expected_cases
+  const variance = line.final_variance_cases ?? initialVariance
   const needsRecount = recountRequired(variance, line.recount_cases)
+  const confirmed = finalConfirmedCases({
+    expectedCases: line.expected_cases,
+    countedCases: line.counted_cases,
+    recountCases: line.recount_cases,
+  })
+  const allowPreSubmitRecount =
+    actions.canSaveRecount &&
+    line.counted_cases !== null &&
+    line.counted_cases !== line.expected_cases &&
+    (line.recount_requested || line.recount_cases === null)
   const movementsPending =
     (line.movement_ids.length > 0 || (variance !== null && variance !== 0)) &&
     !sameIdSet(line.acknowledged_ledger_ids, line.movement_ids)
@@ -207,9 +273,9 @@ function LineCard({
   })
 
   return (
-    <article className="grid gap-3 rounded-2xl bg-white p-4 text-sm ring-1 ring-slate-200">
-      <header className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-medium">
+    <article className="grid min-w-0 gap-3 rounded-2xl bg-white p-4 text-sm break-words ring-1 ring-slate-200">
+      <header className="flex min-w-0 flex-wrap items-start justify-between gap-2">
+        <h2 className="min-w-0 flex-1 font-medium">
           {line.zone_code} · {line.crate_code} · {line.sku} {line.product_name}
         </h2>
         <StatusBadge tone={needsRecount ? "warning" : "neutral"}>
@@ -220,26 +286,38 @@ function LineCard({
           })}
         </StatusBadge>
       </header>
-      <div className="grid gap-1 sm:grid-cols-2">
-        <p>Snapshot expected {line.expected_cases}</p>
-        <p>Counted {line.counted_cases ?? "Not counted"}</p>
+      <div className="grid min-w-0 gap-1 sm:grid-cols-2">
+        <p>System cases {line.expected_cases}</p>
+        <p>Physical cases {line.counted_cases ?? "Not counted"}</p>
         <p>Recount {line.recount_cases ?? "No recount"}</p>
+        <p>Final confirmed {confirmed ?? "Waiting"}</p>
         <p>Ledger movement {line.ledger_movement_cases}</p>
         <p>Reconciled expected {line.reconciled_expected_cases ?? "Waiting for a count"}</p>
-        <p>Final variance {variance ?? "Waiting for a count"}</p>
+        <p>
+          Variance {variance ?? "Waiting"}{" "}
+          {variance === null ? "" : variance === 0 ? "(Match)" : variance < 0 ? "(Short)" : "(Excess)"}
+        </p>
+        {line.variance_reason_code ? (
+          <p>
+            Reason{" "}
+            {varianceReasonLabels[line.variance_reason_code as VarianceReasonCode] ??
+              line.variance_reason_code}
+            {line.variance_reason_note ? ` · ${line.variance_reason_note}` : ""}
+          </p>
+        ) : null}
       </div>
       {line.first_counted_at ? (
         <p>
-          First count by {line.first_counted_by_name ?? "Unknown"} at {line.first_counted_at}
+          First count by {line.first_counted_by_name ?? "Unknown"} at {formatWhen(line.first_counted_at)}
         </p>
       ) : null}
       {line.recounted_at ? (
         <p>
-          Recount by {line.recounted_by_name ?? "Unknown"} at {line.recounted_at}
+          Recount by {line.recounted_by_name ?? "Unknown"} at {formatWhen(line.recounted_at)}
         </p>
       ) : null}
       {line.movements.length > 0 ? (
-        <ul className="grid gap-1">
+        <ul className="grid min-w-0 gap-1">
           {line.movements.map((movement) => (
             <li key={movement.ledger_id}>
               {movement.transaction_type} {movement.reference_number}: {movement.quantity} cases
@@ -266,8 +344,8 @@ function LineCard({
         </p>
       ) : null}
       {actions.canSaveCount && line.counted_cases === null ? (
-        <div className="flex flex-wrap items-end gap-2">
-          <label className="grid gap-1">
+        <div className="grid min-w-0 gap-2 sm:flex sm:flex-wrap sm:items-end">
+          <label className="grid min-w-0 flex-1 gap-1">
             Physical cases
             <Input
               aria-label={`Count ${line.sku}`}
@@ -278,6 +356,7 @@ function LineCard({
           </label>
           <Button
             type="button"
+            className="w-full sm:w-auto"
             onClick={() => {
               const parsed = parseCaseCount(count)
               if (!parsed.ok) {
@@ -291,14 +370,63 @@ function LineCard({
           </Button>
         </div>
       ) : null}
+      {actions.canSetVarianceReason &&
+      line.counted_cases !== null &&
+      line.counted_cases !== line.expected_cases ? (
+        <div className="grid min-w-0 gap-2 sm:grid-cols-2">
+          <label className="grid min-w-0 gap-1">
+            Variance reason
+            <select
+              aria-label={`Variance reason ${line.sku}`}
+              className={selectClassName}
+              value={reasonCode}
+              onChange={(event) => setReasonCode(event.target.value as VarianceReasonCode | "")}
+            >
+              <option value="">Select a reason</option>
+              {varianceReasonCodes.map((code) => (
+                <option key={code} value={code}>
+                  {varianceReasonLabels[code]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="grid min-w-0 gap-1">
+            Other remarks
+            <Input
+              aria-label={`Variance remarks ${line.sku}`}
+              value={reasonNote}
+              onChange={(event) => setReasonNote(event.target.value)}
+              disabled={reasonCode !== "other" && reasonCode !== ""}
+            />
+          </label>
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full sm:w-auto"
+            disabled={!reasonCode}
+            onClick={() =>
+              run.mutate(() =>
+                setVerificationVarianceReason(line.id, reasonCode, reasonNote || null),
+              )
+            }
+          >
+            Save variance reason
+          </Button>
+        </div>
+      ) : null}
       {actions.canRequestRecount && line.counted_cases !== null && variance !== 0 ? (
-        <Button type="button" variant="outline" onClick={() => run.mutate(() => requestVerificationRecount(line.id))}>
+        <Button
+          type="button"
+          variant="outline"
+          className="w-full sm:w-auto"
+          onClick={() => run.mutate(() => requestVerificationRecount(line.id))}
+        >
           Request recount
         </Button>
       ) : null}
-      {actions.canSaveRecount && line.recount_requested ? (
-        <div className="flex flex-wrap items-end gap-2">
-          <label className="grid gap-1">
+      {allowPreSubmitRecount ? (
+        <div className="grid min-w-0 gap-2 sm:flex sm:flex-wrap sm:items-end">
+          <label className="grid min-w-0 flex-1 gap-1">
             Recount cases
             <Input
               aria-label={`Recount ${line.sku}`}
@@ -309,6 +437,7 @@ function LineCard({
           </label>
           <Button
             type="button"
+            className="w-full sm:w-auto"
             onClick={() => {
               const parsed = parseCaseCount(recount)
               if (!parsed.ok) {
@@ -323,12 +452,17 @@ function LineCard({
         </div>
       ) : null}
       {actions.canReport && variance !== null && (variance !== 0 || line.movement_ids.length > 0) ? (
-        <div className="flex flex-wrap items-end gap-2">
+        <div className="grid min-w-0 gap-2 sm:flex sm:flex-wrap sm:items-end">
           <label className="grid min-w-0 flex-1 gap-1">
             Discrepancy reason
             <Input aria-label={`Reason ${line.sku}`} value={reason} onChange={(event) => setReason(event.target.value)} />
           </label>
-          <Button type="button" variant="outline" onClick={() => run.mutate(() => reportStockDiscrepancy(line.id, reason))}>
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full sm:w-auto"
+            onClick={() => run.mutate(() => reportStockDiscrepancy(line.id, reason))}
+          >
             Report discrepancy
           </Button>
         </div>
@@ -336,6 +470,7 @@ function LineCard({
       {actions.canReview && line.counted_cases !== null && !line.recount_requested && (needsRecount === false) && (variance !== 0 || movementsPending) ? (
         <Button
           type="button"
+          className="w-full sm:w-auto"
           onClick={() =>
             run.mutate(() => reviewVerificationDiscrepancy(line.id, reason, line.movement_ids))
           }
@@ -344,7 +479,7 @@ function LineCard({
         </Button>
       ) : null}
       {actions.canReviewInactive && inactive && !line.inactive_reviewed_at ? (
-        <div className="flex flex-wrap items-end gap-2">
+        <div className="grid min-w-0 gap-2 sm:flex sm:flex-wrap sm:items-end">
           <label className="grid min-w-0 flex-1 gap-1">
             Inactive review reason
             <Input
@@ -356,6 +491,7 @@ function LineCard({
           <Button
             type="button"
             variant="outline"
+            className="w-full sm:w-auto"
             onClick={() =>
               run.mutate(() => reviewVerificationInactiveObject("line", line.id, inactiveReason))
             }
@@ -365,7 +501,7 @@ function LineCard({
         </div>
       ) : null}
       {error ? (
-        <p role="alert" className="text-destructive">
+        <p role="alert" className="break-words text-destructive">
           {error}
         </p>
       ) : null}
@@ -402,19 +538,19 @@ function FoundProduct({
   if (!actions.canSaveCount || detail.verification.status === "closed") return null
   return (
     <form
-      className="grid gap-3 rounded-2xl bg-white p-4 text-sm ring-1 ring-slate-200"
+      className="grid min-w-0 gap-3 rounded-2xl bg-white p-4 text-sm break-words ring-1 ring-slate-200"
       onSubmit={(event) => {
         event.preventDefault()
         add.mutate()
       }}
     >
       <h2 className="font-medium">Physically found product</h2>
-      <div className="grid gap-3 md:grid-cols-2">
-        <label className="grid gap-1">
+      <div className="grid min-w-0 gap-3 md:grid-cols-2">
+        <label className="grid min-w-0 gap-1">
           Crate
           <select
             aria-label="Found product crate"
-            className="h-10 rounded-lg border border-input bg-transparent px-2.5"
+            className={selectClassName}
             value={crateId}
             onChange={(event) => setCrateId(event.target.value)}
           >
@@ -425,11 +561,11 @@ function FoundProduct({
             ))}
           </select>
         </label>
-        <label className="grid gap-1">
+        <label className="grid min-w-0 gap-1">
           Product
           <select
             aria-label="Found product"
-            className="h-10 rounded-lg border border-input bg-transparent px-2.5"
+            className={selectClassName}
             value={productId}
             onChange={(event) => setProductId(event.target.value)}
           >
@@ -443,11 +579,11 @@ function FoundProduct({
         </label>
       </div>
       {error ? (
-        <p role="alert" className="text-destructive">
+        <p role="alert" className="break-words text-destructive">
           {error}
         </p>
       ) : null}
-      <Button type="submit" disabled={!crateId || !productId || add.isPending}>
+      <Button type="submit" className="w-full sm:w-auto" disabled={!crateId || !productId || add.isPending}>
         Add product
       </Button>
     </form>
@@ -463,14 +599,15 @@ function Evidence({
   actions: ReturnType<typeof verificationActions>
   onSaved: () => Promise<void>
 }) {
-  const [note, setNote] = useState("")
+  const [cameraOpen, setCameraOpen] = useState(false)
   const [photo, setPhoto] = useState<PhotoUploadState>({ status: "idle", message: null })
   const [preview, setPreview] = useState<string | null>(null)
   const ready = evidenceSatisfiesClosure(
     detail.evidence.map((item) => ({ verifiedAt: item.verified_at })),
   )
+  // Camera-only proof: stamped JPEG includes GPS + date/time; no gallery upload.
   const upload = useMutation({
-    mutationFn: (file: File) => uploadVerificationPhoto(detail.verification.id, file, note),
+    mutationFn: (file: File) => uploadVerificationPhoto(detail.verification.id, file, ""),
     onSuccess: async () => {
       setPhoto(photoUploadTransition(photo, { type: "finish" }))
       notify.success("Photo attached.")
@@ -480,36 +617,50 @@ function Evidence({
       setPhoto(photoUploadTransition(photo, { type: "fail", message: verificationErrorMessage(caught) })),
   })
 
+  function attachCapturedPhoto(file: File) {
+    if (file.type !== "image/jpeg" || file.size > 10_485_760) {
+      setPhoto(
+        photoUploadTransition(photo, {
+          type: "invalid",
+          message: "Captured photo must be a JPEG up to 10 MB.",
+        }),
+      )
+      return
+    }
+    setPhoto(photoUploadTransition(photo, { type: "start" }))
+    upload.mutate(file)
+  }
+
   return (
-    <section className="grid gap-3 rounded-2xl bg-white p-4 text-sm ring-1 ring-slate-200">
+    <section className="grid min-w-0 gap-3 rounded-2xl bg-white p-4 text-sm break-words ring-1 ring-slate-200">
       <h2 className="font-medium">Photo evidence</h2>
-      <p>{ready ? "A verified photo is attached." : "At least one verified photo is required before closure."}</p>
+      <p>
+        {ready
+          ? "A godown photo is attached."
+          : "Open the camera and capture a geo-tagged photo of the godown during verification. Location, date, and time are stamped on the image — you do not need a separate photo for each crate or zone."}
+      </p>
       {actions.canUpload ? (
         <div className="grid min-w-0 gap-2">
-          <PhotoAttachFields
-            note={note}
-            onNoteChange={setNote}
-            fileAriaLabel="Verification photo"
-            accept="image/jpeg,image/png,image/webp"
+          {!cameraOpen ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full sm:w-auto"
+              disabled={upload.isPending}
+              onClick={() => setCameraOpen(true)}
+            >
+              Open camera
+            </Button>
+          ) : null}
+          <VerificationGeoCamera
+            open={cameraOpen}
             disabled={upload.isPending}
-            onFile={(file) => {
-              if (!file) return
-              if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 10_485_760) {
-                setPhoto(
-                  photoUploadTransition(photo, {
-                    type: "invalid",
-                    message: "Choose a JPEG, PNG, or WebP image up to 10 MB.",
-                  }),
-                )
-                return
-              }
-              setPhoto(photoUploadTransition(photo, { type: "start" }))
-              upload.mutate(file)
-            }}
+            onCapture={attachCapturedPhoto}
+            onClose={() => setCameraOpen(false)}
           />
           {photo.status === "uploading" ? <p>Uploading photo</p> : null}
           {photo.message ? (
-            <p role="alert" className="text-destructive">
+            <p role="alert" className="break-words text-destructive">
               {photo.message}
             </p>
           ) : null}
@@ -518,15 +669,15 @@ function Evidence({
       <ul className="grid min-w-0 gap-2">
         {detail.evidence.map((item) => (
           <li key={item.id} className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-            <span className="min-w-0 break-words">
+            <span className="min-w-0 flex-1 break-words">
               {item.verified_at ? "Verified" : "Not finalized"} · {item.uploaded_by_name ?? "Unknown"} ·{" "}
-              {item.uploaded_at}
-              {item.note ? ` · ${item.note}` : ""}
+              {formatWhen(item.uploaded_at)}
             </span>
             {item.verified_at ? (
               <Button
                 type="button"
                 variant="outline"
+                className="w-full sm:w-auto"
                 onClick={() =>
                   verificationPhotoPreview(item.id)
                     .then(setPreview)
@@ -546,7 +697,87 @@ function Evidence({
           </li>
         ))}
       </ul>
-      {preview ? <img alt="Verification evidence" className="max-h-64 rounded-lg" src={preview} /> : null}
+      {preview ? (
+        <img
+          alt="Verification evidence"
+          className="max-h-64 w-full max-w-full rounded-lg object-contain"
+          src={preview}
+        />
+      ) : null}
+    </section>
+  )
+}
+
+function ManagerReturnPanel({
+  detail,
+  actions,
+  onSaved,
+}: {
+  detail: VerificationDetail
+  actions: ReturnType<typeof verificationActions>
+  onSaved: () => Promise<void>
+}) {
+  const [note, setNote] = useState("")
+  const [lineIds, setLineIds] = useState<string[]>([])
+  const [error, setError] = useState<string | null>(null)
+  const run = useMutation({
+    mutationFn: () => returnStockVerification(detail.verification.id, note, lineIds),
+    onSuccess: async () => {
+      notify.success("Verification returned for recount.")
+      await onSaved()
+    },
+    onError: (caught) => setError(verificationErrorMessage(caught)),
+  })
+  if (!actions.canReturn) return null
+  return (
+    <section className="grid min-w-0 gap-3 rounded-2xl bg-white p-4 text-sm break-words ring-1 ring-slate-200">
+      <h2 className="font-medium">Return for recount</h2>
+      <p>Require a mandatory remark and select the lines the Store Keeper must recount.</p>
+      <label className="grid min-w-0 gap-1">
+        Manager remarks
+        <textarea
+          aria-label="Manager return remarks"
+          className="min-h-24 w-full min-w-0 rounded-lg border border-input px-2.5 py-2"
+          value={note}
+          onChange={(event) => setNote(event.target.value)}
+        />
+      </label>
+      <fieldset className="grid min-w-0 gap-2">
+        <legend className="font-medium">Lines to recount</legend>
+        {detail.lines.map((line) => (
+          <label key={line.id} className="flex min-w-0 items-start gap-2">
+            <input
+              type="checkbox"
+              className="mt-1 shrink-0"
+              checked={lineIds.includes(line.id)}
+              onChange={() =>
+                setLineIds((current) =>
+                  current.includes(line.id)
+                    ? current.filter((id) => id !== line.id)
+                    : [...current, line.id],
+                )
+              }
+            />
+            <span className="min-w-0 break-words">
+              {line.zone_code}/{line.crate_code} · {line.sku}
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      {error ? (
+        <p role="alert" className="break-words text-destructive">
+          {error}
+        </p>
+      ) : null}
+      <Button
+        type="button"
+        variant="outline"
+        className="w-full sm:w-auto"
+        disabled={run.isPending || note.trim().length === 0 || lineIds.length === 0}
+        onClick={() => run.mutate()}
+      >
+        Return to Store Keeper
+      </Button>
     </section>
   )
 }
@@ -585,30 +816,34 @@ function ClosurePanel({
   )
 
   return (
-    <section className="grid gap-3 rounded-2xl bg-white p-4 text-sm ring-1 ring-slate-200">
+    <section className="grid min-w-0 gap-3 rounded-2xl bg-white p-4 text-sm break-words ring-1 ring-slate-200">
       <h2 className="font-medium">Closure</h2>
-      {detail.verification.status === "counting" && actions.canSubmit ? (
-        <SubmitButton id={detail.verification.id} onSaved={onSaved} />
+      {actions.canClose && detail.verification.status === "counting" ? (
+        <p className="text-muted-foreground">
+          Godown Managers can close after the godown photo and counts are complete. A separate submit
+          step is not required.
+        </p>
       ) : null}
+      {actions.canSubmit ? <SubmitButton id={detail.verification.id} onSaved={onSaved} /> : null}
       {actions.canReviewInactive
         ? inactiveScopes.map((scope) => (
             <InactiveScope key={scope.id} scopeId={scope.id} label={scope.crate_code} onSaved={onSaved} />
           ))
         : null}
       {detail.closure.blockers.length > 0 && detail.verification.status !== "closed" ? (
-        <ul>
+        <ul className="grid min-w-0 gap-1">
           {detail.closure.blockers.map((blocker) => (
             <li key={blocker}>{blocker}</li>
           ))}
         </ul>
       ) : null}
       {actions.canClose ? (
-        <Button type="button" disabled={!allowed} onClick={() => setOpen(true)}>
+        <Button type="button" className="w-full sm:w-auto" disabled={!allowed} onClick={() => setOpen(true)}>
           Close verification
         </Button>
       ) : null}
       {error ? (
-        <p role="alert" className="text-destructive">
+        <p role="alert" className="break-words text-destructive">
           {error}
         </p>
       ) : null}
@@ -628,12 +863,12 @@ function ClosurePanel({
           </>
         }
       >
-        <div className="grid gap-3">
-          <label className="grid gap-1 text-sm">
+        <div className="grid min-w-0 gap-3">
+          <label className="grid min-w-0 gap-1 text-sm">
             Result
             <select
               aria-label="Closure result"
-              className="h-10 rounded-lg border border-input bg-transparent px-2.5"
+              className={selectClassName}
               value={result}
               onChange={(event) => setResult(event.target.value as ClosureResult)}
             >
@@ -642,11 +877,11 @@ function ClosurePanel({
               <option value="correction_requested">Correction requested</option>
             </select>
           </label>
-          <label className="grid gap-1 text-sm">
+          <label className="grid min-w-0 gap-1 text-sm">
             Closure note
             <textarea
               aria-label="Closure note"
-              className="min-h-24 rounded-lg border border-input px-2.5 py-2"
+              className="min-h-24 w-full min-w-0 rounded-lg border border-input px-2.5 py-2"
               value={note}
               onChange={(event) => setNote(event.target.value)}
             />
@@ -668,12 +903,17 @@ function SubmitButton({ id, onSaved }: { id: string; onSaved: () => Promise<void
     onError: (caught) => setError(verificationErrorMessage(caught)),
   })
   return (
-    <div className="grid gap-2">
-      <Button type="button" onClick={() => submit.mutate()} disabled={submit.isPending}>
+    <div className="grid min-w-0 gap-2">
+      <Button
+        type="button"
+        className="w-full sm:w-auto"
+        onClick={() => submit.mutate()}
+        disabled={submit.isPending}
+      >
         Submit counts
       </Button>
       {error ? (
-        <p role="alert" className="text-destructive">
+        <p role="alert" className="break-words text-destructive">
           {error}
         </p>
       ) : null}
@@ -698,36 +938,17 @@ function InactiveScope({
     onError: (caught) => setError(verificationErrorMessage(caught)),
   })
   return (
-    <div className="grid gap-2">
+    <div className="grid min-w-0 gap-2 break-words">
       <p>{label} is inactive and needs a manager review.</p>
       <Input aria-label={`Review ${label}`} value={reason} onChange={(event) => setReason(event.target.value)} />
-      <Button type="button" variant="outline" onClick={() => review.mutate()}>
+      <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={() => review.mutate()}>
         Review inactive crate
       </Button>
       {error ? (
-        <p role="alert" className="text-destructive">
+        <p role="alert" className="break-words text-destructive">
           {error}
         </p>
       ) : null}
     </div>
-  )
-}
-
-function History({ detail }: { detail: VerificationDetail }) {
-  return (
-    <section className="grid gap-2 rounded-2xl bg-white p-4 text-sm ring-1 ring-slate-200">
-      <h2 className="font-medium">History</h2>
-      {detail.counts.map((count) => (
-        <p key={count.id}>
-          {count.count_kind} count {count.counted_cases} by {count.counted_by_name ?? "Unknown"} at{" "}
-          {count.counted_at}
-        </p>
-      ))}
-      {detail.history.map((event, index) => (
-        <p key={`${event.action}-${event.occurred_at}-${index}`}>
-          {event.action.replaceAll("_", " ")} by {event.actor_name ?? "Unknown"} at {event.occurred_at}
-        </p>
-      ))}
-    </section>
   )
 }

@@ -698,26 +698,6 @@ function OrderRecordPage({ mode }: { mode: OrderWorkflowMode }) {
               </div>
             ) : null}
           </div>
-
-          <div>
-            <h2 className="mb-2 text-sm font-medium">History</h2>
-            <ul className="grid gap-2">
-              {detail.data.events.map((event) => (
-                <li
-                  key={event.id}
-                  className="rounded-2xl bg-card px-4 py-3 text-sm ring-1 ring-border"
-                >
-                  <p className="font-medium">
-                    {event.event_type} → {event.to_status}
-                  </p>
-                  <p className="text-muted-foreground">
-                    v{event.version} · {event.created_at.slice(0, 19).replace("T", " ")}
-                  </p>
-                  {event.note ? <p className="mt-1">{event.note}</p> : null}
-                </li>
-              ))}
-            </ul>
-          </div>
         </div>
       ) : null}
     </section>

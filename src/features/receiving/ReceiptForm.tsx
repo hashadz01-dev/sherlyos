@@ -165,7 +165,7 @@ export function ReceiptForm({
           <option value="">Choose a godown</option>
           {options.godowns.map((godown) => (
             <option key={godown.id} value={godown.id}>
-              {godown.name}
+              {formatGodownLabel({ code: godown.code, name: godown.name })}
             </option>
           ))}
         </SelectField>
@@ -202,7 +202,7 @@ export function ReceiptForm({
         />
       </div>
       <TextField
-        label="Notes"
+        label="Notes (optional)"
         value={draft.notes}
         onChange={(event) => setDraft((current) => ({ ...current, notes: event.target.value }))}
       />

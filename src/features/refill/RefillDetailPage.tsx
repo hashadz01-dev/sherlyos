@@ -2,7 +2,6 @@ import { useState } from "react"
 import { Link, useParams } from "react-router"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { AppModal } from "@/components/shared/AppModal"
-import { EmptyState } from "@/components/shared/EmptyState"
 import { LoadingBlock } from "@/components/shared/LoadingState"
 import { PageHeader } from "@/components/shared/PageHeader"
 import { StatusBadge } from "@/components/shared/StatusBadge"
@@ -11,7 +10,6 @@ import { RefillReceivingPanel } from "@/features/refill/components/RefillReceivi
 import { RefillSupplierPanel } from "@/features/refill/components/RefillSupplierPanel"
 import {
   formatCases,
-  formatRefillEvent,
   formatRefillStatus,
   formatTimestamp,
   refillStatusTone,
@@ -214,9 +212,6 @@ export function RefillDetailPage() {
                 Receiving
               </a>
             ) : null}
-            <a className="underline-offset-4 hover:underline" href="#refill-audit">
-              Audit history
-            </a>
           </nav>
           <dl className="grid gap-3 rounded-2xl bg-card p-4 text-sm ring-1 ring-border sm:grid-cols-2 lg:grid-cols-3">
             <div>
@@ -308,30 +303,6 @@ export function RefillDetailPage() {
               can("operations.monitor")
             }
           />
-          <section id="refill-audit">
-            <h2 className="mb-3 text-base font-semibold">Audit history</h2>
-            {request.events.length === 0 ? (
-              <EmptyState title="No events" description="Lifecycle events will appear here." />
-            ) : (
-              <ol className="grid gap-2">
-                {request.events.map((event) => (
-                  <li
-                    key={event.id}
-                    className="rounded-xl bg-card px-4 py-3 text-sm ring-1 ring-border"
-                  >
-                    <p className="font-medium">{formatRefillEvent(event.action)}</p>
-                    <p className="text-muted-foreground">
-                      {event.actor_name ?? "—"} · {formatTimestamp(event.created_at)}
-                      {event.previous_status && event.next_status
-                        ? ` · ${formatRefillStatus(event.previous_status)} → ${formatRefillStatus(event.next_status)}`
-                        : null}
-                    </p>
-                    {event.reason ? <p className="mt-1">{event.reason}</p> : null}
-                  </li>
-                ))}
-              </ol>
-            )}
-          </section>
         </div>
       ) : null}
 

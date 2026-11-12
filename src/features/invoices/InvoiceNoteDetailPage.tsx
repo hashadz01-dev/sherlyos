@@ -21,7 +21,6 @@ import {
   submitInvoiceNote,
 } from "@/lib/invoices/api"
 import {
-  invoiceEventLabel,
   invoiceNoteStatusLabel,
   invoiceNoteStatusTone,
 } from "@/lib/invoices/rules"
@@ -279,20 +278,6 @@ export function InvoiceNoteDetailPage() {
               </ul>
             </div>
           ) : null}
-
-          <div className="rounded-2xl bg-white p-4 ring-1 ring-slate-200/80 print:hidden">
-            <h2 className="text-sm font-semibold">History</h2>
-            <ol className="mt-3 space-y-2 text-sm">
-              {note.events.map((event) => (
-                <li key={event.id}>
-                  {invoiceEventLabel(event.event_type)}
-                  <span className="text-muted-foreground">
-                    {` · ${event.created_at.slice(0, 19).replace("T", " ")}`}
-                  </span>
-                </li>
-              ))}
-            </ol>
-          </div>
         </div>
       ) : null}
     </section>

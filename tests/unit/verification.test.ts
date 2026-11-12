@@ -15,6 +15,11 @@ import {
   suggestedClosureResult,
   verificationActions,
   missingVerificationNotice,
+  openVerificationForGodown,
+  completionPercent,
+  finalConfirmedCases,
+  adjustmentQuantity,
+  correctionReady,
   verificationErrorMessage,
 } from "@/lib/verification/rules"
 
@@ -64,18 +69,22 @@ describe("verification rules", () => {
     const keeper = verificationActions({
       canVerify: false,
       canCount: true,
+      canStart: true,
+      canSubmit: true,
       canReport: false,
       status: "counting",
     })
-    expect(keeper.canStart).toBe(false)
+    expect(keeper.canStart).toBe(true)
     expect(keeper.canSaveCount).toBe(true)
-    expect(keeper.canSubmit).toBe(false)
+    expect(keeper.canSubmit).toBe(true)
     expect(keeper.canClose).toBe(false)
     expect(keeper.readOnly).toBe(false)
 
     const admin = verificationActions({
       canVerify: false,
       canCount: false,
+      canStart: false,
+      canSubmit: false,
       canReport: false,
       status: "review",
     })
@@ -86,12 +95,30 @@ describe("verification rules", () => {
     const manager = verificationActions({
       canVerify: true,
       canCount: false,
+      canStart: true,
+      canSubmit: true,
       canReport: true,
       status: "submitted",
     })
     expect(manager.canReport).toBe(true)
     expect(manager.canRequestRecount).toBe(true)
+    expect(manager.canReturn).toBe(true)
     expect(manager.canClose).toBe(true)
+    expect(manager.canSubmit).toBe(false)
+
+    // Godown Manager counting: skip submit, close directly after photo + counts.
+    const managerCounting = verificationActions({
+      canVerify: true,
+      canCount: false,
+      canStart: true,
+      canSubmit: true,
+      canReport: true,
+      status: "counting",
+    })
+    expect(managerCounting.canSubmit).toBe(false)
+    expect(managerCounting.canClose).toBe(true)
+    expect(managerCounting.canUpload).toBe(true)
+    expect(managerCounting.canReturn).toBe(false)
   })
 
   it("blocks closure until the server blockers are clear", () => {
@@ -108,7 +135,7 @@ describe("verification rules", () => {
         status: "counting",
         blockers: [],
       }),
-    ).toBe(false)
+    ).toBe(true)
     expect(
       canCloseVerification({
         canVerify: false,
@@ -141,8 +168,8 @@ describe("verification rules", () => {
     ).toEqual([
       "Select a godown.",
       "Enter a business date.",
-      "Select at least one zone.",
-      "Select at least one crate.",
+      "This godown has no active zones.",
+      "This godown has no active crates.",
     ])
     expect(
       scopeSelectionReady({
@@ -184,6 +211,24 @@ describe("verification rules", () => {
   it("returns the database message for an API error", () => {
     expect(verificationErrorMessage(new Error("recount is required"))).toBe("recount is required")
     expect(verificationErrorMessage("no")).toBe("The verification could not be saved.")
+    expect(
+      verificationErrorMessage(new Error("an open verification already exists for this godown")),
+    ).toMatch(/Open it and close it/i)
+  })
+
+  it("finds the open verification id for a selected godown", () => {
+    expect(
+      openVerificationForGodown(
+        [
+          { godown_id: "g1", open_verification_id: "v-open" },
+          { godown_id: "g2", open_verification_id: null },
+        ],
+        "g1",
+      ),
+    ).toBe("v-open")
+    expect(
+      openVerificationForGodown([{ godown_id: "g1", open_verification_id: "v-open" }], "g2"),
+    ).toBeNull()
   })
 
   it("collapses missing-today indicators into one banner", () => {
@@ -199,11 +244,32 @@ describe("verification rules", () => {
     )
   })
 
-  it("shows verification only to counting and monitoring roles", () => {
+  it("shows verification to counting, start/submit, and monitoring roles", () => {
     expect(navigationItems.find((item) => item.to === "/stock-verification")?.anyPermissions).toEqual([
       "stock.verify",
       "stock.count_assist",
+      "stock.count.start",
+      "stock.count.submit",
       "operations.monitor",
     ])
+  })
+
+  it("applies workbook final-confirmed and adjustment quantity rules", () => {
+    expect(
+      finalConfirmedCases({ expectedCases: 50, countedCases: 50, recountCases: null }),
+    ).toBe(50)
+    expect(
+      finalConfirmedCases({ expectedCases: 50, countedCases: 48, recountCases: 48 }),
+    ).toBe(48)
+    expect(
+      finalConfirmedCases({ expectedCases: 48, countedCases: 47, recountCases: 48 }),
+    ).toBe(48)
+    expect(adjustmentQuantity({ expectedCases: 50, finalConfirmed: 48 })).toBe(-2)
+    expect(adjustmentQuantity({ expectedCases: 10, finalConfirmed: 11 })).toBe(1)
+    expect(completionPercent(2, 3)).toBe(67)
+    expect(
+      correctionReady({ closureResult: "correction_requested", adjustmentStatus: "approved" }),
+    ).toBe(true)
+    expect(correctionReady({ closureResult: "matched", adjustmentStatus: "approved" })).toBe(false)
   })
 })

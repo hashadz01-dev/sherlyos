@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
+import { Eye } from "lucide-react"
+import { AppModal } from "@/components/shared/AppModal"
 import { PhotoAttachFields } from "@/components/shared/PhotoAttachFields"
 import { Button } from "@/components/ui/button"
+import { ReceivingProofCamera } from "@/features/receiving/ReceivingProofCamera"
 import {
   discardReceiptReceivingProof,
   receiptReceivingProofPreview,
@@ -23,17 +26,16 @@ type SessionProof = {
   note?: string | null
 }
 
-function ProofPreview({
-  proofId,
-  src,
-  label,
-  active,
-}: {
+type VisibleProof = {
+  id: string
+  label: string
+  caption?: string | null
   proofId?: string
   src?: string
-  label: string
-  active: boolean
-}) {
+}
+
+/** Loads a signed or session URL for thumbnail / modal display. */
+function useProofImageSrc(proofId?: string, src?: string, active = true) {
   const [expired, setExpired] = useState(false)
   const signed = useQuery({
     queryKey: ["receipt-receiving-proof", proofId],
@@ -42,34 +44,94 @@ function ProofPreview({
     staleTime: 45_000,
     retry: 1,
   })
-  const imageSrc = src ?? (!expired ? signed.data : undefined)
+  return {
+    imageSrc: src ?? (!expired ? signed.data : undefined),
+    isLoading: active && !src && signed.isLoading,
+    expired,
+    errorMessage: signed.error?.message,
+    refresh: () => {
+      setExpired(false)
+      void signed.refetch()
+    },
+    markExpired: () => {
+      if (!src) setExpired(true)
+    },
+  }
+}
 
-  if (active && !src && signed.isLoading) {
+function ProofThumbnail({
+  proofId,
+  src,
+  label,
+}: {
+  proofId?: string
+  src?: string
+  label: string
+}) {
+  const { imageSrc, isLoading, markExpired } = useProofImageSrc(proofId, src)
+
+  if (isLoading) {
     return (
       <div
-        className="min-h-16 w-full rounded-lg bg-muted"
+        className="h-14 w-11 shrink-0 rounded-md bg-muted"
+        aria-busy="true"
+        aria-label={`Loading ${label}`}
+      />
+    )
+  }
+
+  if (!imageSrc) {
+    return (
+      <div
+        className="flex h-14 w-11 shrink-0 items-center justify-center rounded-md border border-dashed border-border bg-muted/40 text-[10px] text-muted-foreground"
+        aria-label={`${label} unavailable`}
+      >
+        —
+      </div>
+    )
+  }
+
+  return (
+    <img
+      src={imageSrc}
+      alt=""
+      className="h-14 w-11 shrink-0 rounded-md object-cover ring-1 ring-border"
+      onError={markExpired}
+    />
+  )
+}
+
+function ProofModalImage({
+  proofId,
+  src,
+  label,
+}: {
+  proofId?: string
+  src?: string
+  label: string
+}) {
+  const { imageSrc, isLoading, expired, errorMessage, refresh, markExpired } =
+    useProofImageSrc(proofId, src)
+
+  if (isLoading) {
+    return (
+      <div
+        className="min-h-64 w-full rounded-lg bg-muted"
         aria-busy="true"
         aria-label="Loading receiving proof"
       />
     )
   }
+
   if (!imageSrc) {
     return (
       <div className="grid gap-2">
         <p role="alert" className="text-sm text-destructive">
           {expired
             ? "Signed preview expired."
-            : (signed.error?.message ?? "Preview is not available.")}
+            : (errorMessage ?? "Preview is not available.")}
         </p>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => {
-            setExpired(false)
-            void signed.refetch()
-          }}
-        >
+        <Button type="button" variant="outline" size="sm" onClick={refresh}>
           Refresh preview
         </Button>
       </div>
@@ -80,17 +142,15 @@ function ProofPreview({
     <img
       src={imageSrc}
       alt={label}
-      className="max-h-64 w-full rounded-lg object-contain"
-      onError={() => {
-        if (!src) setExpired(true)
-      }}
+      className="max-h-[70vh] w-full rounded-lg object-contain bg-slate-950"
+      onError={markExpired}
     />
   )
 }
 
 /**
- * Optional photo proof that stock was physically received.
- * Upload is available on draft, submitted, and held receipts only.
+ * Required photo proof that stock was physically received.
+ * Compact thumbnail + View opens a modal; camera and file share one upload path.
  */
 export function ReceiptReceivingProofPanel({
   receipt,
@@ -103,17 +163,19 @@ export function ReceiptReceivingProofPanel({
 }) {
   const proofs = receipt.receiving_proofs ?? []
   const editable = canEdit && canEditReceiptReceivingProofs(receipt.status)
-  const [note, setNote] = useState("")
   const [pending, setPending] = useState<"uploading" | "finalizing" | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [sessionProofs, setSessionProofs] = useState<SessionProof[]>([])
   const sessionRef = useRef<SessionProof[]>([])
   const [removingId, setRemovingId] = useState<string | null>(null)
-  const [previewId, setPreviewId] = useState<string | null>(null)
+  // Index into `visible` while the proof viewer modal is open.
+  const [viewerIndex, setViewerIndex] = useState<number | null>(null)
+  const [cameraOpen, setCameraOpen] = useState(false)
   const finalized = proofs.filter((row) => row.finalized)
   const unfinalized = proofs.filter((row) => !row.finalized)
   const busy = !editable || pending !== null || removingId !== null
   const atLimit = proofs.length >= receiptReceivingProofMaxCount
+  const hasRequiredProof = finalized.length > 0
 
   useEffect(() => {
     sessionRef.current = sessionProofs
@@ -144,10 +206,11 @@ export function ReceiptReceivingProofPanel({
     }
     try {
       setPending("uploading")
+      // Receiving proof has no operator note; upload with an empty note.
       const proofId = await uploadReceiptReceivingProof(
         receipt.id,
         file,
-        note,
+        "",
         (status) => setPending(status),
       )
       const localUrl = URL.createObjectURL(file)
@@ -157,11 +220,9 @@ export function ReceiptReceivingProofPanel({
           id: proofId,
           url: localUrl,
           name: file.name,
-          note: note.trim() || null,
+          note: null,
         },
       ])
-      setNote("")
-      setPreviewId(proofId)
       await onChanged()
     } catch (caught) {
       setError(receivingErrorMessage(caught))
@@ -170,7 +231,6 @@ export function ReceiptReceivingProofPanel({
     }
   }
 
-  // Visible rows are a display shape; discard only needs the proof id.
   async function removeProof(proof: { id: string }) {
     setError(null)
     setRemovingId(proof.id)
@@ -182,7 +242,7 @@ export function ReceiptReceivingProofPanel({
         if (removed) URL.revokeObjectURL(removed.url)
         return next
       })
-      if (previewId === proof.id) setPreviewId(null)
+      setViewerIndex(null)
       await onChanged()
     } catch (caught) {
       setError(receivingErrorMessage(caught))
@@ -191,13 +251,7 @@ export function ReceiptReceivingProofPanel({
     }
   }
 
-  const visible: Array<{
-    id: string
-    label: string
-    caption?: string | null
-    proofId?: string
-    src?: string
-  }> =
+  const visible: VisibleProof[] =
     finalized.length > 0
       ? finalized.map((row, index) => ({
           id: row.id,
@@ -216,6 +270,11 @@ export function ReceiptReceivingProofPanel({
           caption: row.note || row.name,
         }))
 
+  const viewing =
+    viewerIndex !== null && viewerIndex >= 0 && viewerIndex < visible.length
+      ? visible[viewerIndex]
+      : null
+
   const pendingLabel =
     pending === "uploading"
       ? "Uploading receiving proof…"
@@ -228,26 +287,46 @@ export function ReceiptReceivingProofPanel({
       <div>
         <h2 className="font-medium">Proof of receiving</h2>
         <p className="text-muted-foreground">
-          Attach a photo as proof that the product was physically received.
-          This is optional and does not post stock.
+          Required. Attach at least one photo as proof that the product was
+          physically received. Choose a file or take a photo. This does not post
+          stock.
         </p>
       </div>
 
       {editable ? (
         <>
           <PhotoAttachFields
-            note={note}
-            onNoteChange={setNote}
-            noteAriaLabel="Receiving proof note"
+            showNote={false}
             fileAriaLabel="Select receiving proof image"
             accept="image/jpeg,image/png,image/webp"
             disabled={busy || atLimit}
-            onFile={(file) => void onFile(file)}
-          />
+            onFile={(file) => {
+              setCameraOpen(false)
+              void onFile(file)
+            }}
+            dualActions={{
+              chooseLabel: "Choose a file",
+              takePhotoLabel: "Take a photo",
+              onTakePhoto: () => setCameraOpen(true),
+              takePhotoDisabled: cameraOpen,
+            }}
+          >
+            <ReceivingProofCamera
+              open={cameraOpen}
+              disabled={busy || atLimit}
+              onCapture={(file) => void onFile(file)}
+              onClose={() => setCameraOpen(false)}
+            />
+          </PhotoAttachFields>
           <p className="text-muted-foreground">
             JPEG, PNG, or WebP up to 10 MB. Up to {receiptReceivingProofMaxCount}{" "}
             images. The file is stored privately and must verify on the server.
           </p>
+          {!hasRequiredProof ? (
+            <p role="status" className="text-destructive">
+              Add at least one receiving proof before submitting this receipt.
+            </p>
+          ) : null}
         </>
       ) : null}
 
@@ -269,57 +348,121 @@ export function ReceiptReceivingProofPanel({
       {visible.length === 0 ? (
         <p className="text-muted-foreground">
           {editable
-            ? "No receiving proof attached yet."
+            ? "No receiving proof attached yet — required before submit."
             : "No receiving proof was attached to this receipt."}
         </p>
       ) : (
-        <ul className="grid gap-3">
-          {visible.map((row) => {
-            const active = previewId === row.id
-            return (
-              <li key={row.id} className="grid gap-2 rounded-xl bg-muted/30 p-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <p className="font-medium">{row.label}</p>
-                    {row.caption ? (
-                      <p className="text-muted-foreground">{row.caption}</p>
-                    ) : null}
-                  </div>
-                  <span className="flex flex-wrap gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setPreviewId(active ? null : row.id)}
-                    >
-                      {active ? "Hide" : "Preview"}
-                    </Button>
-                    {editable ? (
-                      <Button
-                        type="button"
-                        variant="destructive"
-                        size="sm"
-                        disabled={removingId === row.id}
-                        onClick={() => void removeProof(row)}
-                      >
-                        {removingId === row.id ? "Removing…" : "Remove"}
-                      </Button>
-                    ) : null}
-                  </span>
+        <div className="grid gap-2">
+          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            Receipt
+          </p>
+          <ul className="divide-y divide-border rounded-xl ring-1 ring-border">
+            {visible.map((row, index) => (
+              <li
+                key={row.id}
+                className="flex items-center gap-3 px-3 py-2.5"
+              >
+                <ProofThumbnail
+                  proofId={row.proofId}
+                  src={row.src}
+                  label={row.label}
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-medium">{row.label}</p>
+                  {row.caption ? (
+                    <p className="truncate text-xs text-muted-foreground">
+                      {row.caption}
+                    </p>
+                  ) : null}
                 </div>
-                {active ? (
-                  <ProofPreview
-                    proofId={row.proofId}
-                    src={row.src}
-                    label={row.label}
-                    active={active}
-                  />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="shrink-0 gap-1.5 rounded-full"
+                  onClick={() => setViewerIndex(index)}
+                >
+                  <Eye className="size-3.5" aria-hidden />
+                  View
+                </Button>
+                {editable ? (
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="sm"
+                    className="shrink-0"
+                    disabled={removingId === row.id}
+                    onClick={() => void removeProof(row)}
+                  >
+                    {removingId === row.id ? "Removing…" : "Remove"}
+                  </Button>
                 ) : null}
               </li>
-            )
-          })}
-        </ul>
+            ))}
+          </ul>
+        </div>
       )}
+
+      <AppModal
+        open={viewing !== null}
+        onOpenChange={(open) => {
+          if (!open) setViewerIndex(null)
+        }}
+        title={receipt.receipt_number}
+        description="Proof of receiving"
+        contentClassName="sm:max-w-2xl"
+        footer={
+          viewing && visible.length > 1 ? (
+            <div className="flex w-full flex-wrap items-center justify-between gap-2">
+              <p className="text-sm text-muted-foreground">
+                Photo {(viewerIndex ?? 0) + 1} of {visible.length}
+              </p>
+              <span className="flex gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={(viewerIndex ?? 0) <= 0}
+                  onClick={() =>
+                    setViewerIndex((current) =>
+                      current !== null && current > 0 ? current - 1 : current,
+                    )
+                  }
+                >
+                  Previous
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={(viewerIndex ?? 0) >= visible.length - 1}
+                  onClick={() =>
+                    setViewerIndex((current) =>
+                      current !== null && current < visible.length - 1
+                        ? current + 1
+                        : current,
+                    )
+                  }
+                >
+                  Next
+                </Button>
+              </span>
+            </div>
+          ) : (
+            <p className="w-full text-sm text-muted-foreground">
+              Photo 1 of {Math.max(visible.length, 1)}
+            </p>
+          )
+        }
+      >
+        {viewing ? (
+          <ProofModalImage
+            proofId={viewing.proofId}
+            src={viewing.src}
+            label={viewing.label}
+          />
+        ) : null}
+      </AppModal>
     </section>
   )
 }

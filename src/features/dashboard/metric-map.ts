@@ -67,7 +67,13 @@ export const DASHBOARD_QUICK_ACTIONS: QuickAction[] = [
     id: "stock-verify",
     label: "Start daily stock verification",
     to: "/stock-verification",
-    anyPermissions: ["stock.verify", "stock.count_assist", "operations.monitor"],
+    anyPermissions: [
+      "stock.verify",
+      "stock.count_assist",
+      "stock.count.start",
+      "stock.count.submit",
+      "operations.monitor",
+    ],
   },
   {
     id: "damage",

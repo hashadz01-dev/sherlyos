@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useForm } from "react-hook-form"
@@ -45,12 +45,18 @@ type Crate = {
   is_active: boolean
 }
 
+/**
+ * Master hierarchy browser: every authorized godown, then its zones, then crates.
+ * Godown create/activate stays on /godowns; this screen only manages zones and crates.
+ */
 export function LocationsPage() {
   useDocumentTitle("Godown locations")
   const { can } = useAccess()
   const queryClient = useQueryClient()
   const [branchId, setBranchId] = useState("")
   const [zoneId, setZoneId] = useState("")
+  const [godownSearch, setGodownSearch] = useState("")
+  const [godownStatus, setGodownStatus] = useState("all")
   const [zoneSearch, setZoneSearch] = useState("")
   const [crateSearch, setCrateSearch] = useState("")
   const [zoneStatus, setZoneStatus] = useState("all")
@@ -65,34 +71,67 @@ export function LocationsPage() {
     queryKey: ["branches"],
     queryFn: () => loadRows<Branch>("branches", "id, code, name, is_active", "name"),
   })
-  const selectedBranch = branchId || branches.data?.[0]?.id || ""
+  // Full zone catalog so each godown row can show a count without per-branch fetches.
   const zones = useQuery({
-    queryKey: ["zones", selectedBranch],
-    enabled: Boolean(selectedBranch),
-    queryFn: async () => {
-      const rows = await loadRows<Zone>(
-        "zones",
-        "id, branch_id, code, name, description, is_active",
-        "code",
-      )
-      return rows.filter((zone) => zone.branch_id === selectedBranch)
-    },
+    queryKey: ["zones"],
+    queryFn: () =>
+      loadRows<Zone>("zones", "id, branch_id, code, name, description, is_active", "code"),
   })
-  const selectedZone = zones.data?.some((zone) => zone.id === zoneId)
-    ? zoneId
-    : (zones.data?.[0]?.id ?? "")
+  // Full crate catalog so zone rows can show crate counts for the selected godown.
   const crates = useQuery({
-    queryKey: ["crates", selectedZone],
-    enabled: Boolean(selectedZone),
-    queryFn: async () => {
-      const rows = await loadRows<Crate>(
-        "crates",
-        "id, zone_id, code, name, description, is_active",
-        "code",
-      )
-      return rows.filter((crate) => crate.zone_id === selectedZone)
-    },
+    queryKey: ["crates"],
+    queryFn: () =>
+      loadRows<Crate>("crates", "id, zone_id, code, name, description, is_active", "code"),
   })
+
+  const zonesByBranch = useMemo(() => {
+    const map = new Map<string, Zone[]>()
+    for (const zone of zones.data ?? []) {
+      const list = map.get(zone.branch_id)
+      if (list) list.push(zone)
+      else map.set(zone.branch_id, [zone])
+    }
+    return map
+  }, [zones.data])
+
+  const cratesByZone = useMemo(() => {
+    const map = new Map<string, Crate[]>()
+    for (const crate of crates.data ?? []) {
+      const list = map.get(crate.zone_id)
+      if (list) list.push(crate)
+      else map.set(crate.zone_id, [crate])
+    }
+    return map
+  }, [crates.data])
+
+  const visibleGodowns = (branches.data ?? []).filter(
+    (branch) =>
+      matchesSearch(godownSearch, [
+        branch.code,
+        branch.name,
+        formatGodownLabel({ code: branch.code, name: branch.name }),
+      ]) && matchesStatus(godownStatus, branch.is_active),
+  )
+  // Prefer the caller's pick when it still matches filters; otherwise first visible row.
+  const selectedBranch = visibleGodowns.some((branch) => branch.id === branchId)
+    ? branchId
+    : (visibleGodowns[0]?.id ?? "")
+  const branchZones = zonesByBranch.get(selectedBranch) ?? []
+  const visibleZones = branchZones.filter(
+    (zone) =>
+      matchesSearch(zoneSearch, [zone.code, zone.name, zone.description]) &&
+      matchesStatus(zoneStatus, zone.is_active),
+  )
+  const selectedZone = visibleZones.some((zone) => zone.id === zoneId)
+    ? zoneId
+    : (visibleZones[0]?.id ?? "")
+  const zoneCrates = cratesByZone.get(selectedZone) ?? []
+  const visibleCrates = zoneCrates.filter(
+    (crate) =>
+      matchesSearch(crateSearch, [crate.code, crate.name, crate.description]) &&
+      matchesStatus(crateStatus, crate.is_active),
+  )
+  const branch = (branches.data ?? []).find((item) => item.id === selectedBranch)
 
   const saveZone = useMutation({
     mutationFn: async (values: ZoneValues) => {
@@ -173,47 +212,72 @@ export function LocationsPage() {
     onError: (error: Error) => notify.error(error.message),
   })
 
-  const visibleZones = (zones.data ?? []).filter(
-    (zone) =>
-      matchesSearch(zoneSearch, [zone.code, zone.name, zone.description]) &&
-      matchesStatus(zoneStatus, zone.is_active),
-  )
-  const visibleCrates = (crates.data ?? []).filter(
-    (crate) =>
-      matchesSearch(crateSearch, [crate.code, crate.name, crate.description]) &&
-      matchesStatus(crateStatus, crate.is_active),
-  )
-  const branch = (branches.data ?? []).find((item) => item.id === selectedBranch)
-
   return (
     <section>
       <PageHeader
         title="Godown locations"
-        description="Zones belong to a godown, and crates belong to a zone. This screen does not show stock. Godowns themselves are maintained under Godowns."
+        description="Browse every godown you can access, then its zones and crates. This screen does not show stock. Creating a godown stays under Godowns."
       />
-      <div className="mb-4 grid gap-3 sm:grid-cols-2">
-        <FilterSelect
-          label="Godown"
-          value={selectedBranch}
-          onChange={(value) => {
-            setBranchId(value)
-            setZoneId("")
-          }}
-        >
-          {(branches.data ?? []).length === 0 ? <option value="">No authorized godown</option> : null}
-          {(branches.data ?? []).map((item) => (
-            <option key={item.id} value={item.id}>
-              {formatGodownLabel({ code: item.code, name: item.name })}
-            </option>
-          ))}
-        </FilterSelect>
-        <p className="self-center text-sm text-muted-foreground">
-          {branch
-            ? `${formatGodownLabel({ code: branch.code, name: branch.name })} is ${branch.is_active ? "active" : "inactive"}. A zone cannot be moved to another godown.`
-            : "No godown is available for this account."}
-        </p>
-      </div>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-3">
+        <div>
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <h2 className="text-lg font-semibold">Godowns</h2>
+          </div>
+          <div className="mb-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+            <SearchField label="Search godowns" value={godownSearch} onChange={setGodownSearch} />
+            <FilterSelect label="Godown status" value={godownStatus} onChange={setGodownStatus}>
+              <option value="all">All statuses</option>
+              <option value="active">Active</option>
+              <option value="inactive">Inactive</option>
+            </FilterSelect>
+          </div>
+          <RecordCard
+            loading={branches.isLoading}
+            error={branches.error}
+            empty={visibleGodowns.length === 0}
+            emptyTitle="No godowns"
+            emptyDescription="No authorized godown matches this search."
+          >
+            <ul className="divide-y divide-slate-200/80">
+              {visibleGodowns.map((item) => {
+                const label = formatGodownLabel({ code: item.code, name: item.name })
+                const zoneCount = zonesByBranch.get(item.id)?.length ?? 0
+                return (
+                  <li key={item.id} className="flex items-center justify-between gap-2 px-4 py-3">
+                    <button
+                      type="button"
+                      className="text-left"
+                      onClick={() => {
+                        setBranchId(item.id)
+                        setZoneId("")
+                      }}
+                    >
+                      <span className="block text-sm font-medium">{label}</span>
+                      <span className="text-xs text-muted-foreground">
+                        {item.code} · {zoneCount} {zoneCount === 1 ? "zone" : "zones"}
+                      </span>
+                    </button>
+                    <span className="flex flex-wrap items-center justify-end gap-2">
+                      {item.id === selectedBranch ? (
+                        <StatusBadge tone="info">Selected</StatusBadge>
+                      ) : null}
+                      <StatusBadge tone={item.is_active ? "success" : "neutral"}>
+                        {item.is_active ? "Active" : "Inactive"}
+                      </StatusBadge>
+                    </span>
+                  </li>
+                )
+              })}
+            </ul>
+          </RecordCard>
+          {branch ? (
+            <p className="mt-2 text-sm text-muted-foreground">
+              {formatGodownLabel({ code: branch.code, name: branch.name })} is{" "}
+              {branch.is_active ? "active" : "inactive"}. A zone cannot be moved to another godown.
+            </p>
+          ) : null}
+        </div>
+
         <div>
           <div className="mb-3 flex items-center justify-between gap-3">
             <h2 className="text-lg font-semibold">Zones</h2>
@@ -221,7 +285,7 @@ export function LocationsPage() {
               <Button onClick={() => setEditingZone("new")}>New zone</Button>
             ) : null}
           </div>
-          <div className="mb-3 grid gap-3 sm:grid-cols-2">
+          <div className="mb-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
             <SearchField label="Search zones" value={zoneSearch} onChange={setZoneSearch} />
             <FilterSelect label="Zone status" value={zoneStatus} onChange={setZoneStatus}>
               <option value="all">All statuses</option>
@@ -230,38 +294,52 @@ export function LocationsPage() {
             </FilterSelect>
           </div>
           <RecordCard
-            loading={branches.isLoading || zones.isLoading}
-            error={branches.error ?? zones.error}
-            empty={visibleZones.length === 0}
+            loading={Boolean(selectedBranch) && zones.isLoading}
+            error={zones.error}
+            empty={!selectedBranch || visibleZones.length === 0}
             emptyTitle="No zones"
-            emptyDescription="This godown has no matching zones."
+            emptyDescription={
+              selectedBranch
+                ? "This godown has no matching zones."
+                : "Select a godown to see its zones."
+            }
           >
             <ul className="divide-y divide-slate-200/80">
-              {visibleZones.map((zone) => (
-                <li key={zone.id} className="flex items-center justify-between gap-2 px-4 py-3">
-                  <button type="button" className="text-left" onClick={() => setZoneId(zone.id)}>
-                    <span className="block text-sm font-medium">{zone.name}</span>
-                    <span className="text-xs text-muted-foreground">{zone.code}</span>
-                  </button>
-                  <span className="flex items-center gap-2">
-                    {zone.id === selectedZone ? <StatusBadge tone="info">Selected</StatusBadge> : null}
-                    <StatusBadge tone={zone.is_active ? "success" : "neutral"}>
-                      {zone.is_active ? "Active" : "Inactive"}
-                    </StatusBadge>
-                    {canManage ? (
-                      <>
-                        <Button variant="outline" onClick={() => setEditingZone(zone)}>Edit</Button>
-                        <Button variant="outline" onClick={() => setStatusZone(zone)}>
-                          {zone.is_active ? "Deactivate" : "Activate"}
-                        </Button>
-                      </>
-                    ) : null}
-                  </span>
-                </li>
-              ))}
+              {visibleZones.map((zone) => {
+                const crateCount = cratesByZone.get(zone.id)?.length ?? 0
+                return (
+                  <li key={zone.id} className="flex items-center justify-between gap-2 px-4 py-3">
+                    <button type="button" className="text-left" onClick={() => setZoneId(zone.id)}>
+                      <span className="block text-sm font-medium">{zone.name}</span>
+                      <span className="text-xs text-muted-foreground">
+                        {zone.code} · {crateCount} {crateCount === 1 ? "crate" : "crates"}
+                      </span>
+                    </button>
+                    <span className="flex flex-wrap items-center justify-end gap-2">
+                      {zone.id === selectedZone ? (
+                        <StatusBadge tone="info">Selected</StatusBadge>
+                      ) : null}
+                      <StatusBadge tone={zone.is_active ? "success" : "neutral"}>
+                        {zone.is_active ? "Active" : "Inactive"}
+                      </StatusBadge>
+                      {canManage ? (
+                        <>
+                          <Button variant="outline" onClick={() => setEditingZone(zone)}>
+                            Edit
+                          </Button>
+                          <Button variant="outline" onClick={() => setStatusZone(zone)}>
+                            {zone.is_active ? "Deactivate" : "Activate"}
+                          </Button>
+                        </>
+                      ) : null}
+                    </span>
+                  </li>
+                )
+              })}
             </ul>
           </RecordCard>
         </div>
+
         <div>
           <div className="mb-3 flex items-center justify-between gap-3">
             <h2 className="text-lg font-semibold">Crates</h2>
@@ -269,7 +347,7 @@ export function LocationsPage() {
               <Button onClick={() => setEditingCrate("new")}>New crate</Button>
             ) : null}
           </div>
-          <div className="mb-3 grid gap-3 sm:grid-cols-2">
+          <div className="mb-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
             <SearchField label="Search crates" value={crateSearch} onChange={setCrateSearch} />
             <FilterSelect label="Crate status" value={crateStatus} onChange={setCrateStatus}>
               <option value="all">All statuses</option>
@@ -291,13 +369,15 @@ export function LocationsPage() {
                     <span className="block text-sm font-medium">{crate.name || crate.code}</span>
                     <span className="text-xs text-muted-foreground">{crate.code}</span>
                   </span>
-                  <span className="flex items-center gap-2">
+                  <span className="flex flex-wrap items-center justify-end gap-2">
                     <StatusBadge tone={crate.is_active ? "success" : "neutral"}>
                       {crate.is_active ? "Active" : "Inactive"}
                     </StatusBadge>
                     {canManage ? (
                       <>
-                        <Button variant="outline" onClick={() => setEditingCrate(crate)}>Edit</Button>
+                        <Button variant="outline" onClick={() => setEditingCrate(crate)}>
+                          Edit
+                        </Button>
                         <Button variant="outline" onClick={() => setStatusCrate(crate)}>
                           {crate.is_active ? "Deactivate" : "Activate"}
                         </Button>
@@ -385,15 +465,23 @@ function ZoneDialog({
       description="The zone stays in the selected godown."
       footer={
         <>
-          <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button type="submit" form="zone-form" disabled={pending}>Save</Button>
+          <Button variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" form="zone-form" disabled={pending}>
+            Save
+          </Button>
         </>
       }
     >
       <form id="zone-form" className="grid gap-3" onSubmit={form.handleSubmit(onSave)}>
         <TextField label="Code" {...form.register("code")} error={form.formState.errors.code?.message} />
         <TextField label="Name" {...form.register("name")} error={form.formState.errors.name?.message} />
-        <TextField label="Description" {...form.register("description")} error={form.formState.errors.description?.message} />
+        <TextField
+          label="Description"
+          {...form.register("description")}
+          error={form.formState.errors.description?.message}
+        />
       </form>
     </AppModal>
   )
@@ -428,15 +516,23 @@ function CrateDialog({
       description="The crate stays in the selected zone. Name is optional."
       footer={
         <>
-          <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button type="submit" form="crate-form" disabled={pending}>Save</Button>
+          <Button variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" form="crate-form" disabled={pending}>
+            Save
+          </Button>
         </>
       }
     >
       <form id="crate-form" className="grid gap-3" onSubmit={form.handleSubmit(onSave)}>
         <TextField label="Code" {...form.register("code")} error={form.formState.errors.code?.message} />
         <TextField label="Name" {...form.register("name")} error={form.formState.errors.name?.message} />
-        <TextField label="Description" {...form.register("description")} error={form.formState.errors.description?.message} />
+        <TextField
+          label="Description"
+          {...form.register("description")}
+          error={form.formState.errors.description?.message}
+        />
       </form>
     </AppModal>
   )

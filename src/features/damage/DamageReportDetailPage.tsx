@@ -5,7 +5,6 @@ import { LoadingBlock } from "@/components/shared/LoadingState"
 import { PageHeader } from "@/components/shared/PageHeader"
 import { StatusBadge } from "@/components/shared/StatusBadge"
 import { Button } from "@/components/ui/button"
-import { DamageActivityTimeline } from "@/features/damage/components/DamageActivityTimeline"
 import { DamageCustodyPanel } from "@/features/damage/components/DamageCustodyPanel"
 import { DamageEvidencePanel } from "@/features/damage/components/DamageEvidencePanel"
 import { DamageEvidenceUploader } from "@/features/damage/components/DamageEvidenceUploader"
@@ -15,7 +14,6 @@ import { DamageExceptionalExecutionPanel } from "@/features/damage/components/Da
 import { DamageExceptionalRequestPanel } from "@/features/damage/components/DamageExceptionalRequestPanel"
 import { DamageExceptionalReviewPanel } from "@/features/damage/components/DamageExceptionalReviewPanel"
 import { DamageOrdinaryWriteoffPanel } from "@/features/damage/components/DamageOrdinaryWriteoffPanel"
-import { DamageVerificationHistory } from "@/features/damage/components/DamageVerificationHistory"
 import { DamageVerificationPanel } from "@/features/damage/components/DamageVerificationPanel"
 import { useDamageAccess } from "@/features/damage/hooks/use-damage-access"
 import { useAuth } from "@/hooks/use-auth"
@@ -311,15 +309,6 @@ export function DamageReportDetailPage() {
             )}
           </DetailSection>
 
-          {access.canViewVerification ? (
-            <DetailSection title="Verification history">
-              <DamageVerificationHistory report={report} />
-            </DetailSection>
-          ) : null}
-
-          <DetailSection title="Activity">
-            <DamageActivityTimeline events={report.events} />
-          </DetailSection>
         </div>
       ) : null}
     </section>

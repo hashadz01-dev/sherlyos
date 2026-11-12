@@ -1,0 +1,47 @@
+# Sheet: 08 Surplus Godown
+dims=A1:Z49 max_row=49 max_col=26
+SHERLYS DISTRIBUTORS AND AGENTS																									
+DAILY STOCK VERIFICATION | SURPLUS GODOWN — DAILY CHECK																									
+Daily physical verification sheet for Surplus Godown. Check stock at Godown → Zone → Crate → SKU → Cases level. Any mismatch is recorded, recounted and reviewed before an approved adjustment can change system stock.																									
+SURPLUS GODOWN — DAILY CHECK SUMMARY																									
+Checked Crates	2	System Cases	70	Final Confirmed	71	Short Cases	0	Excess Cases	1	Variance Lines	1	Pending Reviews	1	Approved Adjustments	0	Correction Ready	0	Planned Crates	2	Completion %	1	Physical Cases	71	Rejected Adjustments	0
+Check Date	2026-09-24 00:00:00	Lead Checker	Store Keeper 1		Godown	GD-07	Daily Scope	Full daily check or partial zone/crate check supported. Set Planned Crates in T6 for completion tracking.																	
+CRATE-BY-CRATE STOCK VERIFICATION REGISTER																									
+Check Date	Checked By	Godown	Zone	Crate No.	SKU Ref	Product Name	Pack / Variant	Crate Capacity	System Cases	Physical Cases	Variance	Variance Type	Reason	Recount Required?	Recount Cases	Final Confirmed Cases	Verification Status	Supervisor Approval	Adjustment Required?	Adjustment Qty	Approved By	Adjustment Reference	Adjustment Date	Stock Correction Ready?	Remarks
+2026-09-24 00:00:00	Store Keeper 1	GD-07	Zone A	SC-001	SKU-053	Fresh Cream	500ml Pack	50	50	50	0	Match		No		50	Verified	Not Required	No	0				NOT REQUIRED	Matched.
+2026-09-24 00:00:00	Store Keeper 1	GD-07	Zone A	SC-002	SKU-053	Fresh Cream	500ml Pack	50	20	21	1	Excess	Godown Transfer Pending	Yes	21	21	Pending Review	Pending	Yes	1				NO	Possible transfer not yet posted.
+		GD-07																		0					
+		GD-07																		0					
+		GD-07																		0					
+		GD-07																		0					
+		GD-07																		0					
+		GD-07																		0					
+		GD-07																		0					
+		GD-07																		0					
+		GD-07																		0					
+		GD-07																		0					
+		GD-07																		0					
+		GD-07																		0					
+		GD-07																		0					
+		GD-07																		0					
+		GD-07																		0					
+		GD-07																		0					
+		GD-07																		0					
+		GD-07																		0					
+		GD-07																		0					
+		GD-07																		0					
+		GD-07																		0					
+		GD-07																		0					
+		GD-07																		0					
+		GD-07																		0					
+		GD-07																		0					
+		GD-07																		0					
+		GD-07																		0					
+		GD-07																		0					
+QUICK USER GUIDE																									
+1	Enter Check Date, Checked By, Zone, Crate No., SKU and System Cases.																								
+2	Enter Physical Cases. Variance and Variance Type calculate automatically.																								
+3	If Variance is Short or Excess, select a Reason and recount the crate. Enter Recount Cases.																								
+4	Final Confirmed Cases use the physical count when matched, or the recount quantity when variance exists.																								
+5	Store Keeper records the mismatch; Supervisor reviews it. Never overwrite System Cases.																								
+6	For a real stock correction, Supervisor Approval must be Approved, Verification Status must be Adjustment Approved, and adjustment reference/date must be completed.																								

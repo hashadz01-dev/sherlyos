@@ -35,7 +35,6 @@ import {
   canSubmitFromSummary,
   countStateLabel,
   emptyLotDraft,
-  eventLabel,
   formatTimestamp,
   isStaleVersionError,
   lineCountState,
@@ -178,7 +177,6 @@ export function LotReconciliationDetailPage() {
             onSaved={() => refresh(false)}
             onMutationError={onMutationError}
           />
-          <History detail={header} currentUserId={session?.user.id} />
         </div>
       ) : null}
     </section>
@@ -1218,37 +1216,6 @@ function ReopenCancel({
           />
         </label>
       </AppModal>
-    </section>
-  )
-}
-
-function History({
-  detail,
-  currentUserId,
-}: {
-  detail: LotReconciliationDetail
-  currentUserId?: string
-}) {
-  return (
-    <section className="grid gap-2 rounded-2xl bg-white p-4 text-sm ring-1 ring-slate-200">
-      <h2 className="font-medium">Audit history</h2>
-      {detail.events.length === 0 ? <p>No events yet.</p> : null}
-      <ol className="grid gap-2">
-        {detail.events.map((event) => (
-          <li key={event.id}>
-            <p>
-              {eventLabel(event.event_type)} by {actorLabel(event.actor_id, currentUserId)} at{" "}
-              {formatTimestamp(event.created_at)}
-            </p>
-            <p className="text-muted-foreground">
-              {event.from_status ?? "none"} → {event.to_status ?? "none"} · version {event.session_version}
-              {event.payload && Object.keys(event.payload).length > 0
-                ? ` · ${JSON.stringify(event.payload)}`
-                : ""}
-            </p>
-          </li>
-        ))}
-      </ol>
     </section>
   )
 }

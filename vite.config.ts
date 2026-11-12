@@ -30,6 +30,10 @@ export default defineConfig({
       "@": fileURLToPath(new URL("./src", import.meta.url)),
     },
   },
+  // Cloudflare quick tunnels rotate subdomains; allow the whole trycloudflare.com zone.
+  server: {
+    allowedHosts: [".trycloudflare.com"],
+  },
   test: {
     environment: "jsdom",
     setupFiles: "./tests/setup.ts",

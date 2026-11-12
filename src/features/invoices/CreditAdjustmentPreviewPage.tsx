@@ -19,7 +19,6 @@ import {
   creditAdjustmentStatusLabel,
   creditAdjustmentStatusTone,
   formatInr,
-  invoiceEventLabel,
   isCreditAdjustmentStatus,
   isValidCreditAdjustmentReviewReason,
 } from "@/lib/invoices/rules"
@@ -218,19 +217,6 @@ export function CreditAdjustmentPreviewPage() {
               </div>
             ) : null}
 
-            {(row.events ?? []).length > 0 ? (
-              <div className="rounded-2xl bg-white p-4 ring-1 ring-slate-200/80">
-                <h2 className="text-sm font-semibold">Review history</h2>
-                <ol className="mt-2 space-y-1 text-xs">
-                  {(row.events ?? []).map((event) => (
-                    <li key={event.id}>
-                      {invoiceEventLabel(event.event_type)} ·{" "}
-                      {event.created_at.replace("T", " ").slice(0, 19)}
-                    </li>
-                  ))}
-                </ol>
-              </div>
-            ) : null}
           </aside>
 
           <CreditAdjustmentDocument row={row} />

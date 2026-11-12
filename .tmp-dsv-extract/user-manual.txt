@@ -1,0 +1,156 @@
+SHERLYS DISTRIBUTORS AND AGENTS
+PIPELINE 4
+DAILY STOCK VERIFICATION
+Excel Prototype User Manual & Control Workflow
+1. Pipeline Overview
+Daily Stock Verification compares the system quantity for each crate with the physical quantity actually counted. Every godown uses the same format so the checking method remains consistent across the warehouse network.
+2. Workbook Tab Structure
+3. Tab 1 — Daily Stock Summary
+The summary tab allows management to see daily checking progress and stock-control exceptions without opening every godown tab.
+Consolidated view of completion, variance, reviews and approved corrections.
+4. Godown Verification Tabs
+Godown 1–6 and Surplus Godown share one common architecture. The godown is fixed by the tab; the Store Keeper checks Zone → Crate → SKU → Cases.
+Example: Godown 1 contains a clean match, an approved shortage adjustment and another clean match.
+5. Variance & Recount Logic
+6. Variance Reason Dropdown
+For any Short or Excess line, select the closest structured reason:
+Counting Error
+Unrecorded Damage
+Loading Difference
+Delivery Return Pending
+Stock-In Not Posted
+Godown Transfer Pending
+Wrong Crate Allocation
+Other
+7. Supervisor Approval & Adjustment Control
+The adjustment section separates physical verification from the actual inventory correction. This gives management an audit trail and prevents uncontrolled changes.
+Example: Godown 3 shows a shortage that has been recounted but is still Pending Review.
+8. Full Daily Check vs Partial Check
+The workbook supports both complete daily verification and partial zone/crate checking. Enter the planned number of crates in the godown summary. The sheet calculates Completion % from Checked Crates ÷ Planned Crates.
+9. Sample Control Scenarios
+10. Step-by-Step User Procedure
+Step 1 — Set the Daily Scope
+Confirm Check Date, Lead Checker and Planned Crates for the godown.
+Step 2 — Identify the Crate
+Enter Checked By, Zone, Crate No. and SKU.
+Step 3 — Enter System Cases
+Use the current system/reference quantity. In the final software this will load automatically.
+Step 4 — Physical Count
+Count the crate and enter Physical Cases.
+Step 5 — Handle a Variance
+If the sheet shows Short or Excess, choose a Reason and recount the crate.
+Step 6 — Enter Recount
+Enter Recount Cases. Final Confirmed Cases calculate automatically.
+Step 7 — Review
+Set the appropriate Verification Status and Supervisor Approval.
+Step 8 — Adjustment Audit
+If adjustment is approved, enter Approved By, Adjustment Reference and Adjustment Date.
+Step 9 — Controlled Correction
+Only records showing Stock Correction Ready = YES should be used to post a stock adjustment.
+11. User Responsibilities
+12. Surplus Godown & Consistency
+The Surplus Godown follows exactly the same checking, recount and approval controls as the six operational godowns. Overflow stock does not receive a weaker verification process.
+Surplus Godown sample: one matched crate and one excess case pending review.
+13. Future CRM / Web App Mapping
+The Excel prototype is intentionally structured to map directly into the future software workflow.
+System Cases pulled automatically from the live inventory ledger.
+Mobile-friendly crate checking screen by Godown → Zone → Crate.
+Barcode / QR crate lookup.
+Automatic recount task when a variance is detected.
+Supervisor approval notification and audit history.
+Controlled stock-adjustment transaction instead of direct quantity editing.
+Photo evidence for damaged or disputed stock.
+Daily completion dashboard and exception alerts.
+14. Go-Live Checklist
+Confirm the official SKU and crate-capacity master.
+Confirm Zone and Crate numbering in all seven godowns.
+Confirm which system/report provides the daily System Cases reference.
+Replace sample Store Keeper and Manager names with actual users.
+Define who is authorized to approve adjustments.
+Define the official Adjustment Reference numbering convention.
+Train Store Keepers not to overwrite System Cases.
+Review all Correction Ready records before changing inventory.
+Use Planned Crates daily so management can see checking completion.
+--- TABLE 1 ---
+System Objective | Confirm that physical stock matches the system quantity in every godown, record any mismatch, perform a recount, obtain supervisor review, and allow a stock correction only through an approved and traceable adjustment.
+--- TABLE 2 ---
+Workbook | Sherlys Pipeline 4 — Daily Stock Verification
+User-Facing Tabs | 8
+Warehouse Structure | 6 Operational Godowns + 1 Surplus Godown
+Prototype Product | Milk SKUs
+Control Principle | No direct stock overwrite by Store Keeper
+--- TABLE 3 ---
+System | Cases | Physical | Count | Variance | Recount | Final | Confirmed | Supervisor | Review | Approved | Adjustment | Stock | Correction
+--- TABLE 4 ---
+Core Control Rule | A Store Keeper does not overwrite System Cases when a mismatch is found. The variance is recorded first, then recounted and reviewed. Only an approved adjustment with a reference and date becomes eligible for stock correction.
+--- TABLE 5 ---
+Tab | Name | Purpose
+Tab 1 | Daily Stock Summary | Management view across all godowns.
+Tab 2 | Godown 1 | Daily crate-by-crate verification.
+Tab 3 | Godown 2 | Daily crate-by-crate verification.
+Tab 4 | Godown 3 | Daily crate-by-crate verification.
+Tab 5 | Godown 4 | Daily crate-by-crate verification.
+Tab 6 | Godown 5 | Daily crate-by-crate verification.
+Tab 7 | Godown 6 | Daily crate-by-crate verification.
+Tab 8 | Surplus Godown | Daily verification for overflow / surplus stock.
+--- TABLE 6 ---
+Summary Field | Purpose
+Planned Crates | Daily checking target for the godown.
+Checked Crates | Number of crate lines physically checked.
+Completion % | Checked Crates ÷ Planned Crates.
+System Cases | Total expected system quantity in checked crates.
+Physical Cases | Initial physical counts.
+Final Confirmed | Count accepted after any recount.
+Short / Excess Cases | Initial shortage or excess identified.
+Variance Lines | Crate lines where initial Physical ≠ System.
+Pending Review | Variance records waiting for supervisor decision.
+Approved / Rejected Adjustments | Adjustment decisions recorded.
+Correction Ready | Approved adjustment records ready for the controlled stock-correction process.
+--- TABLE 7 ---
+Field Group | Fields
+Check Identification | Check Date, Checked By, fixed Godown, Zone, Crate No.
+Product | SKU Ref, Product Name, Pack / Variant, Crate Capacity
+First Count | System Cases, Physical Cases, Variance, Variance Type
+Variance Review | Reason, Recount Required?, Recount Cases, Final Confirmed Cases
+Verification | Verification Status, Supervisor Approval
+Adjustment Audit | Adjustment Required?, Adjustment Qty, Approved By, Adjustment Reference, Adjustment Date
+Final Control | Stock Correction Ready?, Remarks
+--- TABLE 8 ---
+Calculated Field | Rule | Interpretation
+Variance | Physical Cases - System Cases | 0 = Match; negative = Short; positive = Excess.
+Variance Type | Based on Variance | Match / Short / Excess.
+Recount Required? | Yes whenever initial Variance ≠ 0 | A mismatch cannot proceed without a recount.
+Final Confirmed Cases | Physical count if Match; otherwise Recount Cases | Accepted count after checking.
+Adjustment Required? | Final Confirmed ≠ System | Shows whether system correction is needed.
+Adjustment Qty | Final Confirmed - System | Negative reduces stock; positive increases stock.
+--- TABLE 9 ---
+Important Example — Recount Resolves a Variance | Godown 5 sample: System = 48, first Physical Count = 47, so the initial variance is Short 1. The recount returns 48. Final Confirmed therefore equals System, Adjustment Required becomes No, and no stock correction is needed.
+--- TABLE 10 ---
+Control | Options / Rule | Effect
+Verification Status | Verified / Variance / Pending Review / Adjustment Approved / Adjustment Rejected | Operational status of the check.
+Supervisor Approval | Pending / Approved / Rejected / Not Required | Management decision on correction.
+Approved By | Manager / supervisor user | Audit owner.
+Adjustment Reference | Mandatory for an approved correction | Reference to the controlled correction transaction.
+Adjustment Date | Mandatory for an approved correction | Audit date.
+Stock Correction Ready? | YES only when all approval conditions are met | Signals that the correction may now be posted through the controlled process.
+--- TABLE 11 ---
+Correction Gate | Stock Correction Ready = YES only when: Adjustment Required = Yes, Supervisor Approval = Approved, Verification Status = Adjustment Approved, and Adjustment Reference + Adjustment Date are completed.
+--- TABLE 12 ---
+Example | Godown 3 has 3 planned crates but only 2 checked crates in the sample. Completion = 67%, so the consolidated Day Status remains INCOMPLETE even though the checked lines have been counted.
+--- TABLE 13 ---
+Godown | Scenario | Result | Management Meaning
+Godown 1 | 2-case shortage confirmed | Adjustment Approved / Correction Ready | Controlled stock reduction can be posted.
+Godown 2 | 1-case excess confirmed | Adjustment Approved / Correction Ready | Controlled stock increase can be posted.
+Godown 3 | Shortage confirmed but review pending | Incomplete + Pending Review | No stock correction yet.
+Godown 4 | All crates match | Verified | No adjustment.
+Godown 5 | Initial shortage resolved on recount | Verified | No adjustment required.
+Godown 6 | Adjustment rejected | Adjustment Rejected | Do not alter stock through this verification record.
+Surplus | 1-case excess pending review | Pending Review | Await supervisor decision.
+--- TABLE 14 ---
+Role | Responsibility
+Store Keeper / Checker | Physically count crates, record variance reason and recount; never overwrite System Cases.
+Supervisor / Warehouse Manager | Review mismatches, approve/reject adjustments, provide audit reference.
+Management | Monitor completion, variance, pending reviews and correction-ready records in the summary.
+Admin / Future Software | Maintain SKU, crate capacity, godown, zone, user and adjustment-control configuration.
+--- TABLE 15 ---
+System Design Principle | Physical counting identifies the truth; approval controls determine whether the system ledger should change. These remain separate steps in both the Excel prototype and the future software.

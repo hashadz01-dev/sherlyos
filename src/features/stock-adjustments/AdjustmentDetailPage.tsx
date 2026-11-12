@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link, useParams } from "react-router"
-import { EmptyState } from "@/components/shared/EmptyState"
 import { LoadingBlock } from "@/components/shared/LoadingState"
 import { PageHeader } from "@/components/shared/PageHeader"
 import { StatusBadge, type StatusTone } from "@/components/shared/StatusBadge"
@@ -183,19 +182,6 @@ export function AdjustmentDetailPage() {
             </div>
           ) : null}
           {act.error ? <p role="alert" className="text-sm text-destructive">{act.error.message}</p> : null}
-          <section>
-            <h2 className="mb-2 font-medium">History</h2>
-            {request.events.length === 0 ? <EmptyState title="No events" description="Actions on this request will appear here." /> : null}
-            <ol className="grid gap-2">
-              {request.events.map((event) => (
-                <li key={`${event.created_at}-${event.event_type}`} className="rounded-2xl bg-card p-3 text-sm ring-1 ring-border">
-                  <p className="font-medium">{event.event_type} · version {event.request_version}</p>
-                  <p className="text-muted-foreground">{event.actor_name} · {event.created_at}</p>
-                  {event.note ? <p>{event.note}</p> : null}
-                </li>
-              ))}
-            </ol>
-          </section>
         </div>
       ) : null}
     </section>

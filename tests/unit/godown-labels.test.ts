@@ -13,13 +13,17 @@ describe("formatGodownLabel", () => {
   it("turns gd_n codes into Godown n", () => {
     expect(formatGodownLabel({ code: "gd_1" })).toBe("Godown 1")
     expect(formatGodownLabel({ code: "gd_7", name: "Godown-7" })).toBe(
-      "Godown 7",
+      "Godown 7 (Reserved)",
     )
   })
 
   it("normalizes Godown-n titles when the code is missing", () => {
     expect(formatGodownLabel({ name: "Godown-3" })).toBe("Godown 3")
     expect(formatGodownLabel({ name: "godown_2" })).toBe("Godown 2")
+    expect(formatGodownLabel({ name: "Godown-7" })).toBe("Godown 7 (Reserved)")
+    expect(formatGodownLabel({ name: "Godown 7 (Reserved)" })).toBe(
+      "Godown 7 (Reserved)",
+    )
   })
 
   it("keeps custom warehouse names that are not numbered godown labels", () => {

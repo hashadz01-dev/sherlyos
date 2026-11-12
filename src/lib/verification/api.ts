@@ -33,12 +33,47 @@ export type VerificationSummary = {
   status: VerificationStatus
   started_by_name: string | null
   started_at: string
+  submitted_by?: string | null
+  submitted_at?: string | null
   closure_result: ClosureResult | null
+  planned_crate_count?: number | null
+  daily_scope_kind?: "full" | "partial" | null
+  manager_return_note?: string | null
+  submission_revision?: number
+  returned_at?: string | null
+  completion_pct?: number | null
   crate_count: number
   line_count: number
   counted_count: number
   discrepancy_count: number
   scope_codes: string
+}
+
+export type DailyVerificationSummaryRow = {
+  godown_id: string
+  godown_code: string
+  godown_name: string
+  godown_type: string
+  check_date: string
+  verification_id: string | null
+  verification_number: string | null
+  status: VerificationStatus | null
+  closure_result: ClosureResult | null
+  lead_checker: string | null
+  planned_crates: number
+  checked_crates: number
+  completion_pct: number
+  system_cases: number
+  physical_cases: number
+  final_confirmed_cases: number
+  short_cases: number
+  excess_cases: number
+  variance_lines: number
+  pending_review: number
+  day_status: string
+  approved_adjustments: number
+  rejected_adjustments: number
+  correction_ready: number
 }
 
 export type VerificationIndicator = {
@@ -93,6 +128,8 @@ export type VerificationLine = {
   movements: VerificationMovement[]
   discrepancy_status: string
   discrepancy_reason: string | null
+  variance_reason_code?: string | null
+  variance_reason_note?: string | null
   reviewed_by_name: string | null
   reviewed_at: string | null
   inactive_review_reason: string | null
@@ -111,12 +148,20 @@ export type VerificationDetail = {
     snapshot_at: string
     started_by_name: string | null
     started_at: string
+    submitted_by?: string | null
     submitted_at: string | null
     closed_by_name: string | null
     closed_at: string | null
     closure_result: ClosureResult | null
     closure_note: string | null
     correction_request_status: string
+    planned_crate_count?: number | null
+    daily_scope_kind?: "full" | "partial" | null
+    manager_return_note?: string | null
+    submission_revision?: number
+    returned_by?: string | null
+    returned_at?: string | null
+    returned_by_name?: string | null
   }
   scopes: {
     id: string
@@ -212,8 +257,40 @@ export function startStockVerification(args: {
   verification_date: string
   zone_ids: string[]
   crate_ids: string[]
+  planned_crate_count?: number | null
+  daily_scope_kind?: "full" | "partial" | null
 }) {
   return callRpc<string>("start_stock_verification", args)
+}
+
+export function listDailyStockVerificationSummary(targetDate?: string) {
+  return callRpc<DailyVerificationSummaryRow[]>("list_daily_stock_verification_summary", {
+    target_date: targetDate ?? null,
+  })
+}
+
+export function setVerificationVarianceReason(
+  targetLine: string,
+  reasonCode: string,
+  reasonNote?: string | null,
+) {
+  return callRpc<null>("set_verification_variance_reason", {
+    target_line: targetLine,
+    reason_code: reasonCode,
+    reason_note: reasonNote ?? null,
+  })
+}
+
+export function returnStockVerification(
+  targetVerification: string,
+  returnNote: string,
+  lineIds: string[],
+) {
+  return callRpc<null>("return_stock_verification", {
+    target_verification: targetVerification,
+    return_note: returnNote,
+    line_ids: lineIds,
+  })
 }
 
 export function addVerificationFoundProduct(args: {

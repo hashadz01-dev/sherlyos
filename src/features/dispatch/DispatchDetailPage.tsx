@@ -842,22 +842,6 @@ function DispatchBody({
       ) : null}
 
       <section>
-        <h2 className="mb-2 text-base font-semibold">Assignment history</h2>
-        {request.assignments.length === 0 ? (
-          <p className="text-sm text-slate-600">No delivery assignment yet.</p>
-        ) : (
-          <ul className="space-y-2 text-sm">
-            {request.assignments.map((item) => (
-              <li key={item.id} className="rounded-lg bg-slate-50 px-3 py-2">
-                {item.assignee_name ?? "Employee"} · {new Date(item.assigned_at).toLocaleString()}
-                {item.unassigned_at ? ` · unassigned ${new Date(item.unassigned_at).toLocaleString()}` : ""}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <section>
         <h2 className="mb-2 text-base font-semibold">Delivery attempts</h2>
         {(request.attempts ?? []).length === 0 ? (
           <p className="text-sm text-slate-600">No delivery attempt recorded yet.</p>

@@ -1,0 +1,25 @@
+# Sheet: 01 Daily Stock Summary
+dims=A1:AJ25 max_row=25 max_col=36
+SHERLYS DISTRIBUTORS AND AGENTS																										SYSTEM REFERENCE — SKU / CRATE MASTER									
+DAILY STOCK VERIFICATION | CONSOLIDATED MANAGEMENT SUMMARY																																			
+Daily management view across all 6 operational godowns and the Surplus Godown. This summary highlights checking completion, short/excess cases, pending reviews and approved stock adjustments.																										SKU Ref	Product Name	Pack / Variant	Packing Reference	Category	Crate Capacity		Users		Variance Reason
+																										SKU-047	GoodLife Milk	1 Ltr Pack	12 Pcs 1 Case	Milk	50		Store Keeper 1		Counting Error
+DAILY VERIFICATION KPI SUMMARY																										SKU-048	GoodLife Milk	500ml Pack	24 Pcs 1 Case	Milk	50		Store Keeper 2		Unrecorded Damage
+Crates Checked	13	System Cases	433	Final Confirmed	430	Short Cases	6	Excess Cases	2	Variance Lines	6	Pending Reviews	2	Approved Adjustments	2	Correction Ready	2									SKU-049	Slim	1 Ltr Pack	12 Pcs 1 Case	Milk	50		Store Keeper 3		Loading Difference
+																										SKU-050	Slim	500ml Pack	24 Pcs 1 Case	Milk	50		Warehouse Manager 1		Delivery Return Pending
+GODOWN-WISE DAILY VERIFICATION STATUS																										SKU-051	Gold	1 Ltr Pack	12 Pcs 1 Case	Milk	50		Warehouse Manager 2		Stock-In Not Posted
+																										SKU-052	Fresh Cream	1 Ltr Pack	12 Pcs 1 Case	Milk	50		Operations Manager 1		Godown Transfer Pending
+Godown	Planned Crates	Checked Crates	Completion %	System Cases	Physical Cases	Final Confirmed	Short Cases	Excess Cases	Variance Lines	Pending Review	Approved Adjustments	Rejected Adjustments	Correction Ready	Godown Type	Day Status	Check Date	Lead Checker									SKU-053	Fresh Cream	500ml Pack	24 Pcs 1 Case	Milk	50				Wrong Crate Allocation
+Godown 1	3	3	1	120	118	118	2	0	1	0	1	0	1	Operational	ADJUSTMENT READY	2026-09-24 00:00:00	Store Keeper 1																		Other
+Godown 2	2	2	1	60	61	61	0	1	1	0	1	0	1	Operational	ADJUSTMENT READY	2026-09-24 00:00:00	Store Keeper 2																		
+Godown 3	3	2	0.6666666666666666	50	48	48	2	0	1	1	0	0	0	Operational	INCOMPLETE	2026-09-24 00:00:00	Store Keeper 3																		
+Godown 4	2	2	1	60	60	60	0	0	0	0	0	0	0	Operational	VERIFIED	2026-09-24 00:00:00	Store Keeper 1																		
+Godown 5	1	1	1	48	47	48	1	0	1	0	0	0	0	Operational	VERIFIED	2026-09-24 00:00:00	Store Keeper 2																		
+Godown 6	1	1	1	25	24	24	1	0	1	0	0	1	0	Operational	ADJUSTMENT REJECTED	2026-09-24 00:00:00	Store Keeper 3																		
+Surplus Godown	2	2	1	70	71	71	0	1	1	1	0	0	0	Surplus / Overflow	PENDING REVIEW	2026-09-24 00:00:00	Store Keeper 1																		
+CONTROL RULES																																			
+1	System Cases are reference values in this Excel prototype. In the final software they will be pulled automatically from live inventory.																																		
+2	Variance = Physical Cases - System Cases. Negative is Short; positive is Excess; zero is Match.																																		
+3	Any variance automatically requires a recount before a final confirmed quantity is accepted.																																		
+4	The Store Keeper never overwrites System Cases. Any correction requires supervisor review and an adjustment reference.																																		
+5	Stock Correction Ready becomes YES only when an adjustment is required, Supervisor Approval = Approved, and Verification Status = Adjustment Approved.																																		

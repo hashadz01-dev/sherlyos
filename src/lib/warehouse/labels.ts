@@ -15,6 +15,7 @@ export function isNumberedGodownLabel(value: string | null | undefined): boolean
 /**
  * People-facing godown title. Prefer the numbered code when present so
  * Godown-1 (gd_1) collapses to a single “Godown 1” label.
+ * Godown 7 is the surplus / reserved site from the Branch-1 blueprint.
  */
 export function formatGodownLabel(input: {
   code?: string | null
@@ -24,10 +25,16 @@ export function formatGodownLabel(input: {
   const name = input.name?.trim() ?? ""
 
   const fromCode = code.match(GODOWN_CODE)
-  if (fromCode) return `Godown ${Number(fromCode[1])}`
+  if (fromCode) return labelForGodownNumber(Number(fromCode[1]))
 
-  const fromName = name.match(GODOWN_TITLE) ?? name.match(GODOWN_CODE)
-  if (fromName) return `Godown ${Number(fromName[1])}`
+  // Strip a trailing reserved marker so re-formatting stays idempotent.
+  const bareName = name.replace(/\s*\(Reserved\)\s*$/i, "").trim()
+  const fromName = bareName.match(GODOWN_TITLE) ?? bareName.match(GODOWN_CODE)
+  if (fromName) return labelForGodownNumber(Number(fromName[1]))
 
   return name || code || "Godown"
+}
+
+function labelForGodownNumber(n: number): string {
+  return n === 7 ? `Godown ${n} (Reserved)` : `Godown ${n}`
 }

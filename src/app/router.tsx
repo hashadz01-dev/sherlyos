@@ -561,9 +561,11 @@ export const appRouteObjects: RouteObject[] = [
           {
             path: "stock-verification/new",
             element: (
-              <RequirePermission permission="stock.verify">
+              <RequireAnyPermission
+                permissions={["stock.verify", "stock.count.start"]}
+              >
                 <StartVerificationPage />
-              </RequirePermission>
+              </RequireAnyPermission>
             ),
           },
           {

@@ -10,7 +10,7 @@ export type PodPlaceLabel = {
   detail: string | null
 }
 
-/** Best-effort reverse geocode; never blocks POD if the lookup fails. */
+/** Best-effort reverse geocode in English; never blocks POD if the lookup fails. */
 export async function lookupPodPlaceLabel(
   latitude: number,
   longitude: number,
@@ -21,8 +21,13 @@ export async function lookupPodPlaceLabel(
     url.searchParams.set("lat", String(latitude))
     url.searchParams.set("lon", String(longitude))
     url.searchParams.set("zoom", "18")
+    // Prefer English place names (local scripts such as Malayalam otherwise).
+    url.searchParams.set("accept-language", "en")
     const response = await fetch(url, {
-      headers: { Accept: "application/json" },
+      headers: {
+        Accept: "application/json",
+        "Accept-Language": "en",
+      },
       signal: AbortSignal.timeout(4_000),
     })
     if (!response.ok) return null
@@ -77,6 +82,13 @@ function formatStampClock(iso: string) {
   return `${datePart} ${timePart} GMT ${sign}${hh}:${mm}`
 }
 
+export type GeoStampBranding = {
+  /** Top banner label burned into the JPEG. */
+  heading?: string
+  /** Fallback place line when reverse geocode is empty. */
+  placeFallback?: string
+}
+
 /**
  * Burn a GPS Map Camera–style banner onto the bottom of the frame.
  * Mutates the canvas in place so the uploaded JPEG carries the stamp.
@@ -87,7 +99,10 @@ export function drawPodGeoStamp(
   height: number,
   geo: PodGeoTag,
   place: PodPlaceLabel | null,
+  branding: GeoStampBranding = {},
 ) {
+  const heading = branding.heading ?? "SherlysOS POD"
+  const placeFallback = branding.placeFallback ?? "Store delivery location"
   const bandHeight = Math.max(Math.round(height * 0.26), 120)
   const top = height - bandHeight
   const pad = Math.round(width * 0.03)
@@ -102,11 +117,11 @@ export function drawPodGeoStamp(
   let y = top + pad + titleSize
   ctx.fillStyle = "#ffffff"
   ctx.font = `700 ${titleSize}px system-ui, sans-serif`
-  ctx.fillText("SherlysOS POD", pad, y)
+  ctx.fillText(heading, pad, y)
 
   y += titleSize + Math.round(bodySize * 0.55)
   ctx.font = `600 ${bodySize}px system-ui, sans-serif`
-  const title = place?.title || "Store delivery location"
+  const title = place?.title || placeFallback
   ctx.fillText(truncateCanvasText(ctx, title, width - pad * 2), pad, y)
 
   if (place?.detail) {
@@ -175,14 +190,15 @@ export function readPodGeoTag(): Promise<PodGeoTag> {
             typeof position.coords.accuracy === "number"
               ? Number(position.coords.accuracy.toFixed(2))
               : null,
+          // Stamp clock uses this ISO so date and time are burned into the JPEG.
           capturedAt: new Date().toISOString(),
         })
       },
       (error) => {
         if (error.code === error.PERMISSION_DENIED) {
-          reject(new Error("Allow location access to geo-tag the store photo."))
+          reject(new Error("Allow location access to geo-tag the photo."))
         } else if (error.code === error.TIMEOUT) {
-          reject(new Error("Location timed out. Tap Take photo again."))
+          reject(new Error("Location timed out. Capture again."))
         } else {
           reject(new Error("Location unavailable. Turn on device location and retry."))
         }

@@ -31,6 +31,7 @@ import {
 import {
   canEditReceiptReceivingProofs,
   receiptActions,
+  receiptHasRequiredReceivingProof,
   receiptLineNeedsExpiryClassification,
   receiptTotals,
   receivingErrorMessage,
@@ -46,20 +47,6 @@ const statusTone: Record<ReceiptStatus, StatusTone> = {
   held: "warning",
   posted: "success",
   cancelled: "danger",
-}
-
-const auditLabel: Record<string, string> = {
-  create_stock_receipt: "Created",
-  update_stock_receipt: "Edited",
-  submit_stock_receipt: "Submitted",
-  hold_stock_receipt: "Held",
-  release_stock_receipt: "Returned for correction",
-  verify_stock_receipt: "Verified and posted",
-  cancel_stock_receipt: "Cancelled",
-  classify_unclassified_product_for_receiving: "Expiry policy classified",
-  create_receipt_receiving_proof_upload: "Receiving proof upload started",
-  finalize_receipt_receiving_proof_upload: "Receiving proof attached",
-  discard_receipt_receiving_proof: "Receiving proof removed",
 }
 
 function ReceiptRecordPage() {
@@ -141,6 +128,9 @@ function ReceiptDetail({ receipt }: { receipt: StockReceipt }) {
       return attributed === line.accepted_cases
     })
   }, [dualWriteEnabled, receipt.lines])
+  const receivingProofReady = receiptHasRequiredReceivingProof(
+    receipt.receiving_proofs,
+  )
 
   async function refresh() {
     await queryClient.invalidateQueries({ queryKey: ["stock-receipt", receipt.id] })
@@ -320,7 +310,10 @@ function ReceiptDetail({ receipt }: { receipt: StockReceipt }) {
       />
       <div className="mt-4 flex flex-wrap gap-2">
         {actions.canSubmit ? (
-          <Button disabled={submit.isPending} onClick={() => submit.mutate()}>
+          <Button
+            disabled={submit.isPending || !receivingProofReady}
+            onClick={() => submit.mutate()}
+          >
             Submit for verification
           </Button>
         ) : null}
@@ -337,7 +330,9 @@ function ReceiptDetail({ receipt }: { receipt: StockReceipt }) {
         {actions.canVerify ? (
           <Button
             onClick={() => setVerifyOpen(true)}
-            disabled={dualWriteEnabled && !attributionsReady}
+            disabled={
+              !receivingProofReady || (dualWriteEnabled && !attributionsReady)
+            }
           >
             Verify and post
           </Button>
@@ -348,6 +343,12 @@ function ReceiptDetail({ receipt }: { receipt: StockReceipt }) {
           </Button>
         ) : null}
       </div>
+      {(actions.canSubmit || actions.canVerify) && !receivingProofReady ? (
+        <p role="status" className="mt-2 text-sm text-destructive">
+          Receiving proof is required before you can{" "}
+          {actions.canSubmit ? "submit" : "verify"} this receipt.
+        </p>
+      ) : null}
       {receipt.transactions.length > 0 ? (
         <section className="mt-8">
           <h2 className="mb-3 text-sm font-semibold">Stock transactions</h2>
@@ -360,21 +361,6 @@ function ReceiptDetail({ receipt }: { receipt: StockReceipt }) {
           </ul>
         </section>
       ) : null}
-      <section className="mt-8">
-        <h2 className="mb-3 text-sm font-semibold">History</h2>
-        {receipt.audit.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No status history yet.</p>
-        ) : (
-          <ol className="grid gap-2 text-sm">
-            {receipt.audit.map((entry) => (
-              <li key={`${entry.action}-${entry.occurred_at}`}>
-                {auditLabel[entry.action] ?? entry.action} · {entry.actor_name ?? "Unknown"} ·{" "}
-                {new Date(entry.occurred_at).toLocaleString()}
-              </li>
-            ))}
-          </ol>
-        )}
-      </section>
       <AppModal
         open={holdOpen}
         onOpenChange={setHoldOpen}

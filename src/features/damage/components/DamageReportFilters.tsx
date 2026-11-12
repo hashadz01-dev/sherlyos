@@ -5,6 +5,7 @@ import {
   formatDamageScenario,
   formatDamageStatus,
 } from "@/features/damage/utils/labels"
+import { formatGodownLabel } from "@/lib/warehouse/labels"
 
 export type DamageFilterState = {
   search: string
@@ -82,7 +83,7 @@ export function DamageReportFilters({
           <option value="all">All godowns</option>
           {godowns.map((godown) => (
             <option key={godown.id} value={godown.id}>
-              {godown.name}
+              {formatGodownLabel({ name: godown.name })}
             </option>
           ))}
         </select>

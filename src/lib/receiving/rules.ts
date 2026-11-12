@@ -26,6 +26,13 @@ export function canEditReceiptReceivingProofs(status: ReceiptStatus) {
   return status === "draft" || status === "submitted" || status === "held"
 }
 
+/** Submit and verify require at least one finalized receiving proof image. */
+export function receiptHasRequiredReceivingProof(
+  proofs: Array<{ finalized: boolean }> | null | undefined,
+) {
+  return (proofs ?? []).some((row) => row.finalized)
+}
+
 export type ReceiptLineInput = {
   documentCases: number
   countedCases: number
@@ -92,6 +99,9 @@ export function receivingErrorMessage(error: unknown) {
   if (error instanceof Error && error.message.trim()) {
     if (error.message.includes("product expiry policy is unclassified")) {
       return "Classify this product as expiry-controlled or non-expiring before saving lots."
+    }
+    if (error.message.includes("receiving proof is required")) {
+      return "Attach at least one receiving proof photo before continuing."
     }
     return error.message
   }

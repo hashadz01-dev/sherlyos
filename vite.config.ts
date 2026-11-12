@@ -32,13 +32,18 @@ export default defineConfig({
     // Installable shell: manifest + service worker so phones can Add to Home Screen.
     VitePWA({
       registerType: "autoUpdate",
-      includeAssets: ["favicon.svg", "apple-touch-icon.png"],
+      includeAssets: [
+        "favicon-32x32.png",
+        "favicon-48x48.png",
+        "apple-touch-icon.png",
+        "branding/sherlys-app-icon.png",
+      ],
       manifest: {
         name: "SherlysOS",
         short_name: "SherlysOS",
         description: "SherlysOS operations workspace for orders, stock, and delivery.",
-        theme_color: "#0e1c33",
-        background_color: "#0e1c33",
+        theme_color: "#011b56",
+        background_color: "#011b56",
         display: "standalone",
         orientation: "any",
         start_url: "/",

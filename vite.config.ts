@@ -31,7 +31,8 @@ export default defineConfig({
     sherlysReleaseEnvPlugin(),
     // Installable shell: manifest + service worker so phones can Add to Home Screen.
     VitePWA({
-      registerType: "autoUpdate",
+      // Prompt mode: show an in-app update dialog instead of silently reloading.
+      registerType: "prompt",
       includeAssets: [
         "favicon-32x32.png",
         "favicon-48x48.png",

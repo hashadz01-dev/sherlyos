@@ -2,6 +2,7 @@ import tailwindcss from "@tailwindcss/vite"
 import react from "@vitejs/plugin-react"
 import { fileURLToPath, URL } from "node:url"
 import { loadEnv, type Plugin } from "vite"
+import { VitePWA } from "vite-plugin-pwa"
 import { defineConfig } from "vitest/config"
 import { assertDevelopmentReleaseEnv } from "./src/lib/supabase/release-env.ts"
 
@@ -24,15 +25,62 @@ function sherlysReleaseEnvPlugin(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), sherlysReleaseEnvPlugin()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    sherlysReleaseEnvPlugin(),
+    // Installable shell: manifest + service worker so phones can Add to Home Screen.
+    VitePWA({
+      registerType: "autoUpdate",
+      includeAssets: ["favicon.svg", "apple-touch-icon.png"],
+      manifest: {
+        name: "SherlysOS",
+        short_name: "SherlysOS",
+        description: "SherlysOS operations workspace for orders, stock, and delivery.",
+        theme_color: "#0e1c33",
+        background_color: "#0e1c33",
+        display: "standalone",
+        orientation: "any",
+        start_url: "/",
+        scope: "/",
+        icons: [
+          {
+            src: "pwa-192x192.png",
+            sizes: "192x192",
+            type: "image/png",
+          },
+          {
+            src: "pwa-512x512.png",
+            sizes: "512x512",
+            type: "image/png",
+          },
+          {
+            src: "pwa-512x512-maskable.png",
+            sizes: "512x512",
+            type: "image/png",
+            purpose: "maskable",
+          },
+        ],
+      },
+      workbox: {
+        // SPA deep links must fall back to the shell when offline or cold-start.
+        navigateFallback: "/index.html",
+        globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2,webp}"],
+      },
+      // Needed so phone tunnels (localtunnel / Cloudflare) can exercise install in `vite`.
+      devOptions: {
+        enabled: true,
+      },
+    }),
+  ],
   resolve: {
     alias: {
       "@": fileURLToPath(new URL("./src", import.meta.url)),
     },
   },
-  // Cloudflare quick tunnels rotate subdomains; allow the whole trycloudflare.com zone.
+  // Phone tunnels rotate subdomains; allow known tunnel zones for install testing.
   server: {
-    allowedHosts: [".trycloudflare.com"],
+    allowedHosts: [".trycloudflare.com", ".loca.lt"],
   },
   test: {
     environment: "jsdom",

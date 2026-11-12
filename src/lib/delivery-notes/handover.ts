@@ -156,14 +156,18 @@ export function mergeHandoverOrderOptions(
     id: string
     order_number: string
     shop_id: string
-    branch_id: string
+    // Orders may defer fulfilment godown; handover queue rows always have one.
+    branch_id: string | null
     status: string
     verified_at: string | null
     created_at: string
   } | null,
 ) {
   const rows = [...queue]
-  if (selected && !rows.some((row) => row.id === selected.id)) {
+  if (
+    selected?.branch_id &&
+    !rows.some((row) => row.id === selected.id)
+  ) {
     rows.unshift({
       id: selected.id,
       order_number: selected.order_number,

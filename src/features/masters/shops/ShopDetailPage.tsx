@@ -460,7 +460,8 @@ function OrdersPanel({ shopId }: { shopId: string }) {
               <div>
                 <p className="font-medium">{row.order_number}</p>
                 <p className="text-sm text-muted-foreground">
-                  {branchName.get(row.branch_id) ?? "Godown"} · {row.created_at.slice(0, 10)}
+                  {(row.branch_id ? branchName.get(row.branch_id) : null) ?? "Godown"} ·{" "}
+                  {row.created_at.slice(0, 10)}
                 </p>
               </div>
               <StatusBadge tone={orderTone[row.status]}>{row.status}</StatusBadge>

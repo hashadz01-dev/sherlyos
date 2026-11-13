@@ -2,6 +2,7 @@ import { useEffect, useState, type SelectHTMLAttributes } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useForm } from "react-hook-form"
+import { useUnsavedWorkGuard } from "@/hooks/use-unsaved-work-guard"
 import { AppModal } from "@/components/shared/AppModal"
 import { PageHeader } from "@/components/shared/PageHeader"
 import { TextField } from "@/components/forms/TextField"
@@ -55,6 +56,8 @@ export function TransfersPage() {
     resolver: zodResolver(transferStockSchema),
     defaultValues: emptyValues,
   })
+  const { isDirty: transferDirty } = form.formState
+  useUnsavedWorkGuard("stock-transfer-form", transferDirty)
   const branchId = form.watch("branchId")
   const sourceZoneId = form.watch("sourceZoneId")
   const sourceCrateId = form.watch("sourceCrateId")

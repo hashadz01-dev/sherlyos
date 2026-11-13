@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
+import { useUnsavedWorkGuard } from "@/hooks/use-unsaved-work-guard"
 import { AppModal } from "@/components/shared/AppModal"
 import { TextField } from "@/components/forms/TextField"
 import { Button } from "@/components/ui/button"
@@ -112,6 +113,8 @@ export function ShopDialog({
       routeId: shopMemberships[0]?.route_id ?? "",
     },
   })
+  const { isDirty: shopDirty } = form.formState
+  useUnsavedWorkGuard("shop-form", shopDirty)
 
   return (
     <AppModal

@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button"
 import { VerificationGeoCamera } from "@/features/stock-verification/VerificationGeoCamera"
 import { Input } from "@/components/ui/input"
 import { useDocumentTitle } from "@/hooks/use-document-title"
+import { useUnsavedWorkGuard } from "@/hooks/use-unsaved-work-guard"
 import { useAccess } from "@/lib/access/use-access"
 import { notify } from "@/lib/utilities/notify"
 import { formatGodownLabel } from "@/lib/warehouse/labels"
@@ -241,6 +242,15 @@ function LineCard({
   const [reasonNote, setReasonNote] = useState(line.variance_reason_note ?? "")
   const [inactiveReason, setInactiveReason] = useState("")
   const [error, setError] = useState<string | null>(null)
+  // In-progress physical counts must not be wiped by a PWA skipWaiting reload.
+  const lineDraftDirty =
+    count.trim() !== "" ||
+    recount.trim() !== "" ||
+    inactiveReason.trim() !== "" ||
+    reason !== (line.discrepancy_reason ?? "") ||
+    reasonNote !== (line.variance_reason_note ?? "") ||
+    reasonCode !== ((line.variance_reason_code as VarianceReasonCode | null) ?? "")
+  useUnsavedWorkGuard(`verification-line-${line.id}`, lineDraftDirty)
   const initialVariance =
     line.counted_cases === null ? null : line.counted_cases - line.expected_cases
   const variance = line.final_variance_cases ?? initialVariance

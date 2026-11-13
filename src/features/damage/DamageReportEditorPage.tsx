@@ -59,6 +59,7 @@ import {
   type DamageSourceItem,
 } from "@/lib/damage/api"
 import { isEditableDamageStatus, type DamageScenario } from "@/lib/damage/rules"
+import { registerUnsavedWork } from "@/lib/pwa/unsaved-work"
 import { notify } from "@/lib/utilities/notify"
 
 function sourceLabelOf(item: DamageSourceItem | null, refs: SourceRefs) {
@@ -189,6 +190,12 @@ function DamageReportEditor({
     }
     window.addEventListener("beforeunload", onLeave)
     return () => window.removeEventListener("beforeunload", onLeave)
+  }, [dirty])
+
+  // Let the PWA update flow warn before a reload discards this draft.
+  useEffect(() => {
+    if (!dirty) return
+    return registerUnsavedWork("damage-report-editor")
   }, [dirty])
 
   const markDirty = useCallback(() => {

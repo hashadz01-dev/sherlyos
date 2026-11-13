@@ -2,6 +2,7 @@ import { useState, type FormEvent, type SelectHTMLAttributes } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { TextField } from "@/components/forms/TextField"
 import { Button } from "@/components/ui/button"
+import { useUnsavedWorkGuard } from "@/hooks/use-unsaved-work-guard"
 import { formatCases, formatRefillReceivingLabel } from "@/features/refill/utils/labels"
 import { getStockRefillReceivingReconciliation } from "@/lib/refill/api"
 import type { ReceivingOptions } from "@/lib/receiving/api"
@@ -29,8 +30,16 @@ export function ReceiptForm({
   submitLabel: string
   onSubmit: (values: ReceiptFormValues) => void
 }) {
-  const [draft, setDraft] = useState(initial)
+  const [draft, setDraftState] = useState(initial)
   const [errors, setErrors] = useState<string[]>([])
+  const [dirty, setDirty] = useState(false)
+  // Protect in-progress receiving drafts from PWA skipWaiting reloads.
+  useUnsavedWorkGuard("receipt-form", dirty)
+  // Any draft mutation marks unsaved work for the PWA update guard.
+  const setDraft: typeof setDraftState = (updater) => {
+    setDirty(true)
+    setDraftState(updater)
+  }
   const refillRequests = options.refill_requests ?? []
   const linked = Boolean(draft.refillRequestId)
   const reconciliation = useQuery({

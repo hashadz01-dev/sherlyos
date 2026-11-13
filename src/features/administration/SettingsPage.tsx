@@ -15,6 +15,8 @@ import {
   readAppUpdatesCheckedAt,
   recordAppUpdatesCheckedAt,
 } from "@/features/administration/settings"
+import { checkForAppUpdates } from "@/lib/pwa/updates"
+import { requestShowUpdateDialog } from "@/lib/pwa/unsaved-work"
 
 function SettingsCard({
   icon: Icon,
@@ -72,9 +74,41 @@ export function SettingsPage() {
   const displayName = profile.data?.full_name?.trim() || email || "Signed in"
   const roleLabel = rolesLoading ? "Loading role" : formatAssignedRoles(roles)
 
-  function handleCheckUpdates() {
+  const [checkingUpdates, setCheckingUpdates] = useState(false)
+
+  async function handleCheckUpdates() {
+    if (checkingUpdates) return
+    setCheckingUpdates(true)
     setCheckedAt(recordAppUpdatesCheckedAt())
-    notify.success("App updates checked. This workspace is up to date.")
+    try {
+      // Probe the service worker; reopen the dialog when a waiting worker is ready.
+      const result = await checkForAppUpdates()
+      console.info("[pwa] settings update check", result)
+      if (result === "available" || result === "installing") {
+        requestShowUpdateDialog()
+        notify.info(
+          "A SherlysOS update is ready. Use Update Now when you can reload.",
+        )
+        return
+      }
+      if (result === "offline") {
+        notify.info("You are offline. Connect to check for SherlysOS updates.")
+        return
+      }
+      if (result === "unavailable") {
+        notify.info("Update checks are unavailable in this browser session.")
+        return
+      }
+      if (result === "check_failed") {
+        notify.error(
+          "Could not check for updates right now. Try again in a moment.",
+        )
+        return
+      }
+      notify.success("App updates checked. This workspace is up to date.")
+    } finally {
+      setCheckingUpdates(false)
+    }
   }
 
   return (
@@ -88,9 +122,17 @@ export function SettingsPage() {
           icon={RefreshCcw}
           title="App updates"
           action={
-            <Button type="button" variant="outline" size="sm" onClick={handleCheckUpdates}>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={checkingUpdates}
+              onClick={() => {
+                void handleCheckUpdates()
+              }}
+            >
               <RefreshCcw data-icon="inline-start" />
-              Check
+              {checkingUpdates ? "Checking…" : "Check"}
             </Button>
           }
         >

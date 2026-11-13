@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { ProductSearchField } from "@/components/forms/ProductSearchField"
 import { Button } from "@/components/ui/button"
+import { useUnsavedWorkGuard } from "@/hooks/use-unsaved-work-guard"
 import { activeOperationalBranches } from "@/lib/branches/operational"
 import type { RefillLineInput, RefillOptions } from "@/lib/refill/api"
 import { parseRequestedCases, validateRefillLines } from "@/lib/refill/rules"
@@ -34,6 +35,14 @@ export function RefillForm({
   const [lines, setLines] = useState<RefillLineInput[]>(
     initial.lines.length > 0 ? initial.lines : [{ product_id: "", requested_cases: 1 }],
   )
+  const baselineLines =
+    initial.lines.length > 0 ? initial.lines : [{ product_id: "", requested_cases: 1 }]
+  const dirty =
+    supplierId !== initial.supplierId ||
+    godownId !== initial.godownId ||
+    notes !== initial.notes ||
+    JSON.stringify(lines) !== JSON.stringify(baselineLines)
+  useUnsavedWorkGuard("refill-form", dirty)
 
   const godowns = activeOperationalBranches(options.godowns)
   const suppliers = options.suppliers.filter((row) => row.is_active)

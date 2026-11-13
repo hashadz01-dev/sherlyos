@@ -4,6 +4,7 @@ import { useNavigate } from "react-router"
 import { PageHeader } from "@/components/shared/PageHeader"
 import { Button } from "@/components/ui/button"
 import { useDocumentTitle } from "@/hooks/use-document-title"
+import { useUnsavedWorkGuard } from "@/hooks/use-unsaved-work-guard"
 import { createStockAdjustment, listAdjustmentCandidates } from "@/lib/adjustment/api"
 import { reasonForQuantities } from "@/lib/adjustment/rules"
 import { formatGodownLabel } from "@/lib/warehouse/labels"
@@ -19,6 +20,8 @@ export function NewAdjustmentPage() {
   const [verificationId, setVerificationId] = useState("")
   const [note, setNote] = useState("")
   const [selected, setSelected] = useState<string[]>([])
+  const dirty = verificationId !== "" || note.trim() !== "" || selected.length > 0
+  useUnsavedWorkGuard("stock-adjustment-new", dirty)
   const verification = candidates.data?.find((item) => item.verification_id === verificationId)
   const quantities = useMemo(
     () => (verification?.lines ?? []).filter((line) => selected.includes(line.line_id)).map((line) => line.variance_cases),

@@ -2,6 +2,7 @@ import { useEffect, useState, type SelectHTMLAttributes } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useForm } from "react-hook-form"
+import { useUnsavedWorkGuard } from "@/hooks/use-unsaved-work-guard"
 import { AppModal } from "@/components/shared/AppModal"
 import { PageHeader } from "@/components/shared/PageHeader"
 import { TextField } from "@/components/forms/TextField"
@@ -47,6 +48,8 @@ export function OpeningStockPage() {
     resolver: zodResolver(openingStockSchema),
     defaultValues: emptyValues,
   })
+  const { isDirty: openingDirty } = form.formState
+  useUnsavedWorkGuard("opening-stock-form", openingDirty)
   const branchId = form.watch("branchId")
   const zoneId = form.watch("zoneId")
   const productId = form.watch("productId")

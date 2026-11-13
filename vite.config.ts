@@ -30,14 +30,24 @@ export default defineConfig({
     tailwindcss(),
     sherlysReleaseEnvPlugin(),
     // Installable shell: manifest + service worker so phones can Add to Home Screen.
+    // Icon filenames include a content hash so browsers can detect asset changes.
+    // OS home-screen icons may still lag; we never claim SherlysOS can force every
+    // platform to replace an installed icon immediately.
     VitePWA({
       // Prompt mode: show an in-app update dialog instead of silently reloading.
       registerType: "prompt",
       includeAssets: [
+        "favicon-32x32-v5fe73620.png",
+        "favicon-48x48-v3bcc2221.png",
+        "apple-touch-icon-v45da09f5.png",
+        "branding/sherlys-app-icon.png",
+        // Unversioned copies remain for stale manifests until clients update.
         "favicon-32x32.png",
         "favicon-48x48.png",
         "apple-touch-icon.png",
-        "branding/sherlys-app-icon.png",
+        "pwa-192x192.png",
+        "pwa-512x512.png",
+        "pwa-512x512-maskable.png",
       ],
       manifest: {
         name: "SherlysOS",
@@ -51,17 +61,19 @@ export default defineConfig({
         scope: "/",
         icons: [
           {
-            src: "pwa-192x192.png",
+            src: "pwa-192x192-v79bf5535.png",
             sizes: "192x192",
             type: "image/png",
+            purpose: "any",
           },
           {
-            src: "pwa-512x512.png",
+            src: "pwa-512x512-v8e9c046d.png",
             sizes: "512x512",
             type: "image/png",
+            purpose: "any",
           },
           {
-            src: "pwa-512x512-maskable.png",
+            src: "pwa-512x512-maskable-v0c813e37.png",
             sizes: "512x512",
             type: "image/png",
             purpose: "maskable",
@@ -69,8 +81,11 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // Drop previous precache generations so updated JS/CSS/images are not shadowed.
+        cleanupOutdatedCaches: true,
         // SPA deep links must fall back to the shell when offline or cold-start.
         navigateFallback: "/index.html",
+        // Hashed build assets + static icons; revisions change when file bytes change.
         globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2,webp}"],
       },
       // Needed so phone tunnels (localtunnel / Cloudflare) can exercise install in `vite`.

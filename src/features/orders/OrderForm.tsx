@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react"
 import { ProductSearchField } from "@/components/forms/ProductSearchField"
 import { Button } from "@/components/ui/button"
+import { useUnsavedWorkGuard } from "@/hooks/use-unsaved-work-guard"
 import type {
   OrderCatalogProduct,
   OrderCatalogShop,
@@ -88,6 +89,10 @@ export function OrderForm({
   )
   const [notes, setNotes] = useState(initial.notes)
   const [lines, setLines] = useState<DraftLine[]>(() => toDraftLines(initial.lines))
+  const [dirty, setDirty] = useState(false)
+  // Protect in-progress order capture from PWA skipWaiting reloads.
+  useUnsavedWorkGuard("order-form", dirty)
+  const markDirty = () => setDirty(true)
 
   const activeShops = shops.filter((shop) => shop.is_active)
   // Catalog prop is retained so existing loaders keep compiling; the picker
@@ -144,7 +149,10 @@ export function OrderForm({
         <select
           className="rounded-xl border bg-card px-3 py-2"
           value={shopId}
-          onChange={(event) => setShopId(event.target.value)}
+          onChange={(event) => {
+            markDirty()
+            setShopId(event.target.value)
+          }}
           required
         >
           <option value="">Select a shop</option>
@@ -162,7 +170,10 @@ export function OrderForm({
           <select
             className="rounded-xl border bg-card px-3 py-2"
             value={source}
-            onChange={(event) => setSource(event.target.value as OrderSource)}
+            onChange={(event) => {
+              markDirty()
+              setSource(event.target.value as OrderSource)
+            }}
           >
             {sources.map((item) => (
               <option key={item.value} value={item.value}>
@@ -185,6 +196,7 @@ export function OrderForm({
                   value={line.product_id}
                   required
                   onChange={(productId, product) => {
+                    markDirty()
                     setLines((current) =>
                       current.map((item, itemIndex) =>
                         itemIndex === index
@@ -213,6 +225,7 @@ export function OrderForm({
                       onChange={(event) => {
                         const next = sanitizeQtyText(event.target.value)
                         if (next == null) return
+                        markDirty()
                         setLines((current) =>
                           current.map((item, itemIndex) =>
                             itemIndex === index ? { ...item, casesText: next } : item,
@@ -232,6 +245,7 @@ export function OrderForm({
                       onChange={(event) => {
                         const next = sanitizeQtyText(event.target.value)
                         if (next == null) return
+                        markDirty()
                         setLines((current) =>
                           current.map((item, itemIndex) =>
                             itemIndex === index ? { ...item, piecesText: next } : item,
@@ -245,11 +259,12 @@ export function OrderForm({
                       type="button"
                       variant="outline"
                       disabled={lines.length === 1}
-                      onClick={() =>
+                      onClick={() => {
+                        markDirty()
                         setLines((current) =>
                           current.filter((_, itemIndex) => itemIndex !== index),
                         )
-                      }
+                      }}
                     >
                       Remove
                     </Button>
@@ -274,12 +289,13 @@ export function OrderForm({
         <Button
           type="button"
           variant="outline"
-          onClick={() =>
+          onClick={() => {
+            markDirty()
             setLines((current) => [
               ...current,
               { product_id: "", casesText: "1", piecesText: "", units_per_case: null },
             ])
-          }
+          }}
         >
           Add products
         </Button>
@@ -290,7 +306,10 @@ export function OrderForm({
         <textarea
           className="min-h-24 rounded-xl border bg-card px-3 py-2"
           value={notes}
-          onChange={(event) => setNotes(event.target.value)}
+          onChange={(event) => {
+            markDirty()
+            setNotes(event.target.value)
+          }}
           maxLength={500}
         />
       </label>

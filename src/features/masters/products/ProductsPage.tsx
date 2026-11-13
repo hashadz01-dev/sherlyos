@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useForm } from "react-hook-form"
+import { useUnsavedWorkGuard } from "@/hooks/use-unsaved-work-guard"
 import { Package } from "lucide-react"
 import { EmptyState } from "@/components/shared/EmptyState"
 import { LoadingBlock } from "@/components/shared/LoadingState"
@@ -487,6 +488,8 @@ function ProductDialog({
         }
       : emptyValues,
   })
+  const { isDirty: productDirty } = form.formState
+  useUnsavedWorkGuard("product-form", productDirty)
 
   return (
     <AppModal

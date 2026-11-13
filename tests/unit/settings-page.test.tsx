@@ -8,6 +8,8 @@ import {
   formatAppUpdateStamp,
   formatAssignedRoles,
 } from "@/features/administration/settings"
+import { checkForAppUpdates } from "@/lib/pwa/updates"
+import { notify } from "@/lib/utilities/notify"
 
 vi.mock("@/hooks/use-document-title", () => ({
   useDocumentTitle: () => undefined,
@@ -41,6 +43,18 @@ vi.mock("@/lib/supabase/client", () => ({
       }),
     }),
   }),
+}))
+
+vi.mock("@/lib/pwa/updates", () => ({
+  checkForAppUpdates: vi.fn(async () => "current"),
+}))
+
+vi.mock("@/lib/utilities/notify", () => ({
+  notify: {
+    info: vi.fn(),
+    success: vi.fn(),
+    error: vi.fn(),
+  },
 }))
 
 function renderSettings() {
@@ -90,5 +104,20 @@ describe("settings page", () => {
     expect(stored).toBeTruthy()
     expect(screen.getByText(formatAppUpdateStamp(stored))).toBeTruthy()
     expect(screen.queryByText("Not checked yet")).toBeNull()
+    expect(checkForAppUpdates).toHaveBeenCalledOnce()
+    expect(notify.success).toHaveBeenCalledWith(
+      "App updates checked. This workspace is up to date.",
+    )
+  })
+
+  it("does not claim up to date when the update check failed", async () => {
+    vi.mocked(checkForAppUpdates).mockResolvedValueOnce("check_failed")
+    const user = userEvent.setup()
+    renderSettings()
+    await user.click(screen.getByRole("button", { name: "Check" }))
+    expect(notify.error).toHaveBeenCalledWith(
+      "Could not check for updates right now. Try again in a moment.",
+    )
+    expect(notify.success).not.toHaveBeenCalled()
   })
 })

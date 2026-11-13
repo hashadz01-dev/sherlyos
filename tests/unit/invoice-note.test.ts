@@ -55,6 +55,7 @@ function sampleNote(overrides: Partial<InvoiceNoteDetail> = {}): InvoiceNoteDeta
     submitted_at: null,
     reviewed_at: "2026-10-28T09:00:00Z",
     cancelled_at: null,
+    cancellation_reason: null,
     created_at: "2026-10-28T07:00:00Z",
     lines: [
       {

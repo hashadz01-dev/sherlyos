@@ -18,8 +18,11 @@ import {
   previewDispatch,
 } from "@/lib/dispatch/api"
 import {
+  AssigneeSlotsField,
+  slotsFromDispatch,
+} from "@/features/dispatch/AssigneeSlotsField"
+import {
   cutoverBlocksDispatch,
-  DISPATCH_ASSIGNEE_EMPTY_MESSAGE,
   isStaleDispatchVersion,
   vehicleTypeLabel,
 } from "@/lib/dispatch/rules"
@@ -36,7 +39,7 @@ export function DispatchPreparePage() {
   const { can } = useAccess()
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
-  const [assignee, setAssignee] = useState("")
+  const [assigneeSlots, setAssigneeSlots] = useState<string[]>([""])
   const [vehicle, setVehicle] = useState("")
   const [prepareKey] = useState(() => nextKey("ds-prep"))
   const [confirmKey] = useState(() => nextKey("ds-cfm"))
@@ -79,6 +82,7 @@ export function DispatchPreparePage() {
   })
 
   const document = dispatchDoc.data
+  const selectedAssignees = assigneeSlots.filter((id) => id !== "")
   const assignmentReady = Boolean(document?.assigned_to && document?.vehicle_id)
   const canConfirm =
     canManage &&
@@ -89,9 +93,13 @@ export function DispatchPreparePage() {
     assignmentReady
 
   useEffect(() => {
-    if (document?.assigned_to) setAssignee(document.assigned_to)
-    if (document?.vehicle_id) setVehicle(document.vehicle_id)
-  }, [document?.assigned_to, document?.vehicle_id])
+    if (!document) return
+    // Rehydrate after server assign (version bump), not on every unrelated refetch.
+    if (document.assigned_to || (document.active_assignees?.length ?? 0) > 0) {
+      setAssigneeSlots(slotsFromDispatch(document))
+    }
+    if (document.vehicle_id) setVehicle(document.vehicle_id)
+  }, [document?.id, document?.version, document?.assigned_to, document?.vehicle_id])
 
   const prepare = useMutation({
     mutationFn: async () => {
@@ -129,9 +137,12 @@ export function DispatchPreparePage() {
   const assign = useMutation({
     mutationFn: async () => {
       if (!document) throw new Error("Prepare the dispatch first.")
+      if (selectedAssignees.length === 0) {
+        throw new Error("Select at least one delivery person.")
+      }
       return assignDispatchDelivery({
         target_dispatch: document.id,
-        assignee,
+        assignees: selectedAssignees,
         expected_version: document.version,
         idempotency_key: nextKey("ds-asn"),
         target_vehicle: vehicle,
@@ -246,40 +257,20 @@ export function DispatchPreparePage() {
 
           {document?.status === "preparing" && !document.stock_consumed && (canAssign || canManage) ? (
             <form
-              className="flex flex-wrap items-end gap-2 rounded-2xl bg-white p-4 ring-1 ring-slate-200/80"
+              className="flex flex-wrap items-end gap-4 rounded-2xl bg-white p-4 ring-1 ring-slate-200/80"
               onSubmit={(event) => {
                 event.preventDefault()
-                if (!assignee || !vehicle) return
+                if (selectedAssignees.length === 0 || !vehicle) return
                 assign.mutate()
               }}
             >
-              <label className="grid gap-1 text-sm font-medium">
-                Assign delivery personnel
-                <select
-                  className="h-10 min-w-64 rounded-lg border border-input bg-transparent px-2.5 text-sm font-normal"
-                  value={assignee}
-                  onChange={(event) => setAssignee(event.target.value)}
-                  aria-label="Delivery assignee"
-                  disabled={assign.isPending}
-                >
-                  <option value="">Select employee</option>
-                  {(assignees.data ?? []).map((person) => (
-                    <option key={person.id} value={person.id}>
-                      {person.full_name}
-                    </option>
-                  ))}
-                </select>
-                {assignees.error ? (
-                  <span className="text-xs font-normal text-destructive">
-                    {assignees.error.message}
-                  </span>
-                ) : null}
-                {!assignees.error && (assignees.data?.length ?? 0) === 0 ? (
-                  <span className="text-xs font-normal text-muted-foreground">
-                    {DISPATCH_ASSIGNEE_EMPTY_MESSAGE}
-                  </span>
-                ) : null}
-              </label>
+              <AssigneeSlotsField
+                slots={assigneeSlots}
+                onChange={setAssigneeSlots}
+                people={assignees.data ?? []}
+                peopleError={assignees.error?.message ?? null}
+                disabled={assign.isPending}
+              />
               <label className="grid gap-1 text-sm font-medium">
                 Assign vehicle
                 <span className="text-xs font-normal text-muted-foreground">
@@ -311,7 +302,7 @@ export function DispatchPreparePage() {
                 variant="outline"
                 disabled={
                   assign.isPending ||
-                  assignee === "" ||
+                  selectedAssignees.length === 0 ||
                   vehicle === "" ||
                   (assignees.data?.length ?? 0) === 0
                 }

@@ -1,0 +1,179 @@
+/**
+ * M8.3 unit coverage: overnight shifts, code uniqueness, statutory stripping,
+ * auth linkage uniqueness, designation normalize, import preview.
+ */
+import { describe, expect, it } from "vitest"
+import {
+  buildEmployeeImportPreview,
+  previewRowsToBatchPayload,
+  type EmployeeImportRawRow,
+} from "@/lib/employees/import"
+import {
+  employeeInitials,
+  isAuthUserLinkedElsewhere,
+  isEmployeeCodeTaken,
+  normalizeDesignation,
+  shiftDurationMinutes,
+  stripStatutoryFromDirectoryRow,
+} from "@/lib/employees/rules"
+
+describe("shiftDurationMinutes", () => {
+  it("computes daytime span minus break", () => {
+    expect(shiftDurationMinutes("09:00", "17:00", 60)).toEqual({
+      minutes: 7 * 60,
+      overnight: false,
+    })
+  })
+
+  it("allows overnight when end is before start", () => {
+    expect(shiftDurationMinutes("22:00", "06:00", 30)).toEqual({
+      minutes: 8 * 60 - 30,
+      overnight: true,
+    })
+  })
+
+  it("never returns negative minutes", () => {
+    expect(shiftDurationMinutes("09:00", "09:30", 120).minutes).toBe(0)
+  })
+})
+
+describe("isEmployeeCodeTaken", () => {
+  it("matches case-insensitively and skips the excepted code", () => {
+    expect(isEmployeeCodeTaken("EMP-1", ["emp-1", "EMP-2"])).toBe(true)
+    expect(isEmployeeCodeTaken("EMP-1", ["emp-1", "EMP-2"], "EMP-1")).toBe(false)
+    expect(isEmployeeCodeTaken("  ", ["emp-1"])).toBe(false)
+  })
+})
+
+describe("isAuthUserLinkedElsewhere", () => {
+  const links = [
+    { employeeId: "e1", authUserId: "u1" },
+    { employeeId: "e2", authUserId: null },
+  ]
+
+  it("detects another employee owning the auth user", () => {
+    expect(isAuthUserLinkedElsewhere("u1", links, "e2")).toBe(true)
+    expect(isAuthUserLinkedElsewhere("u1", links, "e1")).toBe(false)
+    expect(isAuthUserLinkedElsewhere(null, links)).toBe(false)
+  })
+})
+
+describe("stripStatutoryFromDirectoryRow", () => {
+  it("removes PAN/bank fields from a directory DTO", () => {
+    const safe = stripStatutoryFromDirectoryRow({
+      id: "1",
+      full_name: "Ada",
+      pan: "ABCDE1234F",
+      uan: "100",
+      epf_member_id: "epf",
+      esic_number: "esi",
+      bank_account_number: "123",
+      bank_ifsc: "IFSC",
+      bank_name: "Bank",
+      designation: "Helper",
+    })
+    expect(safe).toEqual({
+      id: "1",
+      full_name: "Ada",
+      designation: "Helper",
+    })
+    expect("pan" in safe).toBe(false)
+  })
+})
+
+describe("normalizeDesignation", () => {
+  it("maps aliases and keeps source label", () => {
+    expect(normalizeDesignation("store keeper")).toEqual({
+      designation: "Store Keeper",
+      designationSource: "store keeper",
+    })
+  })
+
+  it("preserves unmapped workbook labels exactly", () => {
+    expect(normalizeDesignation("Office staff")).toEqual({
+      designation: "Office staff",
+      designationSource: null,
+    })
+    expect(normalizeDesignation("Assist. Manager")).toEqual({
+      designation: "Assist. Manager",
+      designationSource: null,
+    })
+  })
+})
+
+describe("employeeInitials", () => {
+  it("uses first and last name letters", () => {
+    expect(employeeInitials("Ada Lovelace")).toBe("AL")
+    expect(employeeInitials("Cher")).toBe("CH")
+  })
+})
+
+describe("import preview", () => {
+  const raw: EmployeeImportRawRow[] = [
+    {
+      rowNumber: 2,
+      employee_code: "E1",
+      full_name: "One",
+      designation_raw: "Helper",
+      department: "",
+      employment_type: "",
+      phone: "",
+      email: "",
+    },
+    {
+      rowNumber: 3,
+      employee_code: "E1",
+      full_name: "Two",
+      designation_raw: "",
+      department: "",
+      employment_type: "",
+      phone: "",
+      email: "",
+    },
+  ]
+
+  it("flags duplicate codes and missing designation", () => {
+    const preview = buildEmployeeImportPreview("staff.xlsx", raw, ["EXISTING"], [])
+    expect(preview.rows[0]?.errors).toEqual([])
+    expect(preview.rows[0]?.importAction).toBe("create")
+    expect(preview.rows[1]?.duplicateCode).toBe(true)
+    expect(preview.rows[1]?.errors.some((e) => /designation/i.test(e))).toBe(true)
+    expect(preview.rows[1]?.importAction).toBe("invalid")
+    expect(preview.createCount).toBe(1)
+    expect(preview.readyToImportCount).toBe(1)
+  })
+
+  it("builds batch payload from create rows only with proposed codes", () => {
+    const preview = buildEmployeeImportPreview("staff.xlsx", raw)
+    expect(previewRowsToBatchPayload(preview.rows)).toEqual([
+      {
+        employee_code: "E1",
+        full_name: "One",
+        designation: "Helper",
+        designation_source: null,
+        department: undefined,
+        employment_type: undefined,
+        phone: undefined,
+        email: undefined,
+      },
+    ])
+  })
+
+  it("proposes EMP-#### when workbook code is blank", () => {
+    const blankCode: EmployeeImportRawRow[] = [
+      {
+        rowNumber: 2,
+        employee_code: "",
+        full_name: "Ada",
+        designation_raw: "Helper",
+        department: "",
+        employment_type: "",
+        phone: "",
+        email: "",
+      },
+    ]
+    const preview = buildEmployeeImportPreview("staff.xlsx", blankCode, ["EMP-0003"])
+    expect(preview.rows[0]?.proposed_employee_code).toBe("EMP-0004")
+    expect(preview.rows[0]?.importAction).toBe("create")
+  })
+})

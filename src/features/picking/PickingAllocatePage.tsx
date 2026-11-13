@@ -52,7 +52,7 @@ export function PickingAllocatePage() {
     <section className="min-w-0">
       <PageHeader
         title={preview.data ? `Allocate ${preview.data.order_number}` : "Allocate order"}
-        description="FEFO for expiry-controlled products, FIFO for non-expiring products. The Godown Manager must acknowledge the delivery note first. Verification does not reserve stock. Confirming creates crate and lot reservations without changing the ledger."
+        description="FEFO for expiry-controlled products, FIFO for non-expiring products. If the earliest lot cannot cover a line alone, allocation prefers a later single lot that can cover the full quantity. The Godown Manager must acknowledge the delivery note first. Verification does not reserve stock. Confirming creates crate and lot reservations without changing the ledger."
         action={
           <Button asChild variant="outline">
             <Link to="/picking">Back to queue</Link>
@@ -100,6 +100,13 @@ export function PickingAllocatePage() {
               </div>
               {line.blockers.length > 0 ? (
                 <p className="mb-2 text-sm text-destructive">{line.blockers.join(" ")}</p>
+              ) : null}
+              {line.single_lot_cover || (line.notes && line.notes.length > 0) ? (
+                <p className="mb-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-950">
+                  {line.notes && line.notes.length > 0
+                    ? line.notes.join(" ")
+                    : "Single-lot cover overwrite applied: the earliest lot could not cover this line alone."}
+                </p>
               ) : null}
               {line.slices.length === 0 ? (
                 <p className="text-sm text-slate-600">No eligible crate or lot stock.</p>

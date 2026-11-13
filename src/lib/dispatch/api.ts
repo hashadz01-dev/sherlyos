@@ -184,6 +184,8 @@ export type DispatchDetail = {
   attempted_at?: string | null
   assigned_to: string | null
   assigned_to_name: string | null
+  /** Active crew on the dispatch (primary first). */
+  active_assignees?: { id: string; full_name: string }[]
   assigned_at: string | null
   vehicle_id?: string | null
   vehicle_registration?: string | null
@@ -287,12 +289,21 @@ export function cancelDispatch(input: {
 
 export function assignDispatchDelivery(input: {
   target_dispatch: string
-  assignee: string
+  /** Ordered crew; first person is the primary header assignee. */
+  assignees: string[]
   expected_version: number
   idempotency_key: string
   target_vehicle?: string | null
 }) {
-  return dispatchRpc<DispatchDetail>("assign_dispatch_delivery", input)
+  // Send primary as assignee too so older RPC overloads stay compatible if present.
+  return dispatchRpc<DispatchDetail>("assign_dispatch_delivery", {
+    target_dispatch: input.target_dispatch,
+    assignee: input.assignees[0] ?? null,
+    assignees: input.assignees,
+    expected_version: input.expected_version,
+    idempotency_key: input.idempotency_key,
+    target_vehicle: input.target_vehicle ?? null,
+  })
 }
 
 export function startDispatchDelivery(input: {

@@ -12,8 +12,11 @@ export function AppFooter() {
   const year = new Date().getFullYear()
 
   return (
-    <footer className="mt-10 border-t border-slate-200/80 pt-4 text-sm text-muted-foreground print:hidden">
-      <nav aria-label="Footer" className="flex flex-wrap gap-x-4 gap-y-2">
+    <footer className="mt-10 min-w-0 max-w-full border-t border-slate-200/80 pt-4 text-sm text-muted-foreground print:hidden">
+      <nav
+        aria-label="Footer"
+        className="flex min-w-0 max-w-full flex-wrap gap-x-4 gap-y-2 break-words"
+      >
         <Link to="/" className="font-medium text-foreground hover:underline">
           Overview
         </Link>
@@ -26,9 +29,13 @@ export function AppFooter() {
         <Link to="/privacy" className="font-medium text-foreground hover:underline">
           Privacy
         </Link>
-        {email ? <EmailLink value={email} /> : null}
+        {email ? (
+          <span className="min-w-0 max-w-full break-all">
+            <EmailLink value={email} />
+          </span>
+        ) : null}
       </nav>
-      <p className="mt-3">© {year} Sherlys distributors & agents.</p>
+      <p className="mt-3 break-words">© {year} Sherlys distributors & agents.</p>
     </footer>
   )
 }

@@ -167,7 +167,7 @@ export function validateDraftLines(
 ) {
   const errors: string[] = []
   if (lines.length < 1) {
-    errors.push("Add at least one damage line.")
+    errors.push("Add at least one damaged product.")
     return errors
   }
 

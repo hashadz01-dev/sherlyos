@@ -1,425 +1,409 @@
-import { useMemo, useState } from "react"
+/**
+ * M8.3 HR employee card directory.
+ * Role/godown assignment lives on Users & Role — not here.
+ */
+import { useMemo, useRef, useState } from "react"
+import { Link, useNavigate } from "react-router"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Users } from "lucide-react"
+import { MoreHorizontal, Upload, UserPlus, Users } from "lucide-react"
 import { AppModal } from "@/components/shared/AppModal"
 import { EmptyState } from "@/components/shared/EmptyState"
 import { LoadingBlock } from "@/components/shared/LoadingState"
 import { PageHeader } from "@/components/shared/PageHeader"
 import { StatusBadge } from "@/components/shared/StatusBadge"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import {
+  FilterSelect,
+  FilterToolbar,
+  SearchField,
+} from "@/features/masters/MasterControls"
 import { useDocumentTitle } from "@/hooks/use-document-title"
-import { assignableRoleOptions } from "@/lib/access/assignable-roles"
-import { describeEmployeeGodownAccess } from "@/lib/access/godown-scope"
 import { useAccess } from "@/lib/access/use-access"
-import { fetchAllRows } from "@/lib/supabase/fetch-all"
-import { getSupabaseBrowserClient } from "@/lib/supabase/client"
+import {
+  employeeKeys,
+  importEmployeesBatch,
+  listEmployeeDirectory,
+  setHrEmployeeActive,
+} from "@/lib/employees/api"
+import {
+  buildEmployeeImportPreview,
+  parseEmployeeWorkbook,
+  previewRowsToBatchPayload,
+  type EmployeeImportPreview,
+} from "@/lib/employees/import"
+import {
+  EMPLOYEE_MANAGE,
+  employeeInitials,
+} from "@/lib/employees/rules"
 import { notify } from "@/lib/utilities/notify"
-import { formatGodownLabel } from "@/lib/warehouse/labels"
-
-type Profile = {
-  id: string
-  full_name: string
-  employee_code: string | null
-  is_active: boolean
-}
-
-type Named = { id: string; code: string; name: string }
-
-type Employee = Profile & {
-  roles: Named[]
-  branches: Named[]
-}
-
-function one<T>(value: T | T[] | null | undefined): T | null {
-  if (!value) return null
-  return Array.isArray(value) ? (value[0] ?? null) : value
-}
-
-async function loadEmployees(): Promise<{
-  employees: Employee[]
-  roles: Named[]
-  branches: Named[]
-}> {
-  const supabase = getSupabaseBrowserClient()
-  if (!supabase) {
-    throw new Error("Supabase is not configured.")
-  }
-
-  const [profiles, memberships, assignments, roles, branches] =
-    await Promise.all([
-      fetchAllRows((from, to) =>
-        supabase
-          .from("profiles")
-          .select("id, full_name, employee_code, is_active")
-          .order("full_name")
-          .order("id")
-          .range(from, to),
-      ),
-      fetchAllRows((from, to) =>
-        supabase
-          .from("user_roles")
-          .select("user_id, roles(id, code, name)")
-          .order("user_id")
-          .order("id")
-          .range(from, to),
-      ),
-      fetchAllRows((from, to) =>
-        supabase
-          .from("user_branch_assignments")
-          .select("user_id, branches(id, code, name)")
-          .order("user_id")
-          .order("id")
-          .range(from, to),
-      ),
-      supabase.from("roles").select("id, code, name").order("name"),
-      supabase
-        .from("branches")
-        .select("id, code, name, is_active")
-        .order("name"),
-    ])
-
-  if (roles.error) throw new Error(roles.error.message)
-  if (branches.error) throw new Error(branches.error.message)
-
-  const rolesByUser = new Map<string, Named[]>()
-  for (const row of memberships) {
-    const role = one((row as { roles: Named | Named[] | null }).roles)
-    if (!role) continue
-    const list = rolesByUser.get(row.user_id) ?? []
-    list.push(role)
-    rolesByUser.set(row.user_id, list)
-  }
-
-  const branchesByUser = new Map<string, Named[]>()
-  for (const row of assignments) {
-    const branch = one((row as { branches: Named | Named[] | null }).branches)
-    if (!branch) continue
-    const list = branchesByUser.get(row.user_id) ?? []
-    list.push(branch)
-    branchesByUser.set(row.user_id, list)
-  }
-
-  const employees = (profiles as Profile[]).map((profile) => ({
-    ...profile,
-    roles: rolesByUser.get(profile.id) ?? [],
-    branches: branchesByUser.get(profile.id) ?? [],
-  }))
-
-  return {
-    employees,
-    roles: (roles.data ?? []) as Named[],
-    branches: (
-      (branches.data ?? []) as (Named & { is_active: boolean })[]
-    ).filter((branch) => branch.is_active),
-  }
-}
 
 export function EmployeesPage() {
   useDocumentTitle("Employees")
   const access = useAccess()
+  const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const canManage = access.can(EMPLOYEE_MANAGE)
+  const fileRef = useRef<HTMLInputElement>(null)
+
   const [search, setSearch] = useState("")
-  const [status, setStatus] = useState<"all" | "active" | "inactive">("all")
-  const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [pending, setPending] = useState<string | null>(null)
+  const [designationFilter, setDesignationFilter] = useState("all")
+  const [departmentFilter, setDepartmentFilter] = useState("all")
+  const [statusFilter, setStatusFilter] = useState("all")
+  const [menuId, setMenuId] = useState<string | null>(null)
+  const [importPreview, setImportPreview] = useState<EmployeeImportPreview | null>(
+    null,
+  )
+  const [importBusy, setImportBusy] = useState(false)
 
   const directory = useQuery({
-    queryKey: ["employees"],
-    queryFn: loadEmployees,
+    queryKey: employeeKeys.directory("all"),
+    queryFn: listEmployeeDirectory,
   })
 
-  const refresh = async () => {
-    await queryClient.invalidateQueries({ queryKey: ["employees"] })
-    await queryClient.invalidateQueries({ queryKey: ["access"] })
-  }
+  const rows = directory.data ?? []
 
-  const run = useMutation({
-    mutationFn: async (action: () => Promise<string | null>) => {
-      const message = await action()
-      if (message) {
-        throw new Error(message)
+  const designations = useMemo(
+    () =>
+      [...new Set(rows.map((r) => r.designation).filter(Boolean))].sort((a, b) =>
+        a.localeCompare(b),
+      ),
+    [rows],
+  )
+  const departments = useMemo(
+    () =>
+      [...new Set(rows.map((r) => r.department).filter(Boolean) as string[])].sort(
+        (a, b) => a.localeCompare(b),
+      ),
+    [rows],
+  )
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    return rows.filter((row) => {
+      if (designationFilter !== "all" && row.designation !== designationFilter) {
+        return false
       }
-    },
+      if (departmentFilter !== "all" && row.department !== departmentFilter) {
+        return false
+      }
+      if (statusFilter !== "all" && row.status !== statusFilter) return false
+      if (!q) return true
+      const hay = [
+        row.full_name,
+        row.employee_code,
+        row.designation,
+        row.department ?? "",
+        row.email ?? "",
+        row.phone ?? "",
+      ]
+        .join(" ")
+        .toLowerCase()
+      return hay.includes(q)
+    })
+  }, [rows, search, designationFilter, departmentFilter, statusFilter])
+
+  const toggleActive = useMutation({
+    mutationFn: ({ id, active }: { id: string; active: boolean }) =>
+      setHrEmployeeActive(id, active),
     onSuccess: async () => {
-      notify.success("Saved")
-      setPending(null)
-      await refresh()
+      await queryClient.invalidateQueries({ queryKey: employeeKeys.all })
+      notify.success("Employee status updated")
+      setMenuId(null)
     },
     onError: (error: Error) => notify.error(error.message),
   })
 
-  const employees = directory.data?.employees ?? []
-  const selected =
-    employees.find((employee) => employee.id === selectedId) ?? null
-  const selectedGodownAccess = selected
-    ? describeEmployeeGodownAccess({
-        roleCodes: selected.roles.map((role) => role.code),
-        assignedBranchNames: selected.branches.map((branch) =>
-          formatGodownLabel({ code: branch.code, name: branch.name }),
-        ),
-      })
-    : null
-  const filtered = useMemo(() => {
-    const term = search.trim().toLowerCase()
-    return (directory.data?.employees ?? []).filter((employee) => {
-      const matchesStatus =
-        status === "all" ||
-        (status === "active" ? employee.is_active : !employee.is_active)
-      const haystack = [
-        employee.full_name,
-        employee.employee_code ?? "",
-        ...employee.roles.map((role) => role.name),
-        ...employee.branches.map((branch) =>
-          formatGodownLabel({ code: branch.code, name: branch.name }),
-        ),
-        describeEmployeeGodownAccess({
-          roleCodes: employee.roles.map((role) => role.code),
-          assignedBranchNames: employee.branches.map((branch) =>
-            formatGodownLabel({ code: branch.code, name: branch.name }),
-          ),
-        }).accessLabel,
-      ]
-        .join(" ")
-        .toLowerCase()
-      return matchesStatus && (term.length === 0 || haystack.includes(term))
-    })
-  }, [directory.data?.employees, search, status])
+  async function onPickImportFile(file: File | null) {
+    if (!file) return
+    setImportBusy(true)
+    try {
+      const buffer = await file.arrayBuffer()
+      const raw = parseEmployeeWorkbook(buffer, file.name)
+      const preview = buildEmployeeImportPreview(
+        file.name,
+        raw,
+        rows.map((r) => r.employee_code),
+        rows.map((r) => r.full_name),
+      )
+      setImportPreview(preview)
+    } catch (error) {
+      notify.error(error instanceof Error ? error.message : "Could not read workbook")
+    } finally {
+      setImportBusy(false)
+      if (fileRef.current) fileRef.current.value = ""
+    }
+  }
+
+  async function confirmImport() {
+    if (!importPreview) return
+    const payload = previewRowsToBatchPayload(importPreview.rows)
+    if (payload.length === 0) {
+      notify.error("No valid rows to import")
+      return
+    }
+    setImportBusy(true)
+    try {
+      const result = await importEmployeesBatch(payload)
+      await queryClient.invalidateQueries({ queryKey: employeeKeys.all })
+      notify.success(
+        `Imported ${result.created_count} employee${result.created_count === 1 ? "" : "s"}`,
+      )
+      if (result.errors?.length) {
+        notify.error(`${result.errors.length} row(s) failed during commit`)
+      }
+      setImportPreview(null)
+    } catch (error) {
+      notify.error(
+        error instanceof Error
+          ? error.message
+          : "Import failed — confirm the HR migration is applied on this database",
+      )
+    } finally {
+      setImportBusy(false)
+    }
+  }
 
   return (
     <section>
       <PageHeader
         title="Employees"
-        description="Sign-in accounts are added from Users & role. This screen assigns roles and godowns."
+        description="HR staff directory. Login accounts and role assignment stay under Users & Role."
+        action={
+          canManage ? (
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={importBusy}
+                onClick={() => fileRef.current?.click()}
+              >
+                <Upload className="size-4" />
+                Import
+              </Button>
+              <Button type="button" onClick={() => navigate("/employees/new")}>
+                <UserPlus className="size-4" />
+                Add employee
+              </Button>
+              <input
+                ref={fileRef}
+                type="file"
+                accept=".xlsx,.xls,.csv"
+                className="hidden"
+                onChange={(event) => onPickImportFile(event.target.files?.[0] ?? null)}
+              />
+            </div>
+          ) : null
+        }
       />
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row">
-        <Input
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder="Search name, code, role, or godown"
-          aria-label="Search employees"
-        />
-        <select
-          aria-label="Filter by status"
-          className="h-8 rounded-lg border border-input bg-transparent px-2.5 text-sm"
-          value={status}
-          onChange={(event) =>
-            setStatus(event.target.value as "all" | "active" | "inactive")
-          }
+
+      <FilterToolbar>
+        <SearchField label="Search employees" value={search} onChange={setSearch} />
+        <FilterSelect
+          label="Designation"
+          value={designationFilter}
+          onChange={setDesignationFilter}
         >
+          <option value="all">All designations</option>
+          {designations.map((d) => (
+            <option key={d} value={d}>
+              {d}
+            </option>
+          ))}
+        </FilterSelect>
+        <FilterSelect
+          label="Department"
+          value={departmentFilter}
+          onChange={setDepartmentFilter}
+        >
+          <option value="all">All departments</option>
+          {departments.map((d) => (
+            <option key={d} value={d}>
+              {d}
+            </option>
+          ))}
+        </FilterSelect>
+        <FilterSelect label="Status" value={statusFilter} onChange={setStatusFilter}>
           <option value="all">All statuses</option>
           <option value="active">Active</option>
           <option value="inactive">Inactive</option>
-        </select>
-      </div>
-      <div className="rounded-2xl bg-white ring-1 ring-slate-200/80">
-        {directory.isLoading ? (
-          <LoadingBlock label="Loading employees" />
-        ) : directory.isError ? (
-          <EmptyState
-            icon={Users}
-            title="Employees could not be loaded"
-            description={
-              directory.error instanceof Error
-                ? directory.error.message
-                : "Try again."
-            }
-          />
-        ) : filtered.length === 0 ? (
-          <EmptyState
-            icon={Users}
-            title="No employees to show"
-            description="Profiles appear after a person is created in Supabase Auth. This list does not include sample people."
-          />
-        ) : (
-          <ul className="divide-y divide-slate-200/80">
-            {filtered.map((employee) => (
-              <li key={employee.id}>
-                <button
-                  type="button"
-                  className="flex w-full items-center justify-between gap-4 px-4 py-3 text-left hover:bg-slate-50"
-                  onClick={() => setSelectedId(employee.id)}
-                >
-                  <span>
-                    <span className="block text-sm font-medium">
-                      {employee.full_name || "Unnamed employee"}
-                    </span>
-                    <span className="block text-xs text-muted-foreground">
-                      {employee.employee_code || "No employee code"} ·{" "}
-                      {employee.roles.map((role) => role.name).join(", ") ||
-                        "No role"}
-                    </span>
-                  </span>
-                  <StatusBadge
-                    tone={employee.is_active ? "success" : "neutral"}
-                  >
-                    {employee.is_active ? "Active" : "Inactive"}
-                  </StatusBadge>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-      <AppModal
-        open={selected !== null}
-        onOpenChange={(open) => {
-          if (!open) setSelectedId(null)
-        }}
-        title={selected?.full_name || "Employee"}
-        description="Role and godown changes go through the database functions from Phase 2A."
-        footer={
-          selected && access.can("employees.manage") ? (
-            <Button
-              variant="outline"
-              disabled={run.isPending}
-              onClick={() =>
-                setPending(selected.is_active ? "deactivate" : "activate")
-              }
+        </FilterSelect>
+      </FilterToolbar>
+
+      {directory.isLoading ? <LoadingBlock label="Loading employees…" /> : null}
+      {directory.error ? (
+        <p className="text-sm text-[var(--status-danger)]">
+          {(directory.error as Error).message}
+        </p>
+      ) : null}
+
+      {!directory.isLoading && !directory.error && filtered.length === 0 ? (
+        <EmptyState
+          icon={Users}
+          title="No employees"
+          description={
+            rows.length === 0
+              ? "No HR employee records yet. Add an employee or import a workbook after review."
+              : "No employees match these filters."
+          }
+        />
+      ) : null}
+
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {filtered.map((row) => {
+          return (
+            <article
+              key={row.id}
+              className="relative rounded-2xl bg-white p-4 ring-1 ring-slate-200/80 transition hover:ring-slate-300"
             >
-              {selected.is_active ? "Deactivate" : "Activate"}
-            </Button>
-          ) : null
-        }
-      >
-        {selected ? (
-          <div className="flex flex-col gap-4 text-sm">
-            {selectedGodownAccess ? (
-              <div className="grid gap-1">
-                <p>
-                  Role:{" "}
-                  {selected.roles.map((role) => role.name).join(", ") || "None"}
-                </p>
-                <p>Status: {selected.is_active ? "Active" : "Inactive"}</p>
-                <p>Godown access: {selectedGodownAccess.accessLabel}</p>
-                {selectedGodownAccess.companyWide ? (
-                  <p className="text-muted-foreground">
-                    Explicit assignments:{" "}
-                    {selectedGodownAccess.explicitAssignments.join(", ") || "None"}
-                  </p>
-                ) : null}
-              </div>
-            ) : null}
-            {access.can("roles.assign") ? (
-              <label className="flex flex-col gap-1">
-                Assign role
-                <select
-                  aria-label="Assign role"
-                  className="h-8 rounded-lg border border-input px-2"
-                  defaultValue=""
-                  onChange={(event) => {
-                    const role = event.target.value
-                    event.target.value = ""
-                    if (!role) return
-                    void run.mutate(async () => {
-                      const supabase = getSupabaseBrowserClient()
-                      const result = await supabase?.rpc("assign_user_role", {
-                        target_user: selected.id,
-                        role_code: role,
-                      })
-                      return result?.error?.message ?? null
-                    })
-                  }}
-                >
-                  <option value="">Choose a role</option>
-                  {assignableRoleOptions(directory.data?.roles ?? []).map(
-                    (role) => (
-                      <option key={role.id} value={role.code}>
-                        {role.name}
-                      </option>
-                    ),
-                  )}
-                </select>
-              </label>
-            ) : null}
-            {access.can("roles.assign")
-              ? selected.roles.map((role) => (
-                  <Button
-                    key={role.id}
-                    variant="outline"
-                    onClick={() =>
-                      void run.mutate(async () => {
-                        const supabase = getSupabaseBrowserClient()
-                        const result = await supabase?.rpc("revoke_user_role", {
-                          target_user: selected.id,
-                          role_code: role.code,
-                        })
-                        return result?.error?.message ?? null
-                      })
-                    }
+              <Link
+                to={`/employees/${row.id}`}
+                className="grid gap-3 outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+              >
+                <div className="flex items-start gap-3">
+                  <span
+                    aria-hidden
+                    className="flex size-11 shrink-0 items-center justify-center rounded-full bg-slate-100 text-sm font-semibold text-slate-700"
                   >
-                    Revoke {role.name}
+                    {employeeInitials(row.full_name)}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold text-foreground">
+                      {row.full_name}
+                    </p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {row.employee_code} · {row.designation}
+                    </p>
+                  </div>
+                </div>
+                <dl className="grid gap-1 text-xs text-muted-foreground">
+                  <div className="flex justify-between gap-2">
+                    <dt>Department</dt>
+                    <dd className="truncate text-foreground">{row.department || "—"}</dd>
+                  </div>
+                </dl>
+                <div className="flex flex-wrap items-center gap-2">
+                  <StatusBadge tone={row.status === "active" ? "success" : "neutral"}>
+                    {row.status === "active" ? "Active" : "Inactive"}
+                  </StatusBadge>
+                  {row.login_linked ? (
+                    <StatusBadge tone="info">Login linked</StatusBadge>
+                  ) : null}
+                </div>
+              </Link>
+
+              {canManage ? (
+                <div className="absolute right-2 top-2">
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    aria-label="Employee actions"
+                    onClick={(event) => {
+                      event.preventDefault()
+                      setMenuId((id) => (id === row.id ? null : row.id))
+                    }}
+                  >
+                    <MoreHorizontal className="size-4" />
                   </Button>
-                ))
-              : null}
-            {access.can("assignments.manage") ? (
-              <label className="flex flex-col gap-1">
-                Assign godown
-                <select
-                  aria-label="Assign godown"
-                  className="h-8 rounded-lg border border-input px-2"
-                  defaultValue=""
-                  onChange={(event) => {
-                    const branchId = event.target.value
-                    event.target.value = ""
-                    if (!branchId) return
-                    void run.mutate(async () => {
-                      const supabase = getSupabaseBrowserClient()
-                      const result = await supabase?.rpc("assign_user_branch", {
-                        target_user: selected.id,
-                        target_branch: branchId,
-                      })
-                      return result?.error?.message ?? null
-                    })
-                  }}
-                >
-                  <option value="">Choose a godown</option>
-                  {(directory.data?.branches ?? []).map((branch) => (
-                    <option key={branch.id} value={branch.id}>
-                      {formatGodownLabel({
-                        code: branch.code,
-                        name: branch.name,
-                      })}
-                    </option>
+                  {menuId === row.id ? (
+                    <div className="absolute right-0 z-10 mt-1 w-40 rounded-lg bg-white p-1 shadow-md ring-1 ring-slate-200">
+                      <button
+                        type="button"
+                        className="block w-full rounded-md px-2 py-1.5 text-left text-sm hover:bg-slate-50"
+                        onClick={() => navigate(`/employees/${row.id}/edit`)}
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        className="block w-full rounded-md px-2 py-1.5 text-left text-sm hover:bg-slate-50"
+                        disabled={toggleActive.isPending}
+                        onClick={() =>
+                          toggleActive.mutate({
+                            id: row.id,
+                            active: row.status !== "active",
+                          })
+                        }
+                      >
+                        {row.status === "active" ? "Deactivate" : "Activate"}
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+            </article>
+          )
+        })}
+      </div>
+
+      <AppModal
+        open={Boolean(importPreview)}
+        onOpenChange={(open) => {
+          if (!open && !importBusy) setImportPreview(null)
+        }}
+        title="Import preview"
+        description={
+          importPreview
+            ? `${importPreview.fileName}: ${importPreview.createCount} create, ${importPreview.skipCount} skip, ${importPreview.needsReviewCount} review, ${importPreview.invalidCount} invalid. Commit only after review.`
+            : undefined
+        }
+        contentClassName="max-w-4xl"
+      >
+        {importPreview ? (
+          <div className="grid gap-4">
+            <div className="max-h-80 overflow-auto rounded-xl ring-1 ring-slate-200">
+              <table className="w-full min-w-[48rem] text-left text-xs">
+                <thead className="sticky top-0 bg-slate-50">
+                  <tr>
+                    <th className="px-2 py-2 font-medium">Row</th>
+                    <th className="px-2 py-2 font-medium">Name</th>
+                    <th className="px-2 py-2 font-medium">Designation</th>
+                    <th className="px-2 py-2 font-medium">Code</th>
+                    <th className="px-2 py-2 font-medium">Action</th>
+                    <th className="px-2 py-2 font-medium">Issues</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {importPreview.rows.map((row) => (
+                    <tr key={row.rowNumber} className="border-t border-slate-100">
+                      <td className="px-2 py-1.5">{row.rowNumber}</td>
+                      <td className="px-2 py-1.5">{row.full_name || "—"}</td>
+                      <td className="px-2 py-1.5">{row.designation || "—"}</td>
+                      <td className="px-2 py-1.5 font-mono">
+                        {row.proposed_employee_code || "—"}
+                      </td>
+                      <td className="px-2 py-1.5 capitalize">
+                        {row.importAction.replace(/_/g, " ")}
+                      </td>
+                      <td className="px-2 py-1.5 text-[var(--status-danger)]">
+                        {row.errors.join("; ") || "—"}
+                      </td>
+                    </tr>
                   ))}
-                </select>
-              </label>
-            ) : null}
+                </tbody>
+              </table>
+            </div>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={importBusy}
+                onClick={() => setImportPreview(null)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                disabled={importBusy || importPreview.readyToImportCount === 0}
+                onClick={() => void confirmImport()}
+              >
+                {importBusy
+                  ? "Importing…"
+                  : `Import ${importPreview.readyToImportCount} ready`}
+              </Button>
+            </div>
           </div>
         ) : null}
       </AppModal>
-      <AppModal
-        open={pending !== null && selected !== null}
-        onOpenChange={(open) => {
-          if (!open) setPending(null)
-        }}
-        title="Confirm status change"
-        description="This changes whether the person can use privileged functions. It does not delete their account."
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setPending(null)}>
-              Cancel
-            </Button>
-            <Button
-              disabled={run.isPending}
-              onClick={() => {
-                if (!selected) return
-                const active = pending === "activate"
-                void run.mutate(async () => {
-                  const supabase = getSupabaseBrowserClient()
-                  const result = await supabase?.rpc("set_employee_active", {
-                    target_user: selected.id,
-                    active,
-                  })
-                  return result?.error?.message ?? null
-                })
-              }}
-            >
-              Confirm
-            </Button>
-          </>
-        }
-      />
     </section>
   )
 }

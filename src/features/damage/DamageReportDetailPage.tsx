@@ -225,7 +225,7 @@ export function DamageReportDetailPage() {
             <DamageLifecycleTimeline report={report} />
           </DetailSection>
 
-          <DetailSection title="Damage lines">
+          <DetailSection title="Damaged Products">
             {report.lines.length === 0 ? (
               <p className="text-sm text-muted-foreground">
                 No lines recorded.

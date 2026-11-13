@@ -28,6 +28,16 @@ The preview RPC is advisory. `reserve_order_allocation` recomputes availability 
 
 **FIFO** (`non_expiring`): `available` lots with `expiry_date` null and non-null `received_on`, ordered by `received_on`, `lot_id`, `crate_id`. NULL `received_on` is never treated as oldest.
 
+### Single-lot cover overwrite
+
+Per line, lot availability is summed across crates:
+
+1. If the **head** (earliest FEFO/FIFO) lot alone covers `requested_cases` → normal FEFO/FIFO on that path.
+2. If the head lot is short, but a **later single lot** has `available >= requested_cases` → allocate the full line from that covering lot only (`allocation_mode = single_lot_cover`). Skipped head lot is returned in planner notes for the allocate preview.
+3. If no single lot covers → keep the existing **multi-lot split** (`fefo_split`).
+
+Example: head lot 600, later lot 800, request 700 → reserve 700 from the later lot (not 600+100).
+
 Excluded from automatic allocation:
 
 - `legacy_unattributed`

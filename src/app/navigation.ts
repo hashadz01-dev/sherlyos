@@ -3,6 +3,7 @@ import {
   Building2,
   Car,
   ChartColumn,
+  ChartNoAxesCombined,
   ClipboardCheck,
   History,
   Layers,
@@ -34,6 +35,8 @@ import {
 import { statutoryNavPermissions } from "@/lib/statutory/rules"
 import { damageNavPermissions } from "@/lib/damage/rules"
 import { operationsReportPermissions } from "@/lib/reports/access"
+import { salesIntelligencePermissions } from "@/lib/sales-intelligence/access"
+import { salesCommissionPermissions } from "@/lib/sales-commission/access"
 import type { AppNavItem, NavGroup } from "@/types/navigation"
 
 export const navigationItems: AppNavItem[] = [
@@ -363,6 +366,26 @@ export const navigationItems: AppNavItem[] = [
     group: "Workspace",
     icon: ChartColumn,
     anyPermissions: [...operationsReportPermissions, "refill.request", "refill.approve"],
+  },
+  {
+    to: "/sales-intelligence",
+    label: "Sales Intelligence",
+    title: "Sales Intelligence",
+    description:
+      "Delivered-case volume by salesperson, SKU, sales route, and shop. Separate from warehouse Reports.",
+    group: "Workspace",
+    icon: ChartNoAxesCombined,
+    anyPermissions: [...salesIntelligencePermissions],
+  },
+  {
+    to: "/sales-commission",
+    label: "Sales Commission",
+    title: "Sales Commission",
+    description:
+      "INR invoice-value targets and commission rates. Progress counts only after successful delivery with a reviewed invoice.",
+    group: "Workspace",
+    icon: ChartColumn,
+    anyPermissions: [...salesCommissionPermissions],
   },
   {
     to: "/settings",

@@ -340,7 +340,7 @@ test("godown manager creates an authorized storage draft", async ({ page }) => {
   })
   await expect(storageSource).toBeVisible({ timeout: 15_000 })
   await expect(storageSource).toHaveClass(/ring-foreground/)
-  await page.getByRole("button", { name: "Add line" }).click()
+  await page.getByRole("button", { name: "Add product" }).click()
   await expect(
     page.getByLabel("Product").locator("option").nth(1),
   ).toBeAttached({

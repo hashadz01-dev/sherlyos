@@ -38,18 +38,18 @@ export function TopBar({ pathname }: { pathname: string }) {
   }
 
   return (
-    <header className="z-20 flex h-16 items-center gap-3 border-b border-border bg-card px-4 md:px-6">
+    <header className="z-20 flex h-14 min-w-0 items-center gap-2 overflow-hidden border-b border-border bg-card px-3 sm:h-16 sm:gap-3 sm:px-4 md:px-6">
       <Button
         type="button"
         variant="outline"
         size="icon"
-        className="md:hidden"
+        className="shrink-0 md:hidden"
         aria-label="Open navigation"
         onClick={() => setMobileNavOpen(true)}
       >
         <Menu />
       </Button>
-      <div className="min-w-0 md:hidden">
+      <div className="min-w-0 flex-1 overflow-hidden md:hidden">
         <BrandMark compact tone="dark" />
       </div>
       <div className="hidden min-w-0 md:block">
@@ -57,7 +57,7 @@ export function TopBar({ pathname }: { pathname: string }) {
           {current?.title ?? "SherlysOS"}
         </p>
       </div>
-      <div className="ml-auto flex items-center gap-2">
+      <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
         <Popover>
           <PopoverTrigger asChild>
             <Button

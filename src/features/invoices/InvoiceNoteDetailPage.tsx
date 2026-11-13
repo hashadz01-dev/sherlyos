@@ -6,6 +6,7 @@ import { useState } from "react"
 import { Link, useNavigate, useParams } from "react-router"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { InvoiceTaxDocument } from "@/features/invoices/InvoiceTaxDocument"
+import { AppModal } from "@/components/shared/AppModal"
 import { LoadingBlock } from "@/components/shared/LoadingState"
 import { PageHeader } from "@/components/shared/PageHeader"
 import { StatusBadge } from "@/components/shared/StatusBadge"
@@ -39,6 +40,8 @@ export function InvoiceNoteDetailPage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [actionError, setActionError] = useState<string | null>(null)
+  const [cancelOpen, setCancelOpen] = useState(false)
+  const [cancelReason, setCancelReason] = useState("")
 
   const detail = useQuery({
     queryKey: invoiceKeys.detail(noteId),
@@ -100,10 +103,12 @@ export function InvoiceNoteDetailPage() {
     onError: (error: Error) => setActionError(error.message),
   })
   const cancel = useMutation({
-    mutationFn: () => cancelInvoiceNote(noteId, note?.version ?? 1),
+    mutationFn: () => cancelInvoiceNote(noteId, note?.version ?? 1, cancelReason),
     onSuccess: async () => {
       notify.success("Draft cancelled. A replacement can be prepared from the same dispatch.")
       setActionError(null)
+      setCancelReason("")
+      setCancelOpen(false)
       await refresh()
     },
     onError: (error: Error) => setActionError(error.message),
@@ -223,7 +228,7 @@ export function InvoiceNoteDetailPage() {
                   <Button
                     type="button"
                     variant="outline"
-                    onClick={() => cancel.mutate()}
+                    onClick={() => setCancelOpen(true)}
                     disabled={cancel.isPending}
                   >
                     Cancel draft
@@ -231,12 +236,54 @@ export function InvoiceNoteDetailPage() {
                 ) : null}
               </div>
             </div>
+            {note.cancellation_reason ? (
+              <p className="mt-3 text-sm text-muted-foreground">
+                Cancellation note: {note.cancellation_reason}
+              </p>
+            ) : null}
             {actionError ? (
               <p role="alert" className="mt-3 text-sm text-destructive">
                 {actionError}
               </p>
             ) : null}
           </div>
+
+          <AppModal
+            open={cancelOpen}
+            onOpenChange={(open) => {
+              setCancelOpen(open)
+              if (!open) setCancelReason("")
+            }}
+            title="Cancel invoice note"
+            description="A replacement can be prepared from the same dispatch after cancel. Stock is not changed."
+            footer={
+              <>
+                <Button type="button" variant="outline" onClick={() => setCancelOpen(false)}>
+                  Keep draft
+                </Button>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  onClick={() => cancel.mutate()}
+                  disabled={cancel.isPending || cancelReason.trim().length < 1}
+                >
+                  {cancel.isPending ? "Cancelling" : "Cancel draft"}
+                </Button>
+              </>
+            }
+          >
+            <label className="grid gap-1 text-sm font-medium">
+              Cancellation note
+              <textarea
+                className="min-h-20 rounded-lg border border-input px-3 py-2 text-sm font-normal"
+                value={cancelReason}
+                onChange={(event) => setCancelReason(event.target.value)}
+                maxLength={500}
+                required
+                aria-label="Cancellation note"
+              />
+            </label>
+          </AppModal>
 
           <InvoiceTaxDocument
             note={note}

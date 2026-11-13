@@ -31,10 +31,10 @@ export function AppShell() {
         <div className="shrink-0 print:hidden">
           <TopBar pathname={pathname} />
         </div>
-        <main className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain bg-background px-4 pt-6 pb-24 md:px-8 md:pb-10 print:overflow-visible print:bg-white print:px-0 print:pt-0 print:pb-0">
+        <main className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain bg-background px-3 pt-4 pb-[max(6.5rem,env(safe-area-inset-bottom))] sm:px-4 sm:pt-6 md:px-8 md:pb-10 print:overflow-visible print:bg-white print:px-0 print:pt-0 print:pb-0">
           <RouteDocumentMeta pathname={pathname} />
           <Suspense fallback={<LoadingBlock label="Loading page" />}>
-            <div key={pathname} className="page-enter min-w-0 print:animate-none">
+            <div key={pathname} className="page-enter min-w-0 max-w-full print:animate-none">
               <Outlet />
               <AppFooter />
             </div>

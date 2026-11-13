@@ -1,0 +1,173 @@
+/**
+ * M8.3 HR employee rules — directory DTOs never carry statutory secrets.
+ * Overnight shifts: end_time < start_time is valid.
+ */
+
+export const EMPLOYEE_READ = "employees.read"
+export const EMPLOYEE_MANAGE = "employees.manage"
+export const EMPLOYEE_STATUTORY_READ = "employees.statutory.read"
+export const EMPLOYEE_STATUTORY_MANAGE = "employees.statutory.manage"
+
+export const employmentTypes = [
+  "permanent",
+  "contract",
+  "temporary",
+  "trainee",
+  "other",
+] as const
+
+export type EmploymentType = (typeof employmentTypes)[number]
+
+export const employeeStatuses = ["active", "inactive"] as const
+export type EmployeeStatus = (typeof employeeStatuses)[number]
+
+/** ISO weekday: 0 = Sunday … 6 = Saturday (matches Postgres extract(dow)). */
+export const WEEKDAY_LABELS = [
+  "Sun",
+  "Mon",
+  "Tue",
+  "Wed",
+  "Thu",
+  "Fri",
+  "Sat",
+] as const
+
+/**
+ * Approved designation aliases only. Unmapped workbook labels are preserved
+ * exactly (M8.3C) — do not invent title-case or new canonical names.
+ */
+const DESIGNATION_ALIASES: Record<string, string> = {
+  helper: "Helper",
+  "store keeper": "Store Keeper",
+  storekeeper: "Store Keeper",
+  "godown manager": "Godown Manager",
+  driver: "Driver",
+  salesperson: "Salesperson",
+  "sales person": "Salesperson",
+  packing: "Packing",
+  packer: "Packing",
+  admin: "Admin",
+  accounts: "Accounts",
+}
+
+export function normalizeDesignation(raw: string | null | undefined): {
+  designation: string
+  designationSource: string | null
+} {
+  const source = (raw ?? "").trim()
+  if (!source) {
+    return { designation: "", designationSource: null }
+  }
+  const key = source.toLowerCase().replace(/\s+/g, " ")
+  const mapped = DESIGNATION_ALIASES[key]
+  if (mapped) {
+    // Keep source only when the workbook label differed from the canonical name.
+    return {
+      designation: mapped,
+      designationSource: source === mapped ? null : source,
+    }
+  }
+  // No approved mapping — keep original spelling/casing from the workbook.
+  return { designation: source, designationSource: null }
+}
+
+/** Initials for avatar chips (max two characters). */
+export function employeeInitials(fullName: string): string {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean)
+  if (parts.length === 0) return "?"
+  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase()
+  return `${parts[0]!.charAt(0)}${parts[parts.length - 1]!.charAt(0)}`.toUpperCase()
+}
+
+/**
+ * Shift duration in minutes. Overnight when end < start (spans midnight).
+ * Break minutes are subtracted but never below zero.
+ */
+export function shiftDurationMinutes(
+  startTime: string,
+  endTime: string,
+  breakMinutes = 0,
+): { minutes: number; overnight: boolean } {
+  const start = parseTimeToMinutes(startTime)
+  const end = parseTimeToMinutes(endTime)
+  if (start == null || end == null) {
+    return { minutes: 0, overnight: false }
+  }
+  const overnight = end < start
+  const span = overnight ? end + 24 * 60 - start : end - start
+  return {
+    minutes: Math.max(0, span - Math.max(0, breakMinutes)),
+    overnight,
+  }
+}
+
+export function parseTimeToMinutes(value: string): number | null {
+  const match = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(value.trim())
+  if (!match) return null
+  const hours = Number(match[1])
+  const minutes = Number(match[2])
+  if (hours > 23 || minutes > 59) return null
+  return hours * 60 + minutes
+}
+
+/** True when another employee already owns this code (case-insensitive). */
+export function isEmployeeCodeTaken(
+  code: string,
+  existingCodes: Iterable<string>,
+  exceptCode?: string | null,
+): boolean {
+  const needle = code.trim().toLowerCase()
+  if (!needle) return false
+  const except = (exceptCode ?? "").trim().toLowerCase()
+  for (const raw of existingCodes) {
+    const c = raw.trim().toLowerCase()
+    if (!c) continue
+    if (except && c === except) continue
+    if (c === needle) return true
+  }
+  return false
+}
+
+/** True when auth_user_id is already linked to a different employee. */
+export function isAuthUserLinkedElsewhere(
+  authUserId: string | null | undefined,
+  links: Iterable<{ employeeId: string; authUserId: string | null }>,
+  exceptEmployeeId?: string | null,
+): boolean {
+  if (!authUserId) return false
+  for (const row of links) {
+    if (!row.authUserId) continue
+    if (row.authUserId !== authUserId) continue
+    if (exceptEmployeeId && row.employeeId === exceptEmployeeId) continue
+    return true
+  }
+  return false
+}
+
+/**
+ * Strip any accidental statutory keys from a directory/list DTO.
+ * Defense in depth for client mapping — RPC/views should already omit them.
+ */
+export function stripStatutoryFromDirectoryRow<T extends Record<string, unknown>>(
+  row: T,
+): Omit<T, "pan" | "uan" | "epf_member_id" | "esic_number" | "bank_account_number" | "bank_ifsc" | "bank_name"> {
+  const {
+    pan: _pan,
+    uan: _uan,
+    epf_member_id: _epf,
+    esic_number: _esic,
+    bank_account_number: _bank,
+    bank_ifsc: _ifsc,
+    bank_name: _bankName,
+    ...safe
+  } = row
+  return safe
+}
+
+export function formatWorkingDays(days: number[] | null | undefined): string {
+  if (!days || days.length === 0) return "—"
+  return [...days]
+    .sort((a, b) => a - b)
+    .map((d) => WEEKDAY_LABELS[d] ?? String(d))
+    .join(", ")
+}

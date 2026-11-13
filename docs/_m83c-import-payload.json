@@ -1,0 +1,317 @@
+[
+  {
+    "employee_code": "EMP-0001",
+    "full_name": "Liju. V. L.",
+    "designation": "Sales Executive",
+    "designation_source": null,
+    "source_row": 2
+  },
+  {
+    "employee_code": "EMP-0002",
+    "full_name": "Jithin (N J JACOB)",
+    "designation": "Store Keeper",
+    "designation_source": null,
+    "source_row": 3
+  },
+  {
+    "employee_code": "EMP-0003",
+    "full_name": "Saiju. T. D.",
+    "designation": "Driver",
+    "designation_source": null,
+    "source_row": 4
+  },
+  {
+    "employee_code": "EMP-0004",
+    "full_name": "Satheesh Chandran",
+    "designation": "Store Keeper",
+    "designation_source": null,
+    "source_row": 5
+  },
+  {
+    "employee_code": "EMP-0005",
+    "full_name": "Mohanan  K",
+    "designation": "Store Keeper",
+    "designation_source": null,
+    "source_row": 6
+  },
+  {
+    "employee_code": "EMP-0006",
+    "full_name": "Arun A R",
+    "designation": "Sales Executive",
+    "designation_source": null,
+    "source_row": 7
+  },
+  {
+    "employee_code": "EMP-0007",
+    "full_name": "Mukesh M",
+    "designation": "Helper",
+    "designation_source": null,
+    "source_row": 8
+  },
+  {
+    "employee_code": "EMP-0008",
+    "full_name": "Shini Shajan",
+    "designation": "Accounts Assistant",
+    "designation_source": null,
+    "source_row": 9
+  },
+  {
+    "employee_code": "EMP-0009",
+    "full_name": "Ramakrishnan. S.",
+    "designation": "Senior Accountant",
+    "designation_source": null,
+    "source_row": 10
+  },
+  {
+    "employee_code": "EMP-0010",
+    "full_name": "Rani Maijo",
+    "designation": "Accountant",
+    "designation_source": null,
+    "source_row": 11
+  },
+  {
+    "employee_code": "EMP-0011",
+    "full_name": "Vijumon",
+    "designation": "Driver",
+    "designation_source": null,
+    "source_row": 12
+  },
+  {
+    "employee_code": "EMP-0012",
+    "full_name": "Tinson Jos",
+    "designation": "Driver",
+    "designation_source": null,
+    "source_row": 13
+  },
+  {
+    "employee_code": "EMP-0013",
+    "full_name": "Jos sylesh",
+    "designation": "Driver",
+    "designation_source": null,
+    "source_row": 14
+  },
+  {
+    "employee_code": "EMP-0014",
+    "full_name": "Nevin Joseph T J",
+    "designation": "Helper",
+    "designation_source": null,
+    "source_row": 15
+  },
+  {
+    "employee_code": "EMP-0015",
+    "full_name": "Sanjay M.S",
+    "designation": "Driver",
+    "designation_source": null,
+    "source_row": 16
+  },
+  {
+    "employee_code": "EMP-0016",
+    "full_name": "Ajith Ancil",
+    "designation": "Assist. Manager",
+    "designation_source": null,
+    "source_row": 17
+  },
+  {
+    "employee_code": "EMP-0017",
+    "full_name": "Toms P Jose",
+    "designation": "Sales Executive",
+    "designation_source": null,
+    "source_row": 18
+  },
+  {
+    "employee_code": "EMP-0018",
+    "full_name": "Binoy Manuel M.M",
+    "designation": "Driver",
+    "designation_source": null,
+    "source_row": 19
+  },
+  {
+    "employee_code": "EMP-0019",
+    "full_name": "Jeswin Peter",
+    "designation": "Driver",
+    "designation_source": null,
+    "source_row": 20
+  },
+  {
+    "employee_code": "EMP-0020",
+    "full_name": "Shiji Lal",
+    "designation": "Accounts Assistant",
+    "designation_source": null,
+    "source_row": 21
+  },
+  {
+    "employee_code": "EMP-0021",
+    "full_name": "Rajeev Raju",
+    "designation": "Driver",
+    "designation_source": null,
+    "source_row": 22
+  },
+  {
+    "employee_code": "EMP-0022",
+    "full_name": "Simimol K.O",
+    "designation": "Accounts Assistant",
+    "designation_source": null,
+    "source_row": 23
+  },
+  {
+    "employee_code": "EMP-0023",
+    "full_name": "Mahin C.M",
+    "designation": "Sales Executive",
+    "designation_source": null,
+    "source_row": 24
+  },
+  {
+    "employee_code": "EMP-0024",
+    "full_name": "Jithin Antony P.A",
+    "designation": "Helper",
+    "designation_source": null,
+    "source_row": 25
+  },
+  {
+    "employee_code": "EMP-0025",
+    "full_name": "Vishwanath Pai",
+    "designation": "Accounts Assistant",
+    "designation_source": null,
+    "source_row": 26
+  },
+  {
+    "employee_code": "EMP-0026",
+    "full_name": "Dasmat",
+    "designation": "Helper",
+    "designation_source": null,
+    "source_row": 27
+  },
+  {
+    "employee_code": "EMP-0027",
+    "full_name": "Dhanya S Kammath",
+    "designation": "Accounts Assistant",
+    "designation_source": null,
+    "source_row": 28
+  },
+  {
+    "employee_code": "EMP-0028",
+    "full_name": "Isthaliush",
+    "designation": "Helper",
+    "designation_source": null,
+    "source_row": 29
+  },
+  {
+    "employee_code": "EMP-0029",
+    "full_name": "Nikulash Tudu",
+    "designation": "Helper",
+    "designation_source": null,
+    "source_row": 30
+  },
+  {
+    "employee_code": "EMP-0030",
+    "full_name": "Santhosh kisku",
+    "designation": "Office staff",
+    "designation_source": null,
+    "source_row": 31
+  },
+  {
+    "employee_code": "EMP-0031",
+    "full_name": "Filiman",
+    "designation": "Helper",
+    "designation_source": null,
+    "source_row": 32
+  },
+  {
+    "employee_code": "EMP-0032",
+    "full_name": "Sorkar Hasda",
+    "designation": "Helper",
+    "designation_source": null,
+    "source_row": 33
+  },
+  {
+    "employee_code": "EMP-0033",
+    "full_name": "Dhanveer",
+    "designation": "Helper",
+    "designation_source": null,
+    "source_row": 34
+  },
+  {
+    "employee_code": "EMP-0034",
+    "full_name": "Agnesious Tudu",
+    "designation": "Helper",
+    "designation_source": null,
+    "source_row": 35
+  },
+  {
+    "employee_code": "EMP-0035",
+    "full_name": "Rony M.R",
+    "designation": "Driver",
+    "designation_source": null,
+    "source_row": 36
+  },
+  {
+    "employee_code": "EMP-0036",
+    "full_name": "Elizabeth Riya M.J",
+    "designation": "Accounts Assistant",
+    "designation_source": null,
+    "source_row": 37
+  },
+  {
+    "employee_code": "EMP-0037",
+    "full_name": "Soleman Kisku",
+    "designation": "Helper",
+    "designation_source": null,
+    "source_row": 38
+  },
+  {
+    "employee_code": "EMP-0038",
+    "full_name": "Harikumar K.S",
+    "designation": "Helper",
+    "designation_source": null,
+    "source_row": 39
+  },
+  {
+    "employee_code": "EMP-0039",
+    "full_name": "Retheesh M.S",
+    "designation": "Driver",
+    "designation_source": null,
+    "source_row": 40
+  },
+  {
+    "employee_code": "EMP-0040",
+    "full_name": "Sonat Antony",
+    "designation": "Helper",
+    "designation_source": null,
+    "source_row": 41
+  },
+  {
+    "employee_code": "EMP-0041",
+    "full_name": "Rakesh K.R",
+    "designation": "Helper",
+    "designation_source": null,
+    "source_row": 42
+  },
+  {
+    "employee_code": "EMP-0042",
+    "full_name": "Raphael Spartax",
+    "designation": "Helper",
+    "designation_source": null,
+    "source_row": 43
+  },
+  {
+    "employee_code": "EMP-0043",
+    "full_name": "Shins Joseph",
+    "designation": "Helper",
+    "designation_source": null,
+    "source_row": 44
+  },
+  {
+    "employee_code": "EMP-0044",
+    "full_name": "Shyme T.J",
+    "designation": "Accountant",
+    "designation_source": null,
+    "source_row": 45
+  },
+  {
+    "employee_code": "EMP-0045",
+    "full_name": "Bipul Murmu",
+    "designation": "Helper",
+    "designation_source": null,
+    "source_row": 46
+  }
+]

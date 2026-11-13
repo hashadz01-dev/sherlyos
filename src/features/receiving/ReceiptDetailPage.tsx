@@ -37,6 +37,7 @@ import {
   receivingErrorMessage,
   type ReceiptStatus,
 } from "@/lib/receiving/rules"
+import { formatInr } from "@/lib/invoices/rules"
 import { notify } from "@/lib/utilities/notify"
 import type { ReceiptFormValues } from "@/lib/validations/receiving"
 import { formatGodownLabel } from "@/lib/warehouse/labels"
@@ -154,6 +155,7 @@ function ReceiptDetail({ receipt }: { receipt: StockReceipt }) {
           document_cases: Number(line.documentCases),
           counted_cases: Number(line.countedCases),
           damaged_cases: Number(line.damagedCases),
+          price_per_case: Number(line.pricePerCase),
         })),
         target_refill_request: values.refillRequestId || null,
       }),
@@ -228,6 +230,11 @@ function ReceiptDetail({ receipt }: { receipt: StockReceipt }) {
       documentCases: String(line.document_cases),
       countedCases: String(line.counted_cases),
       damagedCases: String(line.damaged_cases),
+      // Legacy lines may be null until the draft is saved again with a rate.
+      pricePerCase:
+        line.price_per_case == null || line.price_per_case === ""
+          ? ""
+          : String(line.price_per_case),
     })),
   }
 
@@ -665,6 +672,7 @@ function ReceiptLines({ receipt }: { receipt: StockReceipt }) {
             <th className="px-4 py-3 text-right font-medium">Counted</th>
             <th className="px-4 py-3 text-right font-medium">Damaged</th>
             <th className="px-4 py-3 text-right font-medium">Accepted</th>
+            <th className="px-4 py-3 text-right font-medium">Price / case</th>
           </tr>
         </thead>
         <tbody>
@@ -681,6 +689,11 @@ function ReceiptLines({ receipt }: { receipt: StockReceipt }) {
               <td className="px-4 py-3 text-right">{line.counted_cases}</td>
               <td className="px-4 py-3 text-right">{line.damaged_cases}</td>
               <td className="px-4 py-3 text-right">{line.accepted_cases}</td>
+              <td className="px-4 py-3 text-right">
+                {line.price_per_case == null || line.price_per_case === ""
+                  ? "—"
+                  : formatInr(line.price_per_case)}
+              </td>
             </tr>
           ))}
         </tbody>

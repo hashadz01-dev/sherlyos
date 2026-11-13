@@ -41,6 +41,7 @@ function receipt(lines: Array<Record<string, string>>) {
       documentCases: "1",
       countedCases: "1",
       damagedCases: "0",
+      pricePerCase: "120.50",
       ...line,
     })),
   }
@@ -169,6 +170,13 @@ describe("receiving form", () => {
     expect(
       receiptFormSchema.safeParse(receipt([{ countedCases: "2", damagedCases: "3" }])).success,
     ).toBe(false)
+  })
+
+  it("requires a positive price per case with at most two decimals", () => {
+    expect(receiptFormSchema.safeParse(receipt([{ pricePerCase: "" }])).success).toBe(false)
+    expect(receiptFormSchema.safeParse(receipt([{ pricePerCase: "0" }])).success).toBe(false)
+    expect(receiptFormSchema.safeParse(receipt([{ pricePerCase: "12.345" }])).success).toBe(false)
+    expect(receiptFormSchema.safeParse(receipt([{ pricePerCase: "99.99" }])).success).toBe(true)
   })
 })
 

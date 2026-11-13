@@ -12,9 +12,10 @@ const logoSrc = "/branding/sherlys-logo.png?v=3"
 const sizes = {
   compact: {
     layout: "row" as const,
-    gap: "gap-2.5",
-    logo: "h-8 w-[5.75rem]",
-    title: "text-base",
+    gap: "gap-2",
+    // Narrower mark so menu + logo + actions fit phone top bars.
+    logo: "h-7 w-[4.75rem] sm:h-8 sm:w-[5.75rem]",
+    title: "truncate text-sm sm:text-base",
     subtitle: "text-xs",
   },
   default: {

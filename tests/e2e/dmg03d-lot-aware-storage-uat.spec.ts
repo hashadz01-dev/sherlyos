@@ -140,7 +140,7 @@ test("store keeper selects lot in UI and submits storage damage", async ({
 
   await expect
     .poll(async () => {
-      await page.getByRole("button", { name: "Add line" }).click()
+      await page.getByRole("button", { name: "Add product" }).click()
       const productSelect = page.getByLabel("Product")
       const count = await productSelect.locator("option").count()
       if (count <= 1) {

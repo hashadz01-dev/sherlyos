@@ -225,84 +225,97 @@ export function ReceiptForm({
               ? String(acceptedCases(counted, damaged))
               : "—"
           return (
-            <fieldset key={line.key} className="grid gap-3 rounded-2xl bg-white p-4 ring-1 ring-slate-200">
-              <legend className="px-1 text-sm font-medium">Line {index + 1}</legend>
-              <div className="grid gap-3 md:grid-cols-2">
-                <SelectField
-                  label="Product"
-                  value={line.productId}
-                  onChange={(event) => updateLine(line.key, { productId: event.target.value })}
-                >
-                  <option value="">Choose a product</option>
-                  {products.map((product) => (
-                    <option key={product.id} value={product.id}>
-                      {product.name} ({product.sku})
-                    </option>
-                  ))}
-                </SelectField>
-                <SelectField
-                  label="Zone"
-                  value={line.zoneId}
-                  onChange={(event) =>
-                    updateLine(line.key, { zoneId: event.target.value, crateId: "" })
+            // Keep layout on an inner wrapper — fieldset + display:grid + legend
+            // collapses row gaps in Chromium (Product vs Destination crate).
+            <fieldset key={line.key} className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
+              <legend className="float-left mb-3 w-full px-1 text-sm font-medium">
+                Product {index + 1}
+              </legend>
+              <div className="grid clear-both gap-3">
+                <div className="grid gap-4 md:grid-cols-2 md:items-start">
+                  <SelectField
+                    label="Product"
+                    value={line.productId}
+                    onChange={(event) => updateLine(line.key, { productId: event.target.value })}
+                  >
+                    <option value="">Choose a product</option>
+                    {products.map((product) => (
+                      <option key={product.id} value={product.id}>
+                        {product.name} ({product.sku})
+                      </option>
+                    ))}
+                  </SelectField>
+                  <SelectField
+                    label="Zone"
+                    value={line.zoneId}
+                    onChange={(event) =>
+                      updateLine(line.key, { zoneId: event.target.value, crateId: "" })
+                    }
+                  >
+                    <option value="">Choose a zone</option>
+                    {zones.map((zone) => (
+                      <option key={zone.id} value={zone.id}>
+                        {zone.name}
+                      </option>
+                    ))}
+                  </SelectField>
+                  <SelectField
+                    label="Destination crate"
+                    value={line.crateId}
+                    onChange={(event) => updateLine(line.key, { crateId: event.target.value })}
+                  >
+                    <option value="">Choose a crate</option>
+                    {lineCrates.map((crate) => (
+                      <option key={crate.id} value={crate.id}>
+                        {crate.code}
+                      </option>
+                    ))}
+                  </SelectField>
+                  <TextField
+                    label="Document cases"
+                    inputMode="numeric"
+                    value={line.documentCases}
+                    onChange={(event) => updateLine(line.key, { documentCases: event.target.value })}
+                  />
+                  <TextField
+                    label="Counted cases"
+                    inputMode="numeric"
+                    value={line.countedCases}
+                    onChange={(event) => updateLine(line.key, { countedCases: event.target.value })}
+                  />
+                  <TextField
+                    label="Damaged cases"
+                    inputMode="numeric"
+                    value={line.damagedCases}
+                    onChange={(event) => updateLine(line.key, { damagedCases: event.target.value })}
+                  />
+                  <TextField
+                    label="Price per case (INR)"
+                    inputMode="decimal"
+                    value={line.pricePerCase}
+                    onChange={(event) => updateLine(line.key, { pricePerCase: event.target.value })}
+                  />
+                  {/* Match SelectField/TextField label + control rhythm so the read-only cell aligns. */}
+                  <div className="grid gap-2 text-sm font-medium leading-none">
+                    Accepted cases
+                    <span className="flex h-10 items-center rounded-lg bg-slate-50 px-2.5 font-medium">
+                      {accepted}
+                    </span>
+                  </div>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() =>
+                    setDraft((current) => ({
+                      ...current,
+                      lines: current.lines.filter((entry) => entry.key !== line.key),
+                    }))
                   }
                 >
-                  <option value="">Choose a zone</option>
-                  {zones.map((zone) => (
-                    <option key={zone.id} value={zone.id}>
-                      {zone.name}
-                    </option>
-                  ))}
-                </SelectField>
-                <SelectField
-                  label="Destination crate"
-                  value={line.crateId}
-                  onChange={(event) => updateLine(line.key, { crateId: event.target.value })}
-                >
-                  <option value="">Choose a crate</option>
-                  {lineCrates.map((crate) => (
-                    <option key={crate.id} value={crate.id}>
-                      {crate.code}
-                    </option>
-                  ))}
-                </SelectField>
-                <TextField
-                  label="Document cases"
-                  inputMode="numeric"
-                  value={line.documentCases}
-                  onChange={(event) => updateLine(line.key, { documentCases: event.target.value })}
-                />
-                <TextField
-                  label="Counted cases"
-                  inputMode="numeric"
-                  value={line.countedCases}
-                  onChange={(event) => updateLine(line.key, { countedCases: event.target.value })}
-                />
-                <TextField
-                  label="Damaged cases"
-                  inputMode="numeric"
-                  value={line.damagedCases}
-                  onChange={(event) => updateLine(line.key, { damagedCases: event.target.value })}
-                />
-                <p className="text-sm">
-                  Accepted cases
-                  <span className="mt-2 block h-10 rounded-lg bg-slate-50 px-2.5 py-2 font-medium">
-                    {accepted}
-                  </span>
-                </p>
+                  Remove product
+                </Button>
               </div>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() =>
-                  setDraft((current) => ({
-                    ...current,
-                    lines: current.lines.filter((entry) => entry.key !== line.key),
-                  }))
-                }
-              >
-                Remove line
-              </Button>
             </fieldset>
           )
         })}
@@ -315,7 +328,7 @@ export function ReceiptForm({
             setDraft((current) => ({ ...current, lines: [...current.lines, emptyReceiptLine()] }))
           }
         >
-          Add line
+          Add product
         </Button>
         <Button type="submit" disabled={pending}>
           {submitLabel}
@@ -337,11 +350,12 @@ function SelectField({
   children,
   ...props
 }: SelectHTMLAttributes<HTMLSelectElement> & { label: string }) {
+  // leading-none matches TextField's Label so paired columns share input baselines.
   return (
-    <label className="grid gap-2 text-sm font-medium">
+    <label className="grid gap-2 text-sm font-medium leading-none">
       {label}
       <select
-        className="h-10 rounded-lg border border-input bg-transparent px-2.5 text-sm font-normal"
+        className="h-10 rounded-lg border border-input bg-transparent px-2.5 text-sm font-normal leading-normal"
         {...props}
       >
         {children}

@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Link, useParams } from "react-router"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { AppModal } from "@/components/shared/AppModal"
@@ -24,6 +24,10 @@ import {
   type AssignableVehicle,
   type DispatchDetail,
 } from "@/lib/dispatch/api"
+import {
+  AssigneeSlotsField,
+  slotsFromDispatch,
+} from "@/features/dispatch/AssigneeSlotsField"
 import { DeliveryReturnPanel } from "@/features/dispatch/DeliveryReturnPanel"
 import { DocSealPad } from "@/features/dispatch/DocSealPad"
 import {
@@ -34,7 +38,6 @@ import {
   canAssignDeliveryBeforeConfirm,
   canStartDelivery,
   deliveryReturnStatusLabel,
-  DISPATCH_ASSIGNEE_EMPTY_MESSAGE,
   dispatchDetailBackLink,
   dispatchEventLabel,
   dispatchStatusLabel,
@@ -68,9 +71,10 @@ export function DispatchDetailPage() {
   const [failReason, setFailReason] = useState("")
   const [partialReason, setPartialReason] = useState("")
   const [partialQty, setPartialQty] = useState<Record<string, string>>({})
-  const [assignee, setAssignee] = useState("")
+  const [assigneeSlots, setAssigneeSlots] = useState<string[]>([""])
   const [vehicle, setVehicle] = useState("")
   const [actionError, setActionError] = useState<string | null>(null)
+  const selectedAssignees = assigneeSlots.filter((id) => id !== "")
 
   const detail = useQuery({
     queryKey: dispatchKeys.detail(dispatchId),
@@ -79,6 +83,15 @@ export function DispatchDetailPage() {
   })
   const request = detail.data
   useDocumentTitle(request ? request.request_number : "Dispatch")
+
+  // Prefill crew slots when opening a preparing dispatch that already has assignees.
+  useEffect(() => {
+    if (!request) return
+    if (request.assigned_to || (request.active_assignees?.length ?? 0) > 0) {
+      setAssigneeSlots(slotsFromDispatch(request))
+    }
+    if (request.vehicle_id) setVehicle(request.vehicle_id)
+  }, [request?.id, request?.version, request?.assigned_to, request?.vehicle_id])
 
   const assignees = useQuery({
     queryKey: dispatchKeys.assignees(request?.branch_id ?? ""),
@@ -138,14 +151,18 @@ export function DispatchDetailPage() {
     onSettled: () => setCancelOpen(false),
   })
   const assign = useMutation({
-    mutationFn: () =>
-      assignDispatchDelivery({
+    mutationFn: () => {
+      if (selectedAssignees.length === 0) {
+        throw new Error("Select at least one delivery person.")
+      }
+      return assignDispatchDelivery({
         target_dispatch: dispatchId,
-        assignee,
+        assignees: selectedAssignees,
         target_vehicle: vehicle,
         expected_version: request?.version ?? 1,
         idempotency_key: nextKey("ds-asg"),
-      }),
+      })
+    },
     onSuccess: onActionSuccess,
     onError,
   })
@@ -260,9 +277,9 @@ export function DispatchDetailPage() {
           assignees={assignees.data ?? []}
           assigneesError={assignees.error?.message ?? null}
           vehicles={vehicles.data ?? []}
-          assignee={assignee}
+          assigneeSlots={assigneeSlots}
           vehicle={vehicle}
-          setAssignee={setAssignee}
+          setAssigneeSlots={setAssigneeSlots}
           setVehicle={setVehicle}
           actionError={actionError}
           pending={pending}
@@ -507,9 +524,9 @@ function DispatchBody({
   assignees,
   assigneesError,
   vehicles,
-  assignee,
+  assigneeSlots,
   vehicle,
-  setAssignee,
+  setAssigneeSlots,
   setVehicle,
   actionError,
   pending,
@@ -529,9 +546,9 @@ function DispatchBody({
   assignees: { id: string; full_name: string }[]
   assigneesError: string | null
   vehicles: AssignableVehicle[]
-  assignee: string
+  assigneeSlots: string[]
   vehicle: string
-  setAssignee: (value: string) => void
+  setAssigneeSlots: (value: string[]) => void
   setVehicle: (value: string) => void
   actionError: string | null
   pending: boolean
@@ -546,6 +563,7 @@ function DispatchBody({
   const deliveryReady = request.stock_consumed && ["dispatched", "in_transit"].includes(request.status)
   const canAssignNow =
     canAssign && canAssignDeliveryBeforeConfirm(request.status, request.stock_consumed)
+  const selectedAssignees = assigneeSlots.filter((id) => id !== "")
   const startReady = canExecute && canStartDelivery({
     status: request.status,
     assignedTo: request.assigned_to,
@@ -703,36 +721,20 @@ function DispatchBody({
 
       {canAssignNow ? (
         <form
-          className="flex flex-wrap items-end gap-2"
+          className="flex flex-wrap items-end gap-4"
           onSubmit={(event) => {
             event.preventDefault()
+            if (selectedAssignees.length === 0 || vehicle === "") return
             onAssign()
           }}
         >
-          <label className="grid gap-1 text-sm font-medium">
-            Assign delivery personnel
-            <select
-              className="h-10 min-w-64 rounded-lg border border-input bg-transparent px-2.5 text-sm font-normal"
-              value={assignee}
-              onChange={(event) => setAssignee(event.target.value)}
-              aria-label="Delivery assignee"
-            >
-              <option value="">Select employee</option>
-              {assignees.map((person) => (
-                <option key={person.id} value={person.id}>
-                  {person.full_name}
-                </option>
-              ))}
-            </select>
-            {assigneesError ? (
-              <span className="text-xs font-normal text-destructive">{assigneesError}</span>
-            ) : null}
-            {!assigneesError && assignees.length === 0 ? (
-              <span className="text-xs font-normal text-muted-foreground">
-                {DISPATCH_ASSIGNEE_EMPTY_MESSAGE}
-              </span>
-            ) : null}
-          </label>
+          <AssigneeSlotsField
+            slots={assigneeSlots}
+            onChange={setAssigneeSlots}
+            people={assignees}
+            peopleError={assigneesError}
+            disabled={pending}
+          />
           <label className="grid gap-1 text-sm font-medium">
             Assign vehicle
             <span className="text-xs font-normal text-muted-foreground">
@@ -760,7 +762,7 @@ function DispatchBody({
           <Button
             type="submit"
             variant="outline"
-            disabled={pending || assignee === "" || vehicle === ""}
+            disabled={pending || selectedAssignees.length === 0 || vehicle === ""}
           >
             Assign
           </Button>

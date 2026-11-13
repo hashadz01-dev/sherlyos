@@ -803,7 +803,7 @@ begin
       'destination_crate_id', current_setting('sherlyos.crate')::uuid,
       'document_cases', 4,
       'counted_cases', 4,
-      'damaged_cases', 0
+      'damaged_cases', 0, 'price_per_case', 100
     ))
   );
   selected_receipt := (receipt ->> 'id')::uuid;

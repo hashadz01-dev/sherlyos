@@ -560,8 +560,12 @@ try {
   const cancelled = await rpc(accounts, "cancel_invoice_note", {
     p_invoice_note_id: note.id,
     p_expected_version: submitted.version,
+    p_cancellation_reason: "Price fingerprint stale; replace draft",
   })
   if (cancelled.status !== "cancelled") throw new Error("cancel must close the draft")
+  if (cancelled.cancellation_reason !== "Price fingerprint stale; replace draft") {
+    throw new Error("cancel must store the cancellation note")
+  }
   ok("Accounts can cancel a submitted draft")
 
   const replacement = await rpc(godown, "prepare_invoice_note", {

@@ -47,6 +47,8 @@ export type ReceiptLine = {
   counted_cases: number
   damaged_cases: number
   accepted_cases: number
+  /** INR sell price per carton case at receive time; null on legacy lines. */
+  price_per_case: number | string | null
   lot_attributions: ReceiptLotAttribution[]
 }
 
@@ -129,6 +131,7 @@ export type ReceiptLinePayload = {
   document_cases: number
   counted_cases: number
   damaged_cases: number
+  price_per_case: number
 }
 
 export function listReceivingOptions() {

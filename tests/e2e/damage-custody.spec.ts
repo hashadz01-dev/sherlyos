@@ -402,12 +402,11 @@ test("rejected shop-return remains quarantined and readiness stays false", async
   await page.goto("/damage")
   await expect(page.getByText("Damage stock isolation not ready")).toBeVisible()
   await page.goto("/damage/new")
-  await page
-    .locator("#damage-godown")
-    .selectOption({ label: fixture.godownName })
+  // Shop return no longer offers a godown picker; select the scenario only.
   await page
     .locator('input[name="damage-scenario"][value="shop_return"]')
     .check()
+  await expect(page.locator("#damage-godown")).toHaveCount(0)
   await expect(
     page.getByText(/submission stays blocked until isolation is ready/i),
   ).toBeVisible()

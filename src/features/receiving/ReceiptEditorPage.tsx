@@ -36,6 +36,7 @@ export function ReceiptEditorPage() {
           document_cases: Number(line.documentCases),
           counted_cases: Number(line.countedCases),
           damaged_cases: Number(line.damagedCases),
+          price_per_case: Number(line.pricePerCase),
         })),
         target_refill_request: values.refillRequestId || null,
       }),

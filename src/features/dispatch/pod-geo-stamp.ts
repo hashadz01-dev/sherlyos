@@ -174,36 +174,68 @@ export function canvasToJpegFile(canvas: HTMLCanvasElement, name: string) {
   })
 }
 
-/** Resolve geolocation as a promise so the stamp can wait for coords. */
+function geoTagFromPosition(position: GeolocationPosition): PodGeoTag {
+  return {
+    latitude: Number(position.coords.latitude.toFixed(6)),
+    longitude: Number(position.coords.longitude.toFixed(6)),
+    accuracyM:
+      typeof position.coords.accuracy === "number"
+        ? Number(position.coords.accuracy.toFixed(2))
+        : null,
+    // Stamp clock uses this ISO so date and time are burned into the JPEG.
+    capturedAt: new Date().toISOString(),
+  }
+}
+
+function rejectGeoError(error: GeolocationPositionError): Error {
+  if (error.code === error.PERMISSION_DENIED) {
+    return new Error("Allow location access to geo-tag the photo.")
+  }
+  if (error.code === error.TIMEOUT) {
+    return new Error("Location timed out. Try again outdoors or turn on device location.")
+  }
+  return new Error("Location unavailable. Turn on device location and retry.")
+}
+
+/**
+ * Resolve geolocation for the photo stamp.
+ * Tries a short high-accuracy fix first, then a cached/low-accuracy fallback —
+ * mobile browsers often hang forever on enableHighAccuracy indoors.
+ */
 export function readPodGeoTag(): Promise<PodGeoTag> {
   return new Promise((resolve, reject) => {
     if (!navigator.geolocation) {
       reject(new Error("This device cannot provide a geo tag."))
       return
     }
+
+    const onSuccess = (position: GeolocationPosition) => {
+      resolve(geoTagFromPosition(position))
+    }
+
     navigator.geolocation.getCurrentPosition(
-      (position) => {
-        resolve({
-          latitude: Number(position.coords.latitude.toFixed(6)),
-          longitude: Number(position.coords.longitude.toFixed(6)),
-          accuracyM:
-            typeof position.coords.accuracy === "number"
-              ? Number(position.coords.accuracy.toFixed(2))
-              : null,
-          // Stamp clock uses this ISO so date and time are burned into the JPEG.
-          capturedAt: new Date().toISOString(),
-        })
-      },
+      onSuccess,
       (error) => {
+        // Permission denial is final — do not retry and re-prompt.
         if (error.code === error.PERMISSION_DENIED) {
-          reject(new Error("Allow location access to geo-tag the photo."))
-        } else if (error.code === error.TIMEOUT) {
-          reject(new Error("Location timed out. Capture again."))
-        } else {
-          reject(new Error("Location unavailable. Turn on device location and retry."))
+          reject(rejectGeoError(error))
+          return
         }
+        navigator.geolocation.getCurrentPosition(
+          onSuccess,
+          (fallbackError) => reject(rejectGeoError(fallbackError)),
+          {
+            enableHighAccuracy: false,
+            timeout: 12_000,
+            maximumAge: 60_000,
+          },
+        )
       },
-      { enableHighAccuracy: true, timeout: 20_000, maximumAge: 0 },
+      {
+        enableHighAccuracy: true,
+        timeout: 8_000,
+        maximumAge: 30_000,
+      },
     )
   })
 }

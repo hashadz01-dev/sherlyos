@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react"
-import { PhotoAttachFields } from "@/components/shared/PhotoAttachFields"
 import { Button } from "@/components/ui/button"
 import {
   DamageEvidencePanel,
   type SessionDamagePhoto,
 } from "@/features/damage/components/DamageEvidencePanel"
 import { mapDamageMutationError } from "@/features/damage/utils/submit"
+import { VerificationGeoCamera } from "@/features/stock-verification/VerificationGeoCamera"
 import type { DamageReportDetail } from "@/lib/damage/api"
 import { discardDamagePhoto, uploadDamagePhoto } from "@/lib/damage/api"
 import {
@@ -14,10 +14,10 @@ import {
 } from "@/lib/damage/rules"
 
 /**
- * Private-bucket photo attach for drafts and returned reports.
- * Bytes still go through create_damage_photo_upload + finalize RPC. Choosing a
- * file on an unsaved /damage/new form persists the draft first so the picker
- * is available before Save draft.
+ * Camera-only damage photo proof with GPS + date/time stamped on the JPEG.
+ * Gallery picking is not offered in the UI. A visually hidden file input remains
+ * for automated tests that cannot open getUserMedia.
+ * Unsaved /damage/new still saves a draft before the first upload.
  */
 export function DamageEvidenceUploader({
   report,
@@ -31,7 +31,7 @@ export function DamageEvidenceUploader({
   /** Persist an unsaved form so create_damage_photo_upload has a report id. */
   ensureDraft?: () => Promise<DamageReportDetail | null>
 }) {
-  const [note, setNote] = useState("")
+  const [cameraOpen, setCameraOpen] = useState(false)
   const [pending, setPending] = useState<
     "saving" | "uploading" | "finalizing" | null
   >(null)
@@ -60,7 +60,7 @@ export function DamageEvidenceUploader({
     if (!file) return
     setError(null)
     if (!isSupportedDamagePhotoMime(file.type)) {
-      setError("Use a JPEG, PNG, or WebP photo.")
+      setError("Use a JPEG photo from the camera.")
       return
     }
     if (file.size > damagePhotoMaxBytes) {
@@ -82,10 +82,11 @@ export function DamageEvidenceUploader({
         }
       }
       setPending("uploading")
+      // Photo evidence is proof-only; no per-photo note on this form.
       const evidenceId = await uploadDamagePhoto(
         target.id,
         file,
-        note,
+        "",
         (status) => setPending(status),
       )
       // Session preview is only for a verified upload. Unfinalized Storage
@@ -98,10 +99,10 @@ export function DamageEvidenceUploader({
           evidenceId,
           url: localUrl,
           name: file.name,
-          note: note.trim() || null,
+          note: null,
         },
       ])
-      setNote("")
+      setCameraOpen(false)
       await onUploaded(target.id)
     } catch (caught) {
       setError(mapDamageMutationError(caught, "upload"))
@@ -151,46 +152,84 @@ export function DamageEvidenceUploader({
           : null
 
   return (
-    <section className="grid min-w-0 gap-3 rounded-2xl bg-card p-4 text-sm ring-1 ring-border">
+    <section className="grid min-w-0 max-w-full gap-3 overflow-hidden rounded-2xl bg-card p-3 text-sm ring-1 ring-border sm:p-4">
       <h2 className="font-medium">Photo evidence</h2>
-      <p>
+      <p className="break-words">
         {verifiedCount > 0
-          ? "A verified photo is attached."
-          : "At least one verified photo is required before this report can be submitted."}
+          ? "A photo is attached."
+          : "At least one photo is required before this report can be submitted."}
       </p>
-      <PhotoAttachFields
-        note={note}
-        onNoteChange={setNote}
-        fileAriaLabel="Select photo"
+      {!cameraOpen ? (
+        <Button
+          type="button"
+          variant="outline"
+          className="w-full sm:w-auto"
+          disabled={busy}
+          onClick={() => {
+            setError(null)
+            setCameraOpen(true)
+          }}
+        >
+          Open camera
+        </Button>
+      ) : null}
+      <VerificationGeoCamera
+        open={cameraOpen}
+        disabled={busy}
+        onCapture={(file) => void onFile(file)}
+        onClose={() => setCameraOpen(false)}
+        title="Damage proof camera"
+        hint="Photograph the damaged goods. Location, date, and time are stamped in English on the same capture."
+        videoAriaLabel="Damage proof camera"
+        previewAlt="Damage proof preview"
+        fileNamePrefix="damage-proof"
+        stampHeading="SherlysOS Damage Proof"
+        placeFallback="Damage evidence"
+        cameraDeniedMessage="Allow camera access to photograph the damaged goods."
+        stampFailMessage="Could not stamp the damage proof photo."
+      />
+      {/*
+        Hidden file input for Playwright/unit tests that cannot open getUserMedia.
+        Not shown in the UI — operators use Open camera only.
+      */}
+      <input
+        aria-label="Select photo"
+        type="file"
         accept="image/jpeg,image/png,image/webp"
         disabled={busy}
-        onFile={(file) => void onFile(file)}
+        tabIndex={-1}
+        onChange={(event) => {
+          const file = event.target.files?.[0]
+          event.target.value = ""
+          void onFile(file)
+        }}
+        className="sr-only"
       />
-      <p className="text-muted-foreground">
-        JPEG, PNG, or WebP up to 10 MB. The file is stored privately and must
+      <p className="break-words text-muted-foreground">
+        Camera capture only. The stamped JPEG is stored privately and must
         verify on the server before submit.
       </p>
       {pendingLabel ? (
-        <p className="text-muted-foreground">{pendingLabel}</p>
+        <p className="break-words text-muted-foreground">{pendingLabel}</p>
       ) : null}
       {error ? (
-        <p role="alert" className="text-destructive">
+        <p role="alert" className="break-words text-destructive">
           {error}
         </p>
       ) : null}
       {!report ? (
-        <p className="text-muted-foreground">
-          Choosing a photo saves this report as a draft first, then uploads the
-          evidence.
+        <p className="break-words text-muted-foreground">
+          Opening the camera and capturing a photo saves this report as a draft
+          first, then uploads the evidence.
         </p>
       ) : null}
       {unfinalized.length > 0 ? (
-        <div className="rounded-xl bg-muted/40 px-3 py-2">
-          <p>
+        <div className="min-w-0 rounded-xl bg-muted/40 px-3 py-2">
+          <p className="break-words">
             {unfinalized.length} earlier photo
             {unfinalized.length === 1 ? "" : "s"} did not finish verification
-            and cannot be previewed. A new JPEG, PNG, or WebP attach is enough
-            once it appears as finalized below.
+            and cannot be previewed. A new camera capture is enough once it
+            appears as finalized below.
           </p>
           <Button
             type="button"

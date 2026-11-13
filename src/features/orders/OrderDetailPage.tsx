@@ -254,10 +254,11 @@ function OrderRecordPage({ mode }: { mode: OrderWorkflowMode }) {
   const cancel = useMutation({
     mutationFn: () => {
       if (!order) throw new Error("Order is not loaded.")
+      // Cancellation note is required for creator draft/held and Accounts cancel.
       return cancelOrder(
         order.id,
         order.version,
-        canCancelAccounts ? cancelReason : cancelReason.trim() || null,
+        cancelReason,
         `ord-cancel-${crypto.randomUUID()}`,
       )
     },
@@ -654,28 +655,17 @@ function OrderRecordPage({ mode }: { mode: OrderWorkflowMode }) {
 
             {canCancelCreator || canCancelAccounts ? (
               <div className="grid gap-2">
-                {canCancelAccounts ? (
-                  <label className="grid gap-1 text-sm">
-                    Cancellation reason
-                    <textarea
-                      className="min-h-20 rounded-xl border bg-card px-3 py-2"
-                      value={cancelReason}
-                      onChange={(event) => setCancelReason(event.target.value)}
-                      maxLength={500}
-                      required
-                    />
-                  </label>
-                ) : (
-                  <label className="grid gap-1 text-sm">
-                    Cancellation note (optional)
-                    <textarea
-                      className="min-h-20 rounded-xl border bg-card px-3 py-2"
-                      value={cancelReason}
-                      onChange={(event) => setCancelReason(event.target.value)}
-                      maxLength={500}
-                    />
-                  </label>
-                )}
+                <label className="grid gap-1 text-sm">
+                  Cancellation note
+                  <textarea
+                    className="min-h-20 rounded-xl border bg-card px-3 py-2"
+                    value={cancelReason}
+                    onChange={(event) => setCancelReason(event.target.value)}
+                    maxLength={500}
+                    required
+                    aria-label="Cancellation note"
+                  />
+                </label>
                 <label className="flex items-center gap-2 text-sm">
                   <input
                     type="checkbox"
@@ -690,7 +680,7 @@ function OrderRecordPage({ mode }: { mode: OrderWorkflowMode }) {
                   disabled={
                     pending ||
                     !confirmCancel ||
-                    (canCancelAccounts && cancelReason.trim().length < 1)
+                    cancelReason.trim().length < 1
                   }
                 >
                   Cancel order

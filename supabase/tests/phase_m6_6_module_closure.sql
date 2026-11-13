@@ -173,7 +173,7 @@ returns jsonb language sql as $$
     'destination_crate_id', crates.id,
     'document_cases', counted,
     'counted_cases', counted,
-    'damaged_cases', damaged
+    'damaged_cases', damaged, 'price_per_case', 100
   )
   from public.products, public.crates
   where products.sku = target_sku and crates.code = 'm66_sql_c';

@@ -121,7 +121,7 @@ as $$
     'destination_crate_id', crate,
     'document_cases', document_cases,
     'counted_cases', counted_cases,
-    'damaged_cases', damaged_cases
+    'damaged_cases', damaged_cases, 'price_per_case', 100
   );
 $$;
 
@@ -269,7 +269,7 @@ select public.update_stock_receipt(
       'destination_crate_id', (select id from refs where name = 'crate_a1'),
       'document_cases', 9,
       'counted_cases', 7,
-      'damaged_cases', 2,
+      'damaged_cases', 2, 'price_per_case', 100,
       'accepted_cases', 99
     ),
     public.phase31_line(
@@ -574,7 +574,7 @@ begin
       'destination_crate_id', (select id from refs where name = 'crate_a1'),
       'document_cases', -1,
       'counted_cases', 1,
-      'damaged_cases', 0
+      'damaged_cases', 0, 'price_per_case', 100
     ))
   );
   raise exception 'negative quantity was accepted';
@@ -594,7 +594,7 @@ begin
     'DECIMAL',
     current_date,
     null,
-    '[{"product_id":"00000000-0000-0000-0000-000000000000","destination_crate_id":"00000000-0000-0000-0000-000000000000","document_cases":1.5,"counted_cases":1,"damaged_cases":0}]'::jsonb
+    '[{"product_id":"00000000-0000-0000-0000-000000000000","destination_crate_id":"00000000-0000-0000-0000-000000000000","document_cases":1.5,"counted_cases":1,"damaged_cases":0,"price_per_case":100}]'::jsonb
   );
   raise exception 'decimal quantity was accepted';
 exception

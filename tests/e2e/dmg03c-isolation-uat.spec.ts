@@ -104,7 +104,7 @@ test("store keeper submits storage damage and stock is isolated", async ({ page 
   // Wait until storage source catalogs hydrate products into the line editor.
   await expect
     .poll(async () => {
-      await page.getByRole("button", { name: "Add line" }).click()
+      await page.getByRole("button", { name: "Add product" }).click()
       const productSelect = page.getByLabel("Product")
       const count = await productSelect.locator("option").count()
       if (count <= 1) {

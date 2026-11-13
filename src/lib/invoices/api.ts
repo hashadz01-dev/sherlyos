@@ -278,6 +278,8 @@ export type InvoiceNoteDetail = {
   submitted_at: string | null
   reviewed_at: string | null
   cancelled_at: string | null
+  /** Present on new cancels; legacy cancelled rows may still be null. */
+  cancellation_reason: string | null
   created_at: string
   lines: InvoiceNoteLine[]
   events: InvoiceNoteEvent[]
@@ -433,10 +435,15 @@ export function reviewInvoiceNote(noteId: string, expectedVersion: number) {
   })
 }
 
-export function cancelInvoiceNote(noteId: string, expectedVersion: number) {
+export function cancelInvoiceNote(
+  noteId: string,
+  expectedVersion: number,
+  cancellationReason: string,
+) {
   return callRpc<InvoiceNoteDetail>("cancel_invoice_note", {
     p_invoice_note_id: noteId,
     p_expected_version: expectedVersion,
+    p_cancellation_reason: cancellationReason.trim(),
   })
 }
 

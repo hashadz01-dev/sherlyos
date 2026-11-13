@@ -284,13 +284,14 @@ export function verifyOrder(orderId: string, expectedVersion: number, idempotenc
 export function cancelOrder(
   orderId: string,
   expectedVersion: number,
-  cancellationReason: string | null,
+  cancellationReason: string,
   idempotencyKey: string,
 ) {
+  // Backend rejects blank/whitespace; trim here so UI and RPC stay aligned.
   return callOrderRpc<OrderDetail>("cancel_order", {
     target_order: orderId,
     expected_version: expectedVersion,
-    cancellation_reason: cancellationReason?.trim() || null,
+    cancellation_reason: cancellationReason.trim(),
     idempotency_key: idempotencyKey,
   })
 }

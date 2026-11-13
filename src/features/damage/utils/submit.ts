@@ -73,14 +73,13 @@ export function collectSubmitBlockers(input: {
   if (!input.linesValid) {
     blockers.push({
       code: "lines",
-      message: "Correct the damage lines before submitting.",
+      message: "Correct the damaged products before submitting.",
     })
   }
   if (input.finalizedEvidence < 1) {
     blockers.push({
       code: "evidence",
-      message:
-        "Attach finalized photographic evidence before submitting. Godown verification also requires it.",
+      message: "Attach at least one finalized photo before submitting.",
     })
   }
   // Shop-return submit does not post stock. Isolation still gates storage

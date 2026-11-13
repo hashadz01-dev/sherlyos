@@ -11,7 +11,7 @@ export function PhotoAttachFields({
   note = "",
   onNoteChange,
   noteAriaLabel = "Photo note",
-  showNote = true,
+  showNote = false,
   fileAriaLabel,
   fileSectionLabel,
   accept,
@@ -24,7 +24,7 @@ export function PhotoAttachFields({
   note?: string
   onNoteChange?: (value: string) => void
   noteAriaLabel?: string
-  /** Receiving and daily verification hide the note; damage keeps it. */
+  /** Opt-in note field; damage / receiving / verification leave this off. */
   showNote?: boolean
   fileAriaLabel: string
   /** When set (and dualActions is off), labels the native file control. */

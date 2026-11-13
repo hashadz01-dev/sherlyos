@@ -187,11 +187,10 @@ describe("damage create form", () => {
     ).toBeInTheDocument()
     expect(screen.getByText(/DMG-01/i)).toBeInTheDocument()
     expect(screen.getByText(/DMG-05/i)).toBeInTheDocument()
-    expect(screen.getByLabelText("Select photo")).toBeInTheDocument()
-    expect(screen.getByLabelText("Photo note")).toBeInTheDocument()
-    expect(
-      screen.getByText(/at least one verified photo is required/i),
-    ).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Open camera" })).toBeInTheDocument()
+    expect(screen.getByLabelText("Select photo")).toHaveClass("sr-only")
+    expect(screen.queryByLabelText("Photo note")).not.toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "Photo evidence" })).toBeInTheDocument()
   })
 
   it("saves a draft then uploads when a photo is chosen on an unsaved report", async () => {
@@ -272,7 +271,7 @@ describe("damage create form", () => {
       /whole number of carton cases/i,
     )
     await user.click(screen.getByRole("button", { name: "Remove" }))
-    expect(screen.getByText("No damage lines yet.")).toBeInTheDocument()
+    expect(screen.getByText("No damaged products yet.")).toBeInTheDocument()
   })
 
   it("saves a draft through create_damage_report", async () => {
@@ -487,7 +486,7 @@ describe("damage create form", () => {
     await user.click(
       await screen.findByRole("button", { name: /Select source RCV-2/ }),
     )
-    expect(screen.getByText("No damage lines yet.")).toBeInTheDocument()
+    expect(screen.getByText("No damaged products yet.")).toBeInTheDocument()
     expect(screen.queryByLabelText("Quantity (cases)")).not.toBeInTheDocument()
   })
 
@@ -690,9 +689,9 @@ describe("shop-return salesperson submit without custody", () => {
       items: [],
     })
     listDamageReportSources.mockResolvedValue({
-      total: 1,
+      total: 2,
       page: 1,
-      page_size: 20,
+      page_size: 10,
       items: [
         {
           id: "s1",
@@ -700,6 +699,14 @@ describe("shop-return salesperson submit without custody", () => {
           label: "SHOPPE FRESH",
           godown_id: "g1",
           shop_id: "s1",
+          lines: [],
+        },
+        {
+          id: "s2",
+          kind: "shop",
+          label: "OTHER MART",
+          godown_id: "g1",
+          shop_id: "s2",
           lines: [],
         },
       ],
@@ -711,6 +718,8 @@ describe("shop-return salesperson submit without custody", () => {
             name: "DMG06 Fixture",
           },
         ],
+        products_total: 1,
+        products_page: 1,
       },
     })
     getDamageReport.mockResolvedValue({
@@ -745,6 +754,67 @@ describe("shop-return salesperson submit without custody", () => {
     })
   })
 
+  it("hides godown selection and pages shops ten at a time", async () => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={["/damage/new"]}>
+          <Routes>
+            <Route path="/damage/new" element={<NewDamageReportPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    expect(
+      await screen.findByRole("heading", { name: "New damage report" }),
+    ).toBeInTheDocument()
+    expect(screen.queryByLabelText("Godown")).not.toBeInTheDocument()
+    expect(await screen.findByText("SHOPPE FRESH")).toBeInTheDocument()
+    expect(screen.getByText("Select a shop above.")).toBeInTheDocument()
+    expect(screen.queryByText("Damaged products")).not.toBeInTheDocument()
+    await waitFor(() => {
+      expect(listDamageReportSources).toHaveBeenCalledWith(
+        expect.objectContaining({
+          scenario: "shop_return",
+          targetGodown: "g1",
+          pageSize: 10,
+        }),
+      )
+    })
+  })
+
+  it("shows selected shop and damaged products, and replaces on reselect", async () => {
+    const user = userEvent.setup()
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={["/damage/new"]}>
+          <Routes>
+            <Route path="/damage/new" element={<NewDamageReportPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    await user.click(
+      await screen.findByRole("button", { name: "Select shop SHOPPE FRESH" }),
+    )
+    const selected = screen.getByLabelText("Selected shop")
+    expect(selected).toHaveTextContent("SHOPPE FRESH")
+    expect(screen.getByText("Damaged products")).toBeInTheDocument()
+    expect(screen.queryByLabelText("Search products")).not.toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "Add product" }))
+    expect(screen.getByLabelText("Quantity (cases)")).toHaveValue("1")
+    await user.click(
+      screen.getByRole("button", { name: "Select shop OTHER MART" }),
+    )
+    expect(selected).toHaveTextContent("OTHER MART")
+    expect(screen.getByText("No damaged products yet.")).toBeInTheDocument()
+  })
+
   it("lets the reporter submit a shop return before custody", async () => {
     const client = new QueryClient({
       defaultOptions: { queries: { retry: false } },
@@ -766,6 +836,10 @@ describe("shop-return salesperson submit without custody", () => {
         name: "Edit DMG-20261103-000018",
       }),
     ).toBeInTheDocument()
+    expect(screen.queryByLabelText("Godown")).not.toBeInTheDocument()
+    expect(await screen.findByLabelText("Selected shop")).toHaveTextContent(
+      "SHOPPE FRESH",
+    )
     expect(screen.queryByText("Shop-return custody")).not.toBeInTheDocument()
     expect(
       screen.queryByRole("button", { name: /confirm physical custody/i }),

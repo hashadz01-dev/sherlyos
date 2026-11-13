@@ -385,6 +385,41 @@ export const RefillReportPage = lazy(() =>
     default: m.RefillReportPage,
   })),
 )
+export const SalesIntelligencePage = lazy(() =>
+  import("@/features/sales-intelligence/SalesIntelligencePage").then((m) => ({
+    default: m.SalesIntelligencePage,
+  })),
+)
+export const SalesCommissionPage = lazy(() =>
+  import("@/features/sales-commission/SalesCommissionPage").then((m) => ({
+    default: m.SalesCommissionPage,
+  })),
+)
+export const SalespersonReportPage = lazy(() =>
+  import("@/features/sales-intelligence/SalespersonReportPage").then((m) => ({
+    default: m.SalespersonReportPage,
+  })),
+)
+export const SalesSkuReportPage = lazy(() =>
+  import("@/features/sales-intelligence/SkuReportPage").then((m) => ({
+    default: m.SkuReportPage,
+  })),
+)
+export const SalesRouteReportPage = lazy(() =>
+  import("@/features/sales-intelligence/RouteReportPage").then((m) => ({
+    default: m.RouteReportPage,
+  })),
+)
+export const SalesShopReportPage = lazy(() =>
+  import("@/features/sales-intelligence/ShopReportPage").then((m) => ({
+    default: m.ShopReportPage,
+  })),
+)
+export const SalesShopSkuReportPage = lazy(() =>
+  import("@/features/sales-intelligence/ShopSkuReportPage").then((m) => ({
+    default: m.ShopSkuReportPage,
+  })),
+)
 export const SettingsPage = lazy(() =>
   import("@/features/administration/SettingsPage").then((m) => ({
     default: m.SettingsPage,
@@ -393,6 +428,21 @@ export const SettingsPage = lazy(() =>
 export const EmployeesPage = lazy(() =>
   import("@/features/administration/employees/EmployeesPage").then((m) => ({
     default: m.EmployeesPage,
+  })),
+)
+export const NewEmployeePage = lazy(() =>
+  import("@/features/administration/employees/EmployeeFormPage").then((m) => ({
+    default: m.NewEmployeePage,
+  })),
+)
+export const EditEmployeePage = lazy(() =>
+  import("@/features/administration/employees/EmployeeFormPage").then((m) => ({
+    default: m.EditEmployeePage,
+  })),
+)
+export const EmployeeProfilePage = lazy(() =>
+  import("@/features/administration/employees/EmployeeProfilePage").then((m) => ({
+    default: m.EmployeeProfilePage,
   })),
 )
 export const GodownsPage = lazy(() =>

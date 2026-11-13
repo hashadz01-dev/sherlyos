@@ -1,0 +1,581 @@
+/**
+ * M8.3 employee profile — banner + dense card grid (single page).
+ * Login accounts stay under Users & Role.
+ */
+import { useMemo, useState, type ReactNode } from "react"
+import { Link, useParams } from "react-router"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { ArrowLeft, Pencil } from "lucide-react"
+import { EmptyState } from "@/components/shared/EmptyState"
+import { LoadingBlock } from "@/components/shared/LoadingState"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { useDocumentTitle } from "@/hooks/use-document-title"
+import { useAccess } from "@/lib/access/use-access"
+import {
+  employeeKeys,
+  getEmployeeProfile,
+  getEmployeeStatutory,
+  resolveEmployeePhotoUrl,
+  setHrEmployeeActive,
+  upsertEmployeeStatutory,
+  type EmployeeStatutory,
+} from "@/lib/employees/api"
+import {
+  EMPLOYEE_MANAGE,
+  EMPLOYEE_STATUTORY_MANAGE,
+  EMPLOYEE_STATUTORY_READ,
+  WEEKDAY_LABELS,
+  employeeInitials,
+  formatWorkingDays,
+  shiftDurationMinutes,
+} from "@/lib/employees/rules"
+import { formatGodownLabel } from "@/lib/warehouse/labels"
+import { notify } from "@/lib/utilities/notify"
+
+function displayValue(value: ReactNode): ReactNode {
+  if (value == null || value === "") {
+    return <span className="text-slate-400">Not set</span>
+  }
+  return value
+}
+
+/**
+ * Fixed-height field cell so two-column grids keep label/value rows aligned.
+ * Short labels + nowrap prevent wraps like "DATE OF / JOINING".
+ */
+function Field({ label, value }: { label: string; value: ReactNode }) {
+  return (
+    <div className="flex min-h-[3.75rem] min-w-0 flex-col justify-start gap-1.5">
+      <dt className="text-xs font-medium leading-4 text-slate-500">{label}</dt>
+      <dd className="min-h-5 text-sm font-medium leading-5 text-slate-900 break-words">
+        {displayValue(value)}
+      </dd>
+    </div>
+  )
+}
+
+/** Equal two-column field grid with consistent gutters. */
+function FieldGrid({ children }: { children: ReactNode }) {
+  return (
+    <dl className="grid grid-cols-1 gap-x-10 gap-y-5 sm:grid-cols-2">{children}</dl>
+  )
+}
+
+/** Stats strip cell — equal columns with divider padding. */
+function StatCell({ label, value }: { label: string; value: ReactNode }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-1 px-4 py-3.5">
+      <dt className="text-xs font-medium text-slate-500">{label}</dt>
+      <dd className="truncate text-sm font-semibold text-slate-900">
+        {displayValue(value)}
+      </dd>
+    </div>
+  )
+}
+
+function ProfileCard({
+  title,
+  subtitle,
+  children,
+  className = "",
+}: {
+  title: string
+  subtitle?: string
+  children: ReactNode
+  className?: string
+}) {
+  return (
+    <section
+      className={`flex h-full flex-col rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70 sm:p-6 ${className}`}
+    >
+      <header className="mb-5 shrink-0 space-y-1 border-b border-slate-100 pb-4">
+        <h2 className="text-sm font-semibold text-slate-900">{title}</h2>
+        {subtitle ? <p className="text-xs text-slate-500">{subtitle}</p> : null}
+      </header>
+      <div className="flex min-h-0 flex-1 flex-col">{children}</div>
+    </section>
+  )
+}
+
+function formatDateLabel(raw: string | null | undefined): string | null {
+  if (!raw) return null
+  const d = new Date(raw)
+  if (Number.isNaN(d.getTime())) return raw
+  return d.toLocaleDateString(undefined, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  })
+}
+
+export function EmployeeProfilePage() {
+  const { employeeId = "" } = useParams<{ employeeId: string }>()
+  const access = useAccess()
+  const queryClient = useQueryClient()
+  const canManage = access.can(EMPLOYEE_MANAGE)
+  const canReadStatutory = access.can(EMPLOYEE_STATUTORY_READ)
+  const canManageStatutory = access.can(EMPLOYEE_STATUTORY_MANAGE)
+
+  const [statForm, setStatForm] = useState<Partial<EmployeeStatutory> | null>(null)
+
+  const profile = useQuery({
+    queryKey: employeeKeys.detail(employeeId),
+    queryFn: () => getEmployeeProfile(employeeId),
+    enabled: Boolean(employeeId),
+  })
+
+  const employeeName = profile.data?.employee.full_name ?? "Employee"
+  useDocumentTitle(employeeName)
+
+  const statutory = useQuery({
+    queryKey: employeeKeys.statutory(employeeId),
+    queryFn: () => getEmployeeStatutory(employeeId),
+    enabled: Boolean(employeeId) && canReadStatutory,
+  })
+
+  const photoUrl = useQuery({
+    queryKey: [...employeeKeys.detail(employeeId), "photo-url"],
+    queryFn: () =>
+      resolveEmployeePhotoUrl(profile.data?.employee.photo_path ?? null),
+    enabled: Boolean(profile.data?.employee),
+  })
+
+  const shiftInfo = useMemo(() => {
+    const s = profile.data?.shift
+    if (!s) return null
+    return shiftDurationMinutes(s.start_time, s.end_time, s.break_minutes)
+  }, [profile.data?.shift])
+
+  const toggleActive = useMutation({
+    mutationFn: (active: boolean) => setHrEmployeeActive(employeeId, active),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: employeeKeys.detail(employeeId) })
+      await queryClient.invalidateQueries({ queryKey: employeeKeys.all })
+      notify.success("Status updated")
+    },
+    onError: (error: Error) => notify.error(error.message),
+  })
+
+  const saveStatutory = useMutation({
+    mutationFn: async () => {
+      if (!statForm) return
+      await upsertEmployeeStatutory({
+        employee_id: employeeId,
+        ...statForm,
+      })
+    },
+    onSuccess: async () => {
+      setStatForm(null)
+      await queryClient.invalidateQueries({ queryKey: employeeKeys.statutory(employeeId) })
+      notify.success("Statutory details saved")
+    },
+    onError: (error: Error) => notify.error(error.message),
+  })
+
+  if (profile.isLoading) return <LoadingBlock label="Loading profile…" />
+  if (!profile.data) {
+    return (
+      <section>
+        <EmptyState
+          title="Missing employee"
+          description="This HR record is not available on the connected database."
+        />
+        <Button asChild variant="outline" className="mt-4">
+          <Link to="/employees">Back</Link>
+        </Button>
+      </section>
+    )
+  }
+
+  const { employee, shift, branch } = profile.data
+  const editingStat = statForm ?? statutory.data ?? {
+    employee_id: employeeId,
+    pan: "",
+    uan: "",
+    epf_member_id: "",
+    esic_number: "",
+    bank_account_number: "",
+    bank_ifsc: "",
+    bank_name: "",
+    pf_applicable: false,
+    esi_applicable: false,
+    pt_applicable: false,
+    pf_enrolled_on: null,
+    esi_enrolled_on: null,
+    salary_structure_ref: null,
+    basic_salary_ref: null,
+    allowances_notes: null,
+    deductions_notes: null,
+    updated_at: null,
+  }
+
+  const godownLabel = branch
+    ? formatGodownLabel({ code: branch.code, name: branch.name })
+    : null
+  const shiftHours = shift
+    ? `${String(shift.start_time).slice(0, 5)} – ${String(shift.end_time).slice(0, 5)}${
+        shiftInfo?.overnight ? " (overnight)" : ""
+      }`
+    : null
+  const weeklyOff =
+    shift?.weekly_off == null
+      ? null
+      : (WEEKDAY_LABELS[shift.weekly_off] ?? String(shift.weekly_off))
+  const resolvedPhoto = photoUrl.data
+  const employmentTypeLabel = employee.employment_type
+    ? employee.employment_type.charAt(0).toUpperCase() +
+      employee.employment_type.slice(1)
+    : null
+  const netHours =
+    shiftInfo != null ? `${Math.round((shiftInfo.minutes / 60) * 10) / 10} h` : null
+  const dirtyStatutory = Boolean(statForm)
+
+  return (
+    <section className="mx-auto max-w-6xl space-y-5">
+      {/* Breadcrumb — avoids duplicating the name in a second PageHeader */}
+      <nav className="flex flex-wrap items-center gap-1.5 text-sm text-slate-500">
+        <Link to="/employees" className="hover:text-slate-800">
+          Employees
+        </Link>
+        <span aria-hidden>/</span>
+        <span className="font-medium text-slate-800">{employee.full_name}</span>
+      </nav>
+
+      {/*
+        Hero: only the avatar uses negative margin into the banner.
+        Name / meta / actions stay in normal flow below the banner so nothing overlaps.
+      */}
+      <article className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+        <div
+          className="h-24 bg-gradient-to-r from-[var(--color-navy)] via-[var(--color-brand)] to-sky-400"
+          aria-hidden
+        />
+
+        <div className="px-5 pb-6 sm:px-6">
+          {/* Avatar alone overlaps the gradient */}
+          <div className="-mt-12 mb-4 w-fit">
+            {resolvedPhoto ? (
+              <img
+                src={resolvedPhoto}
+                alt=""
+                className="size-24 rounded-full object-cover shadow-sm ring-4 ring-white"
+              />
+            ) : (
+              <span
+                aria-hidden
+                className="flex size-24 items-center justify-center rounded-full bg-slate-100 text-2xl font-semibold text-slate-700 shadow-sm ring-4 ring-white"
+              >
+                {employeeInitials(employee.full_name)}
+              </span>
+            )}
+          </div>
+
+          {/* Identity + actions — stacked with clear gaps, never pulled into the banner */}
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div className="min-w-0 space-y-2">
+              <h1 className="text-2xl font-semibold leading-tight tracking-tight text-slate-900">
+                {employee.full_name}
+              </h1>
+              <p className="text-sm leading-6 text-slate-600">
+                <span className="font-mono">{employee.employee_code}</span>
+                <span className="mx-1.5 text-slate-300" aria-hidden>
+                  ·
+                </span>
+                <span>{employee.designation}</span>
+              </p>
+              <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${
+                    employee.status === "active"
+                      ? "bg-[var(--status-success-bg)] text-[var(--status-success)]"
+                      : "bg-slate-100 text-slate-600"
+                  }`}
+                >
+                  <span
+                    className={`size-1.5 rounded-full ${
+                      employee.status === "active"
+                        ? "bg-[var(--status-success)]"
+                        : "bg-slate-400"
+                    }`}
+                  />
+                  {employee.status === "active" ? "Active" : "Inactive"}
+                </span>
+                {employmentTypeLabel ? (
+                  <span className="inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">
+                    {employmentTypeLabel}
+                  </span>
+                ) : null}
+              </div>
+            </div>
+
+            <div className="flex shrink-0 flex-wrap gap-2">
+              <Button asChild variant="outline" size="sm">
+                <Link to="/employees">
+                  <ArrowLeft className="size-4" />
+                  Back
+                </Link>
+              </Button>
+              {canManage ? (
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="text-red-600 hover:bg-red-50 hover:text-red-700"
+                    disabled={toggleActive.isPending}
+                    onClick={() =>
+                      toggleActive.mutate(employee.status !== "active")
+                    }
+                  >
+                    {employee.status === "active" ? "Deactivate" : "Activate"}
+                  </Button>
+                  <Button asChild size="sm">
+                    <Link to={`/employees/${employee.id}/edit`}>
+                      <Pencil className="size-3.5" />
+                      Edit profile
+                    </Link>
+                  </Button>
+                </>
+              ) : null}
+            </div>
+          </div>
+
+          <dl className="mt-6 grid grid-cols-2 overflow-hidden rounded-xl bg-slate-50 ring-1 ring-slate-200/60 sm:grid-cols-4 sm:divide-x sm:divide-slate-200/80">
+            <StatCell label="Designation" value={employee.designation} />
+            <StatCell label="Shift" value={shiftHours} />
+            <StatCell label="Weekly off" value={weeklyOff} />
+            <StatCell
+              label="Effective from"
+              value={formatDateLabel(shift?.effective_from)}
+            />
+          </dl>
+        </div>
+      </article>
+
+      {/* Equal-height card grid */}
+      <div className="grid items-stretch gap-5 lg:grid-cols-2">
+        <ProfileCard title="Profile" subtitle="Contact and work details">
+          <FieldGrid>
+            <Field label="Department" value={employee.department} />
+            <Field label="Godown" value={godownLabel} />
+            <Field label="Phone" value={employee.phone} />
+            <Field label="Email" value={employee.email} />
+            <Field label="Designation" value={employee.designation} />
+            <Field label="Employment type" value={employmentTypeLabel} />
+            <Field label="Joined" value={formatDateLabel(employee.date_of_joining)} />
+            <Field label="Shift" value={shiftHours} />
+          </FieldGrid>
+        </ProfileCard>
+
+        <ProfileCard title="Employment" subtitle="Personal and emergency info">
+          <FieldGrid>
+            <Field label="Date of birth" value={formatDateLabel(employee.date_of_birth)} />
+            <Field label="Date of exit" value={formatDateLabel(employee.date_of_exit)} />
+            <Field label="Gender" value={employee.gender} />
+            <Field label="Work location" value={employee.work_location} />
+            <Field
+              label="Emergency contact"
+              value={[employee.emergency_contact_name, employee.emergency_contact_phone]
+                .filter(Boolean)
+                .join(" · ")}
+            />
+            <Field label="Notes" value={employee.employment_notes} />
+          </FieldGrid>
+        </ProfileCard>
+
+        <ProfileCard title="Shift & schedule" subtitle="Current working pattern">
+          {shift ? (
+            <div className="flex h-full flex-col gap-5">
+              <FieldGrid>
+                <Field label="Hours" value={shiftHours} />
+                <Field label="Break" value={`${shift.break_minutes} min`} />
+                <Field label="Net duration" value={netHours} />
+                <Field label="Label" value={shift.shift_label} />
+              </FieldGrid>
+              <div className="mt-auto space-y-2 border-t border-slate-100 pt-4">
+                <p className="text-xs font-medium text-slate-500">Working week</p>
+                <div className="grid grid-cols-7 gap-1.5">
+                  {WEEKDAY_LABELS.map((label, dow) => {
+                    const on = shift.working_days?.includes(dow)
+                    const off = shift.weekly_off === dow
+                    return (
+                      <span
+                        key={label}
+                        className={`rounded-md px-1 py-1.5 text-center text-[11px] font-medium ${
+                          off
+                            ? "bg-amber-50 text-amber-800 ring-1 ring-amber-200"
+                            : on
+                              ? "bg-[var(--color-navy)] text-white"
+                              : "bg-slate-100 text-slate-400"
+                        }`}
+                      >
+                        {label}
+                      </span>
+                    )
+                  })}
+                </div>
+                <p className="text-xs text-slate-500">
+                  {formatWorkingDays(shift.working_days)}
+                  {weeklyOff ? ` · Off: ${weeklyOff}` : ""}
+                </p>
+              </div>
+            </div>
+          ) : (
+            <p className="text-sm text-slate-500">No shift recorded.</p>
+          )}
+        </ProfileCard>
+
+        <ProfileCard title="Address" subtitle="Residential / correspondence">
+          {employee.address ? (
+            <p className="text-sm leading-relaxed text-slate-800">{employee.address}</p>
+          ) : (
+            <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-slate-200 bg-slate-50/80 px-4 py-8 text-center">
+              <p className="text-sm text-slate-500">No address added yet</p>
+              {canManage ? (
+                <Button asChild variant="outline" size="sm">
+                  <Link to={`/employees/${employee.id}/edit`}>Add address</Link>
+                </Button>
+              ) : null}
+            </div>
+          )}
+        </ProfileCard>
+      </div>
+
+      {/* Statutory — full width, permission gated */}
+      {canReadStatutory ? (
+        <ProfileCard
+          title="Statutory & bank"
+          subtitle="Restricted identity and payroll references"
+        >
+          {statutory.isLoading ? (
+            <LoadingBlock label="Loading statutory…" />
+          ) : canManageStatutory ? (
+            <div className="grid gap-6">
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {(
+                  [
+                    ["pan", "PAN"],
+                    ["uan", "UAN"],
+                    ["epf_member_id", "EPF member ID"],
+                    ["esic_number", "ESIC number"],
+                    ["bank_account_number", "Bank account"],
+                    ["bank_ifsc", "IFSC"],
+                    ["bank_name", "Bank name"],
+                    ["salary_structure_ref", "Salary structure ref"],
+                  ] as const
+                ).map(([key, label]) => (
+                  <label key={key} className="grid gap-1 text-xs font-medium text-slate-600">
+                    <span>{label}</span>
+                    <Input
+                      className="h-9"
+                      value={String((editingStat as Record<string, unknown>)[key] ?? "")}
+                      onChange={(e) =>
+                        setStatForm({
+                          ...editingStat,
+                          [key]: e.target.value,
+                        })
+                      }
+                    />
+                  </label>
+                ))}
+                <label className="grid gap-1 text-xs font-medium text-slate-600">
+                  <span>Basic salary ref</span>
+                  <Input
+                    className="h-9"
+                    type="number"
+                    value={editingStat.basic_salary_ref ?? ""}
+                    onChange={(e) =>
+                      setStatForm({
+                        ...editingStat,
+                        basic_salary_ref: e.target.value
+                          ? Number(e.target.value)
+                          : null,
+                      })
+                    }
+                  />
+                </label>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-5">
+                {(
+                  [
+                    ["pf_applicable", "PF applicable"],
+                    ["esi_applicable", "ESI applicable"],
+                    ["pt_applicable", "PT applicable"],
+                  ] as const
+                ).map(([key, label]) => (
+                  <label
+                    key={key}
+                    className="inline-flex items-center gap-2 text-sm text-slate-700"
+                  >
+                    <input
+                      type="checkbox"
+                      className="size-4 rounded border-slate-300"
+                      checked={Boolean(editingStat[key])}
+                      onChange={(e) =>
+                        setStatForm({
+                          ...editingStat,
+                          [key]: e.target.checked,
+                        })
+                      }
+                    />
+                    {label}
+                  </label>
+                ))}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+                <p className="text-xs text-slate-500">
+                  {dirtyStatutory
+                    ? "Unsaved changes in Statutory & bank"
+                    : "No unsaved statutory changes"}
+                </p>
+                <div className="flex gap-2">
+                  {dirtyStatutory ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setStatForm(null)}
+                    >
+                      Discard
+                    </Button>
+                  ) : null}
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={saveStatutory.isPending || !dirtyStatutory}
+                    onClick={() => saveStatutory.mutate()}
+                  >
+                    {saveStatutory.isPending ? "Saving…" : "Save statutory"}
+                  </Button>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <FieldGrid>
+              <Field label="PAN" value={statutory.data?.pan} />
+              <Field label="UAN" value={statutory.data?.uan} />
+              <Field label="EPF" value={statutory.data?.epf_member_id} />
+              <Field label="ESIC" value={statutory.data?.esic_number} />
+              <Field label="Bank account" value={statutory.data?.bank_account_number} />
+              <Field label="IFSC" value={statutory.data?.bank_ifsc} />
+              <Field label="Bank name" value={statutory.data?.bank_name} />
+              <Field
+                label="Applicability"
+                value={[
+                  statutory.data?.pf_applicable ? "PF" : null,
+                  statutory.data?.esi_applicable ? "ESI" : null,
+                  statutory.data?.pt_applicable ? "PT" : null,
+                ]
+                  .filter(Boolean)
+                  .join(", ")}
+              />
+            </FieldGrid>
+          )}
+        </ProfileCard>
+      ) : null}
+    </section>
+  )
+}

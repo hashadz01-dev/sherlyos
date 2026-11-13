@@ -35,6 +35,9 @@ import {
   DashboardPage,
   EditOrderPage,
   EmployeesPage,
+  EmployeeProfilePage,
+  EditEmployeePage,
+  NewEmployeePage,
   ExceptionsReportPage,
   HistoryPage,
   InventoryPage,
@@ -77,6 +80,13 @@ import {
   RefillPage,
   RefillReportPage,
   ReportsPage,
+  SalesIntelligencePage,
+  SalesCommissionPage,
+  SalespersonReportPage,
+  SalesRouteReportPage,
+  SalesShopReportPage,
+  SalesShopSkuReportPage,
+  SalesSkuReportPage,
   SettingsPage,
   ShopDetailPage,
   ShopsPage,
@@ -115,6 +125,8 @@ import {
   operationsReportPermissions,
   orderReportPermissions,
 } from "@/lib/reports/access"
+import { salesIntelligencePermissions } from "@/lib/sales-intelligence/access"
+import { salesCommissionPermissions } from "@/lib/sales-commission/access"
 import { RequireAuth } from "@/lib/auth/RequireAuth"
 import { LoginPage } from "@/pages/auth/LoginPage"
 import { RouteErrorPage } from "@/pages/errors/RouteErrorPage"
@@ -880,6 +892,62 @@ export const appRouteObjects: RouteObject[] = [
               </RequireAnyPermission>
             ),
           },
+          {
+            path: "sales-intelligence",
+            element: (
+              <RequireAnyPermission permissions={[...salesIntelligencePermissions]}>
+                <SalesIntelligencePage />
+              </RequireAnyPermission>
+            ),
+          },
+          {
+            path: "sales-commission",
+            element: (
+              <RequireAnyPermission permissions={[...salesCommissionPermissions]}>
+                <SalesCommissionPage />
+              </RequireAnyPermission>
+            ),
+          },
+          {
+            path: "sales-intelligence/salesperson",
+            element: (
+              <RequireAnyPermission permissions={[...salesIntelligencePermissions]}>
+                <SalespersonReportPage />
+              </RequireAnyPermission>
+            ),
+          },
+          {
+            path: "sales-intelligence/sku",
+            element: (
+              <RequireAnyPermission permissions={[...salesIntelligencePermissions]}>
+                <SalesSkuReportPage />
+              </RequireAnyPermission>
+            ),
+          },
+          {
+            path: "sales-intelligence/routes",
+            element: (
+              <RequireAnyPermission permissions={[...salesIntelligencePermissions]}>
+                <SalesRouteReportPage />
+              </RequireAnyPermission>
+            ),
+          },
+          {
+            path: "sales-intelligence/shops",
+            element: (
+              <RequireAnyPermission permissions={[...salesIntelligencePermissions]}>
+                <SalesShopReportPage />
+              </RequireAnyPermission>
+            ),
+          },
+          {
+            path: "sales-intelligence/shop-sku",
+            element: (
+              <RequireAnyPermission permissions={[...salesIntelligencePermissions]}>
+                <SalesShopSkuReportPage />
+              </RequireAnyPermission>
+            ),
+          },
           { path: "settings", element: <SettingsPage /> },
           {
             path: "statutory",
@@ -894,6 +962,30 @@ export const appRouteObjects: RouteObject[] = [
             element: (
               <RequirePermission permission="employees.read">
                 <EmployeesPage />
+              </RequirePermission>
+            ),
+          },
+          {
+            path: "employees/new",
+            element: (
+              <RequirePermission permission="employees.read">
+                <NewEmployeePage />
+              </RequirePermission>
+            ),
+          },
+          {
+            path: "employees/:employeeId",
+            element: (
+              <RequirePermission permission="employees.read">
+                <EmployeeProfilePage />
+              </RequirePermission>
+            ),
+          },
+          {
+            path: "employees/:employeeId/edit",
+            element: (
+              <RequirePermission permission="employees.read">
+                <EditEmployeePage />
               </RequirePermission>
             ),
           },

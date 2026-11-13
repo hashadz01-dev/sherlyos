@@ -51,6 +51,13 @@ export type AllocationSlice = {
   policy: string
 }
 
+export type AllocationLotRef = {
+  lot_id: string
+  manufacturer_lot_code: string | null
+  expiry_date: string | null
+  available_cases: number
+}
+
 export type AllocationLine = {
   order_line_id: string
   product_id: string
@@ -61,7 +68,14 @@ export type AllocationLine = {
   allocated_cases: number
   shortfall_cases: number
   eligible: boolean
+  /** fefo | fefo_split | single_lot_cover | blocked */
+  allocation_mode?: string
+  single_lot_cover?: boolean
+  skipped_head_lot?: AllocationLotRef | null
+  cover_lot?: AllocationLotRef | null
   blockers: string[]
+  /** Informational planner notes (e.g. single-lot cover overwrite). */
+  notes?: string[]
   slices: AllocationSlice[]
 }
 

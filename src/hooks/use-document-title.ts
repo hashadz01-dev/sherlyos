@@ -2,13 +2,18 @@ import { useLayoutEffect } from "react"
 
 const DESCRIPTION_SELECTOR = 'meta[name="description"]'
 
+/** Fixed browser-tab brand — page names stay in-app, not in the tab title. */
+const APP_TAB_TITLE = "SherlysOS"
+
 /**
- * Sets the browser title and, when a description is given, the meta description.
- * Pages call this so each screen has its own title instead of the static index.html value.
+ * Keeps the browser tab titled "SherlysOS" on every screen.
+ * Optional `description` still updates the meta description when provided.
+ * The `title` argument is accepted for call-site compatibility but is not
+ * written to `document.title`.
  */
-export function useDocumentTitle(title: string, description?: string) {
+export function useDocumentTitle(_title: string, description?: string) {
   useLayoutEffect(() => {
-    document.title = `${title} · SherlysOS`
+    document.title = APP_TAB_TITLE
     if (!description) return
 
     const meta = document.querySelector(DESCRIPTION_SELECTOR)
@@ -19,5 +24,5 @@ export function useDocumentTitle(title: string, description?: string) {
     return () => {
       if (previous) meta.setAttribute("content", previous)
     }
-  }, [title, description])
+  }, [description])
 }

@@ -224,7 +224,7 @@ select set_config(
         'destination_crate_id', current_setting('sherlyos.crate')::uuid,
         'document_cases', 10,
         'counted_cases', 8,
-        'damaged_cases', 4
+        'damaged_cases', 4, 'price_per_case', 100
       ))
     ) ->> 'id'
   ),
@@ -267,7 +267,7 @@ select set_config(
         'destination_crate_id', current_setting('sherlyos.crate')::uuid,
         'document_cases', 5,
         'counted_cases', 3,
-        'damaged_cases', 2
+        'damaged_cases', 2, 'price_per_case', 100
       ))
     ) ->> 'id'
   ),

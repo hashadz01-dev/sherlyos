@@ -359,7 +359,7 @@ test("store keeper can open authorized reports", async ({ page }) => {
     .first()
   await expect(reportLink).toBeVisible()
   await reportLink.click()
-  await expect(page.getByText("Damage lines")).toBeVisible()
+  await expect(page.getByText("Damaged Products")).toBeVisible()
 })
 
 test("assigned driver can see transit report but not general storage report", async ({

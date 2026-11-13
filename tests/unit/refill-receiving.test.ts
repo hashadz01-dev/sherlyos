@@ -35,6 +35,7 @@ describe("refill-to-receipt mapping", () => {
           documentCases: "10",
           countedCases: "10",
           damagedCases: "0",
+          pricePerCase: "85",
         },
       ],
     })
@@ -63,6 +64,7 @@ describe("refill-to-receipt mapping", () => {
             documentCases: "1",
             countedCases: "1",
             damagedCases: "0",
+            pricePerCase: "85",
           },
         ],
       }).success,

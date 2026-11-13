@@ -179,6 +179,24 @@ main .overflow-x-auto {
     font-size: 16px;
   }
 
+  /*
+    Native <select> min-width follows the longest option and can stretch the
+    whole workspace wider than the phone, then overflow-x-hidden clips the UI.
+  */
+  .app-shell main select,
+  .app-shell main input:not([type="checkbox"]):not([type="radio"]),
+  .app-shell main textarea {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .app-shell main {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
   [data-slot="button"]:not([data-size="icon"]):not([data-size^="icon-"]) {
     height: auto;
     max-width: 100%;

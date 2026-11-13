@@ -225,7 +225,7 @@ begin
         'destination_crate_id', (select id from public.crates where code = 'r33a'),
         'document_cases', 2,
         'counted_cases', 2,
-        'damaged_cases', 0
+        'damaged_cases', 0, 'price_per_case', 100
       ))
     );
     perform public.submit_stock_receipt((receipt ->> 'id')::uuid);
@@ -456,7 +456,7 @@ begin
       'destination_crate_id', (select id from public.crates where code = 'r33a'),
       'document_cases', 2,
       'counted_cases', 2,
-      'damaged_cases', 0
+      'damaged_cases', 0, 'price_per_case', 100
     ))
   );
   perform public.submit_stock_receipt((receipt ->> 'id')::uuid);

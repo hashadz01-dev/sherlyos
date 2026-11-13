@@ -131,9 +131,9 @@ export function DamageLineEditor({
   }
 
   return (
-    <section className="grid gap-3">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-sm font-semibold">Damage lines</h2>
+    <section className="grid min-w-0 max-w-full gap-3">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
+        <h2 className="text-sm font-semibold">Damaged products</h2>
         {storageLike ? (
           <Button
             type="button"
@@ -158,7 +158,7 @@ export function DamageLineEditor({
               ])
             }
           >
-            Add line
+            Add product
           </Button>
         ) : null}
       </div>
@@ -279,7 +279,7 @@ export function DamageLineEditor({
         : null}
 
       {lines.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No damage lines yet.</p>
+        <p className="text-sm text-muted-foreground">No damaged products yet.</p>
       ) : null}
 
       {/* One shared list so each line can suggest client Excel classifications. */}
@@ -301,14 +301,18 @@ export function DamageLineEditor({
           return (
           <li
             key={line.key}
-            className="grid gap-3 rounded-2xl bg-card p-3 ring-1 ring-border md:grid-cols-2"
+            className="grid min-w-0 max-w-full gap-3 overflow-hidden rounded-2xl bg-card p-3 ring-1 ring-border md:grid-cols-2"
           >
             {storageLike ? (
               <>
-                <Label className="grid gap-2 text-sm font-medium">
+                <Label
+                  className={`grid gap-2 text-sm font-medium${
+                    scenario === "shop_return" ? " md:col-span-2" : ""
+                  }`}
+                >
                   Product
                   <select
-                    className="h-10 rounded-lg border border-input bg-transparent px-2.5 text-sm font-normal"
+                    className="h-10 w-full min-w-0 max-w-full rounded-lg border border-input bg-transparent px-2.5 text-sm font-normal"
                     value={line.product_id}
                     disabled={disabled}
                     onChange={(event) => {
@@ -321,6 +325,10 @@ export function DamageLineEditor({
                         product_sku: product?.sku ?? "",
                         product_name: product?.name ?? "",
                         lot_id: "",
+                        // Shop return has no crate UI; keep lines crate-free.
+                        ...(scenario === "shop_return"
+                          ? { crate_id: "", crate_code: "" }
+                          : {}),
                       })
                     }}
                   >
@@ -332,39 +340,42 @@ export function DamageLineEditor({
                     ))}
                   </select>
                 </Label>
-                <Label className="grid gap-2 text-sm font-medium">
-                  Crate{scenario === "shop_return" ? " (optional)" : ""}
-                  <select
-                    className="h-10 rounded-lg border border-input bg-transparent px-2.5 text-sm font-normal"
-                    value={line.crate_id}
-                    disabled={disabled}
-                    onChange={(event) => {
-                      const crate = catalogs.crates?.find(
-                        (row) => row.id === event.target.value,
-                      )
-                      // Crate change invalidates lot selection for this grain.
-                      patch(index, {
-                        crate_id: event.target.value,
-                        crate_code: crate?.code ?? "",
-                        lot_id: "",
-                      })
-                    }}
-                  >
-                    <option value="">Select crate</option>
-                    {(catalogs.crates ?? []).map((crate) => (
-                      <option key={crate.id} value={crate.id}>
-                        {crate.code}
-                        {crate.zone_code ? ` · ${crate.zone_code}` : ""}
-                      </option>
-                    ))}
-                  </select>
-                </Label>
+                {/* Crate is storage-only; shop return does not locate damage in a crate. */}
+                {scenario === "storage" ? (
+                  <Label className="grid gap-2 text-sm font-medium">
+                    Crate
+                    <select
+                      className="h-10 w-full min-w-0 max-w-full rounded-lg border border-input bg-transparent px-2.5 text-sm font-normal"
+                      value={line.crate_id}
+                      disabled={disabled}
+                      onChange={(event) => {
+                        const crate = catalogs.crates?.find(
+                          (row) => row.id === event.target.value,
+                        )
+                        // Crate change invalidates lot selection for this grain.
+                        patch(index, {
+                          crate_id: event.target.value,
+                          crate_code: crate?.code ?? "",
+                          lot_id: "",
+                        })
+                      }}
+                    >
+                      <option value="">Select crate</option>
+                      {(catalogs.crates ?? []).map((crate) => (
+                        <option key={crate.id} value={crate.id}>
+                          {crate.code}
+                          {crate.zone_code ? ` · ${crate.zone_code}` : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </Label>
+                ) : null}
                 {scenario === "storage" && requireStorageLot ? (
                   <Label className="grid gap-2 text-sm font-medium md:col-span-2">
                     Stock lot
                     <select
                       aria-label="Stock lot"
-                      className="h-10 rounded-lg border border-input bg-transparent px-2.5 text-sm font-normal"
+                      className="h-10 w-full min-w-0 max-w-full rounded-lg border border-input bg-transparent px-2.5 text-sm font-normal"
                       value={line.lot_id}
                       disabled={
                         disabled || !line.product_id || !line.crate_id
@@ -445,18 +456,6 @@ export function DamageLineEditor({
                 disabled={disabled}
                 onChange={(event) =>
                   patch(index, { damage_reason: event.target.value })
-                }
-              />
-            </Label>
-            <Label className="grid gap-2 text-sm font-medium md:col-span-2">
-              Line notes
-              <textarea
-                className="min-h-16 rounded-xl border bg-transparent px-3 py-2 text-sm"
-                maxLength={500}
-                value={line.notes}
-                disabled={disabled}
-                onChange={(event) =>
-                  patch(index, { notes: event.target.value })
                 }
               />
             </Label>

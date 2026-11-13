@@ -136,10 +136,11 @@ function DamageReportEditor({
       : "")
   const setScenario = setScenarioChoice
   const stockHoldReady = readiness.data?.stock_hold_ready === true
-  const godownOptions =
-    access.isShopReturnReporterOnly || scenario === "shop_return"
-      ? (receiveGodowns.data ?? [])
-      : (locations.branches.data ?? [])
+  // Shop return never shows a godown picker. Other scenarios still choose a site.
+  const showGodownSelect = scenario !== "shop_return"
+  const godownOptions = showGodownSelect
+    ? (locations.branches.data ?? [])
+    : (receiveGodowns.data ?? [])
   const editable =
     !report ||
     (isEditableDamageStatus(report.status) &&
@@ -181,6 +182,19 @@ function DamageReportEditor({
       })),
     )
   }, [report, dirty])
+
+  // create_damage_report still requires target_godown. Shop return hides the
+  // picker, so assign the first active receive godown for new drafts only.
+  useEffect(() => {
+    if (scenario !== "shop_return" || report) return
+    const options = receiveGodowns.data ?? []
+    if (options.length === 0) return
+    setGodownId((current) =>
+      current && options.some((row) => row.id === current)
+        ? current
+        : (options[0]?.id ?? ""),
+    )
+  }, [scenario, receiveGodowns.data, report])
 
   useEffect(() => {
     if (!dirty) return
@@ -325,12 +339,20 @@ function DamageReportEditor({
   }
 
   async function saveDraft(options?: { replaceUrl?: boolean }) {
-    if (!scenario || !godownId) {
-      setActionError("Select a scenario and godown.")
+    if (!scenario) {
+      setActionError("Select a scenario.")
+      return null
+    }
+    if (!godownId) {
+      setActionError(
+        scenario === "shop_return"
+          ? "Receiving godown is still loading. Try again in a moment."
+          : "Select a godown.",
+      )
       return null
     }
     if (lineErrors.length > 0) {
-      setActionError(lineErrors[0] ?? "Correct the damage lines.")
+      setActionError(lineErrors[0] ?? "Correct the damaged products.")
       return null
     }
     if (busy) return null
@@ -470,7 +492,7 @@ function DamageReportEditor({
   }
 
   return (
-    <section className="min-w-0 grid gap-5">
+    <section className="grid min-w-0 max-w-full gap-4 sm:gap-5">
       <PageHeader
         title={
           mode === "create"
@@ -479,9 +501,9 @@ function DamageReportEditor({
               ? `Edit ${report.report_number}`
               : "Edit damage report"
         }
-        description="Save a draft, attach private photo evidence, then submit through the trusted damage RPC. Stock is never posted from this screen."
+        description="Save a draft, attach private photo evidence, then submit. Stock is never posted from this screen."
         action={
-          <div className="flex flex-wrap gap-2">
+          <div className="flex w-full min-w-0 flex-wrap gap-2 sm:w-auto">
             {report ? (
               <StatusBadge tone={damageStatusTone[report.status]}>
                 {formatDamageStatus(report.status)}
@@ -489,7 +511,7 @@ function DamageReportEditor({
             ) : (
               <StatusBadge tone="neutral">Unsaved</StatusBadge>
             )}
-            <Button asChild variant="outline">
+            <Button asChild variant="outline" className="w-full sm:w-auto">
               <Link to={report ? `/damage/${report.id}` : "/damage/reports"}>
                 Cancel
               </Link>
@@ -507,33 +529,35 @@ function DamageReportEditor({
         </p>
       ) : null}
 
-      <Label
-        className="grid max-w-sm gap-2 text-sm font-medium"
-        htmlFor="damage-godown"
-      >
-        Godown
-        <select
-          id="damage-godown"
-          className="h-10 rounded-lg border border-input bg-transparent px-2.5 text-sm font-normal"
-          value={godownId}
-          disabled={Boolean(report) || busy !== null}
-          onChange={(event) => {
-            setGodownId(event.target.value)
-            setSource(null)
-            setCatalogs({})
-            setRefs(emptySourceRefs())
-            setLines([])
-            markDirty()
-          }}
+      {showGodownSelect ? (
+        <Label
+          className="grid max-w-sm gap-2 text-sm font-medium"
+          htmlFor="damage-godown"
         >
-          <option value="">Select godown</option>
-          {godownOptions.map((branch) => (
-            <option key={branch.id} value={branch.id}>
-              {formatGodownLabel({ code: branch.code, name: branch.name })}
-            </option>
-          ))}
-        </select>
-      </Label>
+          Godown
+          <select
+            id="damage-godown"
+            className="h-10 rounded-lg border border-input bg-transparent px-2.5 text-sm font-normal"
+            value={godownId}
+            disabled={Boolean(report) || busy !== null}
+            onChange={(event) => {
+              setGodownId(event.target.value)
+              setSource(null)
+              setCatalogs({})
+              setRefs(emptySourceRefs())
+              setLines([])
+              markDirty()
+            }}
+          >
+            <option value="">Select godown</option>
+            {godownOptions.map((branch) => (
+              <option key={branch.id} value={branch.id}>
+                {formatGodownLabel({ code: branch.code, name: branch.name })}
+              </option>
+            ))}
+          </select>
+        </Label>
+      ) : null}
 
       <DamageScenarioPicker
         value={scenario}
@@ -541,6 +565,11 @@ function DamageReportEditor({
         disabled={Boolean(report) || busy !== null}
         onChange={(next) => {
           setScenario(next)
+          // Only shop return hides the picker. Entering it clears so the
+          // receive-godown effect can assign; leaving it needs a fresh pick.
+          if (next === "shop_return" || scenario === "shop_return") {
+            setGodownId("")
+          }
           setSource(null)
           setCatalogs({})
           setRefs(emptySourceRefs())
@@ -560,10 +589,15 @@ function DamageReportEditor({
           disabled={busy !== null}
           onSelect={onSelectSource}
           onCatalogs={setCatalogs}
+          selectedLabel={
+            source?.label || report?.shop_name || ""
+          }
         />
       ) : null}
 
-      {scenario ? (
+      {scenario &&
+      (scenario !== "shop_return" ||
+        Boolean(source?.id || refs.shopId)) ? (
         <DamageLineEditor
           scenario={scenario}
           source={source}
@@ -587,10 +621,10 @@ function DamageReportEditor({
         </ul>
       ) : null}
 
-      <Label className="grid gap-2 text-sm font-medium">
+      <Label className="grid min-w-0 gap-2 text-sm font-medium">
         Report notes
         <textarea
-          className="min-h-20 rounded-xl border bg-transparent px-3 py-2 text-sm"
+          className="min-h-20 w-full min-w-0 max-w-full rounded-xl border bg-transparent px-3 py-2 text-sm"
           maxLength={500}
           value={notes}
           disabled={busy !== null}
@@ -635,9 +669,10 @@ function DamageReportEditor({
         </p>
       ) : null}
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex min-w-0 max-w-full flex-col gap-2 sm:flex-row sm:flex-wrap">
         <Button
           type="button"
+          className="w-full sm:w-auto"
           disabled={busy !== null}
           onClick={() => void saveDraft()}
         >
@@ -646,6 +681,7 @@ function DamageReportEditor({
         <Button
           type="button"
           variant="outline"
+          className="w-full sm:w-auto"
           disabled={busy !== null || blockers.length > 0}
           onClick={() => setConfirmOpen(true)}
         >

@@ -461,10 +461,12 @@ test("godown manager confirms dispatch and assigns delivery", async ({ page }) =
   )
   expect(ledger).toBe("2|3|2")
 
+  // First crew slot keeps aria-label "Delivery assignee"; extra slots use "Delivery assignee N".
+  const assigneeSelect = page.getByLabel("Delivery assignee", { exact: true })
   await expect(
-    page.locator(`select[aria-label="Delivery assignee"] option[value="${fixture.driverId}"]`),
+    assigneeSelect.locator(`option[value="${fixture.driverId}"]`),
   ).toBeAttached({ timeout: 20_000 })
-  await page.getByLabel("Delivery assignee").selectOption(fixture.driverId)
+  await assigneeSelect.selectOption(fixture.driverId)
   await expect(
     page.locator(`select[aria-label="Delivery vehicle"] option[value="${fixture.vehicleId}"]`),
   ).toBeAttached({ timeout: 20_000 })

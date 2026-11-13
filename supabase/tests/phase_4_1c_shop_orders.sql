@@ -477,9 +477,17 @@ do $$
 declare
   payload jsonb;
 begin
-  payload := public.cancel_order(current_setting('sherlyos.held_cancel')::uuid, 3, null, 'p41c-creator-cancel-held');
+  payload := public.cancel_order(
+    current_setting('sherlyos.held_cancel')::uuid,
+    3,
+    'Creator cancelled held order',
+    'p41c-creator-cancel-held'
+  );
   if payload -> 'order' ->> 'status' is distinct from 'cancelled' then
     raise exception 'creator cancel held failed';
+  end if;
+  if payload -> 'order' ->> 'cancellation_reason' is distinct from 'Creator cancelled held order' then
+    raise exception 'creator cancel held must store the cancellation note';
   end if;
 end;
 $$;

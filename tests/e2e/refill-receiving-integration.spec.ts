@@ -71,14 +71,17 @@ async function fillLinkedLines(page: Page, countedA: string, countedB: string) {
   const crates = page.getByLabel("Destination crate")
   const counted = page.getByLabel("Counted cases")
   const damaged = page.getByLabel("Damaged cases")
+  const prices = page.getByLabel("Price per case (INR)")
   await zones.nth(0).selectOption({ index: 1 })
   await crates.nth(0).selectOption({ index: 1 })
   await counted.nth(0).fill(countedA)
   await damaged.nth(0).fill("0")
+  await prices.nth(0).fill("100")
   await zones.nth(1).selectOption({ index: 1 })
   await crates.nth(1).selectOption({ index: 1 })
   await counted.nth(1).fill(countedB)
   await damaged.nth(1).fill("0")
+  await prices.nth(1).fill("100")
 }
 
 test.beforeAll(() => {
@@ -329,6 +332,7 @@ test("unlinked receiving still posts accepted cases", async ({ page }) => {
   await page.getByLabel("Document cases").fill("1")
   await page.getByLabel("Counted cases").fill("1")
   await page.getByLabel("Damaged cases").fill("0")
+  await page.getByLabel("Price per case (INR)").fill("100")
   await page.getByRole("button", { name: "Save draft" }).click()
   await expect(page.getByRole("heading", { name: /^RC-/ })).toBeVisible({ timeout: 20_000 })
   await page.getByRole("button", { name: "Submit for verification" }).click()

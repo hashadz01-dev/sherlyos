@@ -163,7 +163,7 @@ language sql as $$
     'destination_crate_id', crates.id,
     'document_cases', counted,
     'counted_cases', counted,
-    'damaged_cases', damaged
+    'damaged_cases', damaged, 'price_per_case', 100
   )
   from public.products, public.crates
   where products.sku = target_sku and crates.code = crate_code;
@@ -316,7 +316,7 @@ begin
           'destination_crate_id', (select id from public.crates where code = 'm64_sql_c'),
           'document_cases', 1,
           'counted_cases', 1,
-          'damaged_cases', 0
+          'damaged_cases', 0, 'price_per_case', 100
         )
       )
     );

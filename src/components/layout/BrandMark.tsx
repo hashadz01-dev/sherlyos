@@ -1,9 +1,8 @@
-import { useEffect, useState } from "react"
 import { Link } from "react-router"
 import { cn } from "cn"
 
-/** Cache-bust after transparent crop so browsers do not keep the old opaque mark. */
-const logoSrc = "/branding/sherlys-logo.png?v=3"
+/** Cache-bust so browsers/PWA do not keep a prior failed or removed mark. */
+const logoSrc = "/branding/sherlys-logo.png?v=4"
 
 /**
  * Login uses stacked `lg` so the wordmark and product name share one left edge.
@@ -47,16 +46,8 @@ export function BrandMark({
   /** Closes the mobile sheet after the logo is used as a home link. */
   onNavigate?: () => void
 }) {
-  const [logoReady, setLogoReady] = useState(false)
   const scale = sizes[size ?? (compact ? "compact" : "default")]
   const stacked = scale.layout === "stack"
-
-  useEffect(() => {
-    const image = new Image()
-    image.onload = () => setLogoReady(true)
-    image.onerror = () => setLogoReady(false)
-    image.src = logoSrc
-  }, [])
 
   return (
     <Link
@@ -69,13 +60,15 @@ export function BrandMark({
         tone === "light" && "focus-visible:outline-white",
       )}
     >
-      {logoReady ? (
-        <img
-          src={logoSrc}
-          alt="Sherly's"
-          className={cn("shrink-0 object-contain object-left", scale.logo)}
-        />
-      ) : null}
+      {/* Always render — gating on preload hid the mark when cache/SW missed once. */}
+      <img
+        src={logoSrc}
+        alt="Sherly's"
+        width={660}
+        height={336}
+        decoding="async"
+        className={cn("shrink-0 object-contain object-left", scale.logo)}
+      />
       <div className="min-w-0">
         <p
           className={cn(

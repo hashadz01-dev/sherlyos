@@ -41,6 +41,8 @@ export default defineConfig({
         "favicon-48x48-v3bcc2221.png",
         "apple-touch-icon-v45da09f5.png",
         "branding/sherlys-app-icon.png",
+        // Sidebar/login wordmark — precache so custom-domain clients keep the mark.
+        "branding/sherlys-logo.png",
         // Unversioned copies remain for stale manifests until clients update.
         "favicon-32x32.png",
         "favicon-48x48.png",

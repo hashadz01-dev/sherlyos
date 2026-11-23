@@ -312,6 +312,21 @@ function DamageReportEditor({
         lotAvailableById,
       })
     : []
+  // Godown reminder first for picker scenarios, then product/line checks.
+  const formReminders: string[] = []
+  if (showGodownSelect && scenario && !godownId) {
+    formReminders.push("Select a godown.")
+  }
+  if (scenario && (godownId || !showGodownSelect)) {
+    formReminders.push(...lineErrors)
+  } else if (
+    scenario &&
+    showGodownSelect &&
+    !godownId &&
+    lineErrors.includes("Add at least one damaged product.")
+  ) {
+    formReminders.push("Add at least one damaged product.")
+  }
   const sourceSelected =
     scenario === "storage"
       ? Boolean(godownId)
@@ -529,6 +544,26 @@ function DamageReportEditor({
         </p>
       ) : null}
 
+      <DamageScenarioPicker
+        value={scenario}
+        allowed={access.availableScenarios}
+        disabled={Boolean(report) || busy !== null}
+        onChange={(next) => {
+          setScenario(next)
+          // Only shop return hides the picker. Entering it clears so the
+          // receive-godown effect can assign; leaving it needs a fresh pick.
+          if (next === "shop_return" || scenario === "shop_return") {
+            setGodownId("")
+          }
+          setSource(null)
+          setCatalogs({})
+          setRefs(emptySourceRefs())
+          setLines([])
+          markDirty()
+        }}
+      />
+
+      {/* Godown sits under scenario — required for every scenario except shop return. */}
       {showGodownSelect ? (
         <Label
           className="grid max-w-sm gap-2 text-sm font-medium"
@@ -558,25 +593,6 @@ function DamageReportEditor({
           </select>
         </Label>
       ) : null}
-
-      <DamageScenarioPicker
-        value={scenario}
-        allowed={access.availableScenarios}
-        disabled={Boolean(report) || busy !== null}
-        onChange={(next) => {
-          setScenario(next)
-          // Only shop return hides the picker. Entering it clears so the
-          // receive-godown effect can assign; leaving it needs a fresh pick.
-          if (next === "shop_return" || scenario === "shop_return") {
-            setGodownId("")
-          }
-          setSource(null)
-          setCatalogs({})
-          setRefs(emptySourceRefs())
-          setLines([])
-          markDirty()
-        }}
-      />
 
       {scenario && godownId ? (
         <DamageSourcePicker
@@ -613,10 +629,10 @@ function DamageReportEditor({
         />
       ) : null}
 
-      {lineErrors.length > 0 ? (
-        <ul className="grid gap-1 text-sm text-destructive">
-          {lineErrors.map((error) => (
-            <li key={error}>{error}</li>
+      {formReminders.length > 0 ? (
+        <ul className="grid gap-1 text-sm text-destructive" role="list">
+          {formReminders.map((message) => (
+            <li key={message}>{message}</li>
           ))}
         </ul>
       ) : null}

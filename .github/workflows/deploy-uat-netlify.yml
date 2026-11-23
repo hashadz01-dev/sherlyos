@@ -1,6 +1,7 @@
-# UAT frontend CD via Netlify CLI (owner token).
-# Bypasses Free-plan "unrecognized Git contributor" blocks on private repos.
-name: Deploy UAT to Netlify
+# Auto-deploy main → Netlify (istocks.in / sherlyos site).
+# Builds in GitHub Actions, then publishes dist with the Netlify CLI.
+# Netlify Git builds stay skipped via netlify.toml ignore = "exit 0".
+name: Deploy production to Netlify
 
 on:
   push:
@@ -8,11 +9,15 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: deploy-uat-netlify
+  group: deploy-production-netlify
   cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
   deploy:
+    name: Build and deploy
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -27,6 +32,25 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Verify deploy secrets
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          missing=0
+          for name in NETLIFY_AUTH_TOKEN NETLIFY_SITE_ID VITE_SUPABASE_URL VITE_SUPABASE_PUBLISHABLE_KEY; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing GitHub Actions secret: $name"
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            exit 1
+          fi
+          echo "All required deploy secrets are present."
 
       # Same guard as Netlify builds: development project only, no service_role.
       - name: Build

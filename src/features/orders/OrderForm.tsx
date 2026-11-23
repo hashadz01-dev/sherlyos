@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react"
 import { ProductSearchField } from "@/components/forms/ProductSearchField"
 import { Button } from "@/components/ui/button"
+import { OrderVoiceNoteField } from "@/features/orders/components/OrderVoiceNoteField"
 import { useUnsavedWorkGuard } from "@/hooks/use-unsaved-work-guard"
 import type {
   OrderCatalogProduct,
@@ -19,6 +20,10 @@ export type OrderFormValues = {
   source: OrderSource
   notes: string
   lines: OrderLineInput[]
+  /** Fresh recording to upload after save; null means no new take. */
+  voiceNoteBlob: Blob | null
+  /** When editing, true if the taker removed the previously saved voice note. */
+  clearVoiceNote: boolean
 }
 
 type DraftLine = {
@@ -73,6 +78,8 @@ export function OrderForm({
   onSubmit,
   /** Capture-only UI: shop + products; source defaults for salesperson. */
   simplified = false,
+  /** Existing private path when editing a draft/held order. */
+  existingVoiceNotePath = null,
 }: {
   shops: OrderCatalogShop[]
   products: OrderCatalogProduct[]
@@ -82,12 +89,15 @@ export function OrderForm({
   error: string | null
   onSubmit: (values: OrderFormValues) => void
   simplified?: boolean
+  existingVoiceNotePath?: string | null
 }) {
   const [shopId, setShopId] = useState(initial.shopId)
   const [source, setSource] = useState<OrderSource>(
     simplified ? "salesperson" : initial.source,
   )
   const [notes, setNotes] = useState(initial.notes)
+  const [voiceNoteBlob, setVoiceNoteBlob] = useState<Blob | null>(null)
+  const [clearVoiceNote, setClearVoiceNote] = useState(false)
   const [lines, setLines] = useState<DraftLine[]>(() => toDraftLines(initial.lines))
   const [dirty, setDirty] = useState(false)
   // Protect in-progress order capture from PWA skipWaiting reloads.
@@ -141,6 +151,8 @@ export function OrderForm({
             product_id: line.product_id,
             requested_cases: line.requested_cases as number,
           })),
+          voiceNoteBlob,
+          clearVoiceNote,
         })
       }}
     >
@@ -301,18 +313,34 @@ export function OrderForm({
         </Button>
       </fieldset>
 
-      <label className="grid gap-1 text-sm">
-        Notes <span className="font-normal text-muted-foreground">(optional)</span>
-        <textarea
-          className="min-h-24 rounded-xl border bg-card px-3 py-2"
-          value={notes}
-          onChange={(event) => {
+      <div className="grid gap-3">
+        <label className="grid gap-1 text-sm">
+          Notes <span className="font-normal text-muted-foreground">(optional)</span>
+          <textarea
+            className="min-h-24 rounded-xl border bg-card px-3 py-2"
+            value={notes}
+            onChange={(event) => {
+              markDirty()
+              setNotes(event.target.value)
+            }}
+            maxLength={500}
+          />
+        </label>
+        <OrderVoiceNoteField
+          existingPath={existingVoiceNotePath}
+          disabled={pending}
+          onBlobChange={(blob) => {
             markDirty()
-            setNotes(event.target.value)
+            setVoiceNoteBlob(blob)
+            if (blob) setClearVoiceNote(false)
           }}
-          maxLength={500}
+          onClearExisting={() => {
+            markDirty()
+            setVoiceNoteBlob(null)
+            setClearVoiceNote(true)
+          }}
         />
-      </label>
+      </div>
 
       {error ? (
         <p role="alert" className="text-sm text-destructive">

@@ -8,11 +8,27 @@ import { useDocumentTitle } from "@/hooks/use-document-title"
 import { useAccess } from "@/lib/access/use-access"
 import { useAuth } from "@/hooks/use-auth"
 import {
+  clearOrderVoiceNote,
   createOrder,
   getOrder,
   loadOrderShops,
   setOrder,
+  uploadOrderVoiceNote,
 } from "@/lib/orders/api"
+
+async function persistVoiceNote(
+  orderId: string,
+  values: OrderFormValues,
+) {
+  // Order taker only: upload a new take, or clear a previously saved note.
+  if (values.voiceNoteBlob) {
+    await uploadOrderVoiceNote(orderId, values.voiceNoteBlob)
+    return
+  }
+  if (values.clearVoiceNote) {
+    await clearOrderVoiceNote(orderId)
+  }
+}
 
 export function NewOrderPage() {
   useDocumentTitle("New order")
@@ -22,14 +38,17 @@ export function NewOrderPage() {
   const simplified = can("orders.capture") && !can("orders.verify")
   const shops = useQuery({ queryKey: ["order-shops"], queryFn: loadOrderShops })
   const create = useMutation({
-    mutationFn: (values: OrderFormValues) =>
-      createOrder({
+    mutationFn: async (values: OrderFormValues) => {
+      const created = await createOrder({
         shopId: values.shopId,
         source: values.source,
         notes: values.notes,
         lines: values.lines,
         idempotencyKey: `ord-${crypto.randomUUID()}`,
-      }),
+      })
+      await persistVoiceNote(created.order.id, values)
+      return created
+    },
     onSuccess: async (created) => {
       await queryClient.invalidateQueries({ queryKey: ["orders"] })
       navigate(`/orders/${created.order.id}`)
@@ -71,6 +90,8 @@ export function NewOrderPage() {
             source: can("orders.verify") ? "accounts" : "salesperson",
             notes: "",
             lines: [{ product_id: "", requested_cases: 1 }],
+            voiceNoteBlob: null,
+            clearVoiceNote: false,
           }}
           submitLabel="Create draft"
           pending={create.isPending}
@@ -97,11 +118,11 @@ export function EditOrderPage() {
   })
   const shops = useQuery({ queryKey: ["order-shops"], queryFn: loadOrderShops })
   const save = useMutation({
-    mutationFn: (values: OrderFormValues) => {
+    mutationFn: async (values: OrderFormValues) => {
       if (!detail.data) {
         throw new Error("Order is not loaded.")
       }
-      return setOrder({
+      const updated = await setOrder({
         orderId,
         expectedVersion: detail.data.order.version,
         shopId: values.shopId,
@@ -110,6 +131,8 @@ export function EditOrderPage() {
         lines: values.lines,
         idempotencyKey: `ord-edit-${crypto.randomUUID()}`,
       })
+      await persistVoiceNote(updated.order.id, values)
+      return updated
     },
     onSuccess: async (updated) => {
       await queryClient.invalidateQueries({ queryKey: ["orders"] })
@@ -158,6 +181,7 @@ export function EditOrderPage() {
           shops={shops.data}
           products={[]}
           simplified={simplified}
+          existingVoiceNotePath={order.voice_note_path ?? null}
           initial={{
             shopId: order.shop_id,
             source: order.source,
@@ -166,6 +190,8 @@ export function EditOrderPage() {
               product_id: line.product_id,
               requested_cases: line.requested_cases,
             })),
+            voiceNoteBlob: null,
+            clearVoiceNote: false,
           }}
           submitLabel="Save changes"
           pending={save.isPending}

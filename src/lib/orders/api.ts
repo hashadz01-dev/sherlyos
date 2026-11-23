@@ -47,6 +47,8 @@ export type OrderRow = {
   source: OrderSource
   source_reference: string | null
   notes: string | null
+  /** Private object path in order-voice-notes; null when no recording. */
+  voice_note_path?: string | null
   created_by: string
   status: OrderStatus
   fulfilment_status?: OrderFulfilmentStatus
@@ -60,6 +62,24 @@ export type OrderRow = {
   cancellation_reason: string | null
   created_at: string
   updated_at: string
+}
+
+/** Private bucket for order-taker voice notes. */
+export const ORDER_VOICE_NOTE_BUCKET = "order-voice-notes"
+
+const VOICE_MIME_EXTENSION: Record<string, string> = {
+  "audio/webm": "webm",
+  "audio/mp4": "m4a",
+  "audio/mpeg": "mp3",
+  "audio/ogg": "ogg",
+  "audio/wav": "wav",
+  "audio/x-m4a": "m4a",
+  "audio/aac": "aac",
+}
+
+function voiceExtension(mime: string) {
+  const base = mime.split(";")[0]?.trim().toLowerCase() ?? ""
+  return VOICE_MIME_EXTENSION[base] ?? "webm"
 }
 
 export type OrderLine = {
@@ -248,6 +268,44 @@ export function setOrder(input: {
     order_notes: input.notes?.trim() || null,
     order_lines: input.lines,
     idempotency_key: input.idempotencyKey,
+  })
+}
+
+/** Signed URL so warehouse/accounts can play the order-taker voice note. */
+export async function resolveOrderVoiceNoteUrl(path: string | null | undefined) {
+  if (!path?.trim()) return null
+  const signed = await client()
+    .storage.from(ORDER_VOICE_NOTE_BUCKET)
+    .createSignedUrl(path, 60 * 60)
+  if (signed.error) {
+    throw new Error(signed.error.message)
+  }
+  return signed.data.signedUrl
+}
+
+/**
+ * Upload a recorded blob under {orderId}/… then attach the path on the order.
+ * Only the order creator may call this (enforced by storage RLS + RPC).
+ */
+export async function uploadOrderVoiceNote(orderId: string, blob: Blob) {
+  const mime = blob.type || "audio/webm"
+  const objectPath = `${orderId}/${crypto.randomUUID()}.${voiceExtension(mime)}`
+  const uploaded = await client()
+    .storage.from(ORDER_VOICE_NOTE_BUCKET)
+    .upload(objectPath, blob, { contentType: mime, upsert: false })
+  if (uploaded.error) {
+    throw new Error(uploaded.error.message)
+  }
+  return callOrderRpc<OrderDetail>("set_order_voice_note", {
+    target_order: orderId,
+    object_path: objectPath,
+  })
+}
+
+/** Remove the attached voice note from a draft/held order owned by the caller. */
+export function clearOrderVoiceNote(orderId: string) {
+  return callOrderRpc<OrderDetail>("clear_order_voice_note", {
+    target_order: orderId,
   })
 }
 

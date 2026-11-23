@@ -5,6 +5,7 @@ import { LoadingBlock } from "@/components/shared/LoadingState"
 import { PageHeader } from "@/components/shared/PageHeader"
 import { StatusBadge } from "@/components/shared/StatusBadge"
 import { Button } from "@/components/ui/button"
+import { OrderVoiceNotePlayer } from "@/features/orders/components/OrderVoiceNotePlayer"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { useAccess } from "@/lib/access/use-access"
 import {
@@ -373,6 +374,12 @@ function OrderRecordPage({ mode }: { mode: OrderWorkflowMode }) {
             <div className="sm:col-span-2">
               <dt className="text-sm text-muted-foreground">Notes</dt>
               <dd>{order.notes ?? "—"}</dd>
+            </div>
+            <div className="sm:col-span-2">
+              <dt className="text-sm text-muted-foreground">Voice note</dt>
+              <dd className="mt-1">
+                <OrderVoiceNotePlayer path={order.voice_note_path} />
+              </dd>
             </div>
             {order.cancellation_reason ? (
               <div className="sm:col-span-2">

@@ -47,6 +47,8 @@ import {
   InvoicesPage,
   CreditAdjustmentsPage,
   CreditAdjustmentPreviewPage,
+  DebitNotesPage,
+  DebitNoteDetailPage,
   LocationsPage,
   LotReconciliationDetailPage,
   LotReconciliationPage,
@@ -103,6 +105,7 @@ import { RequireAnyPermission } from "@/lib/access/RequireAnyPermission"
 import { RequirePermission } from "@/lib/access/RequirePermission"
 import {
   creditAdjustmentNavPermissions,
+  debitNoteNavPermissions,
   invoiceNavPermissions,
   priceNavPermissions,
 } from "@/lib/invoices/rules"
@@ -384,6 +387,22 @@ export const appRouteObjects: RouteObject[] = [
                 permissions={[...creditAdjustmentNavPermissions]}
               >
                 <CreditAdjustmentPreviewPage />
+              </RequireAnyPermission>
+            ),
+          },
+          {
+            path: "debit-notes",
+            element: (
+              <RequireAnyPermission permissions={[...debitNoteNavPermissions]}>
+                <DebitNotesPage />
+              </RequireAnyPermission>
+            ),
+          },
+          {
+            path: "debit-notes/:debitNoteId",
+            element: (
+              <RequireAnyPermission permissions={[...debitNoteNavPermissions]}>
+                <DebitNoteDetailPage />
               </RequireAnyPermission>
             ),
           },

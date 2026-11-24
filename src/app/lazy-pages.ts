@@ -345,6 +345,16 @@ export const CreditAdjustmentPreviewPage = lazy(() =>
     default: m.CreditAdjustmentPreviewPage,
   })),
 )
+export const DebitNotesPage = lazy(() =>
+  import("@/features/invoices/DebitNotesPage").then((m) => ({
+    default: m.DebitNotesPage,
+  })),
+)
+export const DebitNoteDetailPage = lazy(() =>
+  import("@/features/invoices/DebitNoteDetailPage").then((m) => ({
+    default: m.DebitNoteDetailPage,
+  })),
+)
 export const ReportsPage = lazy(() =>
   import("@/features/reports/ReportsPage").then((m) => ({
     default: m.ReportsPage,

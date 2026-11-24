@@ -29,6 +29,7 @@ import {
 } from "lucide-react"
 import {
   creditAdjustmentNavPermissions,
+  debitNoteNavPermissions,
   invoiceNavPermissions,
   priceNavPermissions,
 } from "@/lib/invoices/rules"
@@ -135,6 +136,16 @@ export const navigationItems: AppNavItem[] = [
     group: "Operations",
     icon: Receipt,
     anyPermissions: [...creditAdjustmentNavPermissions],
+  },
+  {
+    to: "/debit-notes",
+    label: "Debit notes",
+    title: "Debit notes",
+    description:
+      "Accounts debit notes for verified shop returns. Issue and give the copy to the shopkeeper.",
+    group: "Operations",
+    icon: Receipt,
+    anyPermissions: [...debitNoteNavPermissions],
   },
   {
     to: "/deliveries",

@@ -101,6 +101,30 @@ export function invoiceNotesEmptyCopy(
   }
 }
 export const creditAdjustmentNavPermissions = ["invoices.review"] as const
+/** Accounts Debit Notes for verified shop returns (same permission as invoice review). */
+export const debitNoteNavPermissions = ["invoices.review"] as const
+
+export const debitNoteStatuses = ["draft", "issued", "cancelled"] as const
+export type DebitNoteStatusLabel = (typeof debitNoteStatuses)[number]
+
+export const debitNoteStatusLabel: Record<DebitNoteStatusLabel, string> = {
+  draft: "Draft",
+  issued: "Issued",
+  cancelled: "Cancelled",
+}
+
+export const debitNoteStatusTone: Record<
+  DebitNoteStatusLabel,
+  "info" | "success" | "neutral" | "warning" | "danger"
+> = {
+  draft: "info",
+  issued: "success",
+  cancelled: "neutral",
+}
+
+export function isDebitNoteStatus(value: string): value is DebitNoteStatusLabel {
+  return (debitNoteStatuses as readonly string[]).includes(value)
+}
 export const priceNavPermissions = [
   "products.price.manage",
   "products.price.read",

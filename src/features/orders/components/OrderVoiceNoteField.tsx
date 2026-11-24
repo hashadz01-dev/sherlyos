@@ -30,6 +30,9 @@ export function OrderVoiceNoteField({
   disabled,
   onBlobChange,
   onClearExisting,
+  title = "Voice note",
+  hint = "Optional · up to 2 minutes · order taker only",
+  description = "Record a short spoken requirement. Warehouse and accounts can play it on the order after you save.",
 }: {
   /** Saved path when editing an order that already has a voice note. */
   existingPath?: string | null
@@ -38,6 +41,9 @@ export function OrderVoiceNoteField({
   onBlobChange: (blob: Blob | null) => void
   /** When the taker removes a previously saved note on edit. */
   onClearExisting?: () => void
+  title?: string
+  hint?: string
+  description?: string
 }) {
   const [recording, setRecording] = useState(false)
   const [elapsed, setElapsed] = useState(0)
@@ -175,15 +181,10 @@ export function OrderVoiceNoteField({
   return (
     <div className="grid gap-2 rounded-xl border border-border/80 bg-card/40 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm font-medium">Voice note</p>
-        <p className="text-xs text-muted-foreground">
-          Optional · up to {MAX_SECONDS / 60} minutes · order taker only
-        </p>
+        <p className="text-sm font-medium">{title}</p>
+        <p className="text-xs text-muted-foreground">{hint}</p>
       </div>
-      <p className="text-xs text-muted-foreground">
-        Record a short spoken requirement. Warehouse and accounts can play it on
-        the order after you save.
-      </p>
+      <p className="text-xs text-muted-foreground">{description}</p>
 
       <div className="flex flex-wrap items-center gap-2">
         {!recording ? (

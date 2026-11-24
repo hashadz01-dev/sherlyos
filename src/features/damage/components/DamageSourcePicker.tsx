@@ -61,18 +61,56 @@ export function DamageSourcePicker({
         search: search.trim() || null,
         page,
         pageSize,
+        // Shop list call omits target_shop so products stay empty until a shop is picked.
+        targetShop: null,
       }),
     enabled: Boolean(scenario && godownId),
   })
 
+  // Shop-return products are shop-scoped (reviewed invoices); refetch catalogs when selected.
+  const shopProductCatalogs = useQuery({
+    queryKey: [
+      "damage-sources-shop-products",
+      scenario,
+      godownId,
+      selectedId,
+    ],
+    queryFn: () =>
+      listDamageReportSources({
+        scenario,
+        targetGodown: godownId,
+        page: 1,
+        pageSize: 1,
+        targetShop: selectedId,
+      }),
+    enabled: Boolean(shopReturn && scenario && godownId && selectedId),
+  })
+
   const items = sources.data?.items ?? []
-  const catalogs = sources.data?.catalogs ?? {}
+  const catalogs = shopReturn
+    ? (shopProductCatalogs.data?.catalogs ?? {})
+    : (sources.data?.catalogs ?? {})
   const total = sources.data?.total ?? 0
   const totalPages = Math.max(1, Math.ceil(total / pageSize))
 
   useEffect(() => {
+    if (shopReturn) {
+      // Push sold-product whitelist (or empty while loading / no shop).
+      if (shopProductCatalogs.data?.catalogs) {
+        onCatalogs?.(shopProductCatalogs.data.catalogs)
+      } else if (!selectedId) {
+        onCatalogs?.({})
+      }
+      return
+    }
     if (sources.data?.catalogs) onCatalogs?.(sources.data.catalogs)
-  }, [sources.data, onCatalogs])
+  }, [
+    shopReturn,
+    selectedId,
+    shopProductCatalogs.data,
+    sources.data,
+    onCatalogs,
+  ])
 
   useEffect(() => {
     if (scenario !== "storage" || !sources.data?.items[0] || selectedId) return
@@ -128,11 +166,12 @@ export function DamageSourcePicker({
     if (scenario === "transit") {
       return "Consumed dispatches you are authorized to report."
     }
-    return "Shops this account is allowed to report. The server omits shops that are not assigned to a salesperson. Select one shop per report."
+    return "Shops this account is allowed to report. After you select a shop, products come from that shop’s reviewed invoices only."
   }, [scenario])
 
   function applyItem(item: DamageSourceItem) {
     if (shopReturn) setSelectedShop(item)
+    // Shop-return catalogs refresh via shopProductCatalogs; pass current/empty here.
     onSelect(item, catalogs, sourceRefsForScenario(scenario, item))
   }
 
@@ -258,9 +297,19 @@ export function DamageSourcePicker({
             <div>
               <p className="text-sm font-medium">{displaySelectedLabel}</p>
               <p className="text-xs text-muted-foreground">
-                Damaged products for this shop are added below. Choosing another
-                shop replaces this selection.
+                Damaged products for this shop are added below from reviewed
+                invoices. Choosing another shop replaces this selection.
               </p>
+              {shopProductCatalogs.isLoading ? (
+                <p className="text-xs text-muted-foreground">
+                  Loading products sold to this shop…
+                </p>
+              ) : null}
+              {shopProductCatalogs.error ? (
+                <p role="alert" className="text-sm text-destructive">
+                  {shopProductCatalogs.error.message}
+                </p>
+              ) : null}
             </div>
           ) : (
             <p className="text-sm text-muted-foreground">Select a shop above.</p>

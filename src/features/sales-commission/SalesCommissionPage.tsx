@@ -1,10 +1,11 @@
 /**
  * Sales Commission hub — salesperson sees own plans; admin lists all salespeople
- * and opens a detail window for target, rates, and attainment.
+ * and opens a detail window for per-product targets, rates, and attainment.
  * Credits accrue only after POD delivery + reviewed invoice (server-side).
  */
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { Plus, Trash2 } from "lucide-react"
 import { AppModal } from "@/components/shared/AppModal"
 import { EmptyState } from "@/components/shared/EmptyState"
 import { LoadingBlock } from "@/components/shared/LoadingState"
@@ -20,6 +21,11 @@ import {
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { useAccess } from "@/lib/access/use-access"
 import { formatInr } from "@/lib/invoices/rules"
+import {
+  productSearchLabel,
+  searchProducts,
+  type ProductSearchRow,
+} from "@/lib/masters/product-search"
 import { canAny } from "@/lib/reports/access"
 import { toUserRpcMessage } from "@/lib/rpc/user-error"
 import {
@@ -38,15 +44,31 @@ function formatDate(value: string) {
   return value.slice(0, 10)
 }
 
+type ProductFormRow = {
+  key: string
+  productId: string
+  targetAmount: string
+  baseRatePct: string
+  revisedRatePct: string
+}
+
 type PlanFormState = {
   planId: string | null
   salespersonId: string
   periodStart: string
   periodEnd: string
-  targetAmount: string
-  baseRatePct: string
-  revisedRatePct: string
   status: "active" | "closed"
+  products: ProductFormRow[]
+}
+
+function emptyProductRow(): ProductFormRow {
+  return {
+    key: crypto.randomUUID(),
+    productId: "",
+    targetAmount: "",
+    baseRatePct: "10",
+    revisedRatePct: "15",
+  }
 }
 
 function emptyForm(salespersonId = ""): PlanFormState {
@@ -55,10 +77,8 @@ function emptyForm(salespersonId = ""): PlanFormState {
     salespersonId,
     periodStart: "",
     periodEnd: "",
-    targetAmount: "",
-    baseRatePct: "10",
-    revisedRatePct: "15",
     status: "active",
+    products: [emptyProductRow()],
   }
 }
 
@@ -98,11 +118,12 @@ function ProgressDashboard({
   payload: SalesCommissionProgressPayload
 }) {
   const { plan, progress, ledger } = payload
+  const products = payload.products ?? []
   return (
     <div className="grid min-w-0 max-w-full gap-4">
       <dl className="grid min-w-0 gap-3 text-sm sm:grid-cols-2">
         <div className="min-w-0 rounded-xl bg-slate-50 p-3">
-          <dt className="text-muted-foreground">Sales target</dt>
+          <dt className="text-muted-foreground">Sales target (all products)</dt>
           <dd className="mt-1 text-lg font-semibold break-words">
             {formatInr(plan.target_amount)}
           </dd>
@@ -114,23 +135,35 @@ function ProgressDashboard({
           </dd>
         </div>
         <div className="min-w-0 rounded-xl bg-slate-50 p-3">
-          <dt className="text-muted-foreground">Commission rate</dt>
-          <dd className="mt-1 text-lg font-semibold">{plan.base_rate_pct}%</dd>
-        </div>
-        <div className="min-w-0 rounded-xl bg-slate-50 p-3">
-          <dt className="text-muted-foreground">Revised commission</dt>
-          <dd className="mt-1 text-lg font-semibold">{plan.revised_rate_pct}%</dd>
-        </div>
-        <div className="min-w-0 rounded-xl bg-slate-50 p-3 sm:col-span-2">
           <dt className="text-muted-foreground">Commission earned</dt>
           <dd className="mt-1 text-lg font-semibold break-words">
             {formatInr(progress.commission_earned)}
           </dd>
           <p className="mt-1 text-xs text-muted-foreground">
-            Rate in force: {progress.rate_in_force_pct}%
-            {progress.target_attained
-              ? " (revised — target attained)"
-              : " (base)"}
+            Rates are set per product below.
+          </p>
+        </div>
+        <div className="min-w-0 rounded-xl bg-slate-50 p-3">
+          <dt className="text-muted-foreground">Negative commission</dt>
+          <dd className="mt-1 text-lg font-semibold break-words">
+            {formatInr(progress.negative_commission ?? 0)}
+          </dd>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Clawed back from verified shop returns. Cleared by later sales
+            first.
+          </p>
+        </div>
+        <div className="min-w-0 rounded-xl bg-slate-50 p-3 sm:col-span-2">
+          <dt className="text-muted-foreground">Commission payable</dt>
+          <dd className="mt-1 text-lg font-semibold break-words">
+            {formatInr(progress.commission_payable ?? 0)}
+          </dd>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Earned after shop-return clawbacks
+            {(progress.commission_cleared ?? 0) > 0
+              ? ` · ${formatInr(progress.commission_cleared)} cleared from later sales`
+              : ""}
+            .
           </p>
         </div>
       </dl>
@@ -146,6 +179,46 @@ function ProgressDashboard({
         </StatusBadge>
       </div>
 
+      {products.length > 0 ? (
+        <div className="grid min-w-0 gap-3">
+          <h3 className="text-sm font-semibold">Product targets</h3>
+          <ul className="grid min-w-0 gap-3">
+            {products.map((product) => (
+              <li
+                key={product.id}
+                className="grid min-w-0 gap-2 rounded-xl bg-slate-50 p-3"
+              >
+                <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium break-words">
+                      {product.product_sku} · {product.product_name}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Target {formatInr(product.target_amount)} ·{" "}
+                      {product.base_rate_pct}% → {product.revised_rate_pct}% ·
+                      in force {product.rate_in_force_pct}%
+                      {product.target_attained ? " (revised)" : " (base)"}
+                    </p>
+                  </div>
+                  <p className="text-sm font-semibold whitespace-nowrap">
+                    {formatInr(product.delivered_amount)}
+                  </p>
+                </div>
+                <AttainmentBar pct={product.pct_to_target} />
+                <p className="text-xs text-muted-foreground">
+                  Commission earned on this product:{" "}
+                  {formatInr(product.commission_earned)}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          This plan has no product targets yet. Edit the plan to add products.
+        </p>
+      )}
+
       {ledger.length > 0 ? (
         <div className="min-w-0 overflow-x-auto">
           <table className="w-full min-w-[28rem] text-left text-sm">
@@ -153,7 +226,7 @@ function ProgressDashboard({
               <tr className="border-b text-muted-foreground">
                 <th className="py-2 pr-2 font-medium">Delivered</th>
                 <th className="py-2 pr-2 font-medium">Invoice</th>
-                <th className="py-2 pr-2 font-medium">Rate</th>
+                <th className="py-2 pr-2 font-medium">Avg rate</th>
                 <th className="py-2 font-medium">Commission</th>
               </tr>
             </thead>
@@ -188,13 +261,34 @@ function PlanFormFields({
   form,
   setForm,
   salespeople,
+  productOptions,
   lockSalesperson,
 }: {
   form: PlanFormState
   setForm: (updater: (current: PlanFormState) => PlanFormState) => void
   salespeople: SalespersonOption[]
+  productOptions: ProductSearchRow[]
   lockSalesperson?: boolean
 }) {
+  function patchProduct(key: string, partial: Partial<ProductFormRow>) {
+    setForm((current) => ({
+      ...current,
+      products: current.products.map((row) =>
+        row.key === key ? { ...row, ...partial } : row,
+      ),
+    }))
+  }
+
+  function removeProduct(key: string) {
+    setForm((current) => ({
+      ...current,
+      products:
+        current.products.length <= 1
+          ? current.products
+          : current.products.filter((row) => row.key !== key),
+    }))
+  }
+
   return (
     <div className="grid min-w-0 gap-3 sm:grid-cols-2">
       <Label className="grid gap-1.5 text-sm">
@@ -263,48 +357,116 @@ function PlanFormFields({
           }
         />
       </Label>
-      <Label className="grid gap-1.5 text-sm">
-        Target (INR invoice value)
-        <Input
-          inputMode="decimal"
-          required
-          value={form.targetAmount}
-          onChange={(event) =>
-            setForm((current) => ({
-              ...current,
-              targetAmount: event.target.value,
-            }))
-          }
-        />
-      </Label>
-      <Label className="grid gap-1.5 text-sm">
-        Commission rate %
-        <Input
-          inputMode="decimal"
-          required
-          value={form.baseRatePct}
-          onChange={(event) =>
-            setForm((current) => ({
-              ...current,
-              baseRatePct: event.target.value,
-            }))
-          }
-        />
-      </Label>
-      <Label className="grid gap-1.5 text-sm sm:col-span-2">
-        Revised commission % (after target attained)
-        <Input
-          inputMode="decimal"
-          required
-          value={form.revisedRatePct}
-          onChange={(event) =>
-            setForm((current) => ({
-              ...current,
-              revisedRatePct: event.target.value,
-            }))
-          }
-        />
-      </Label>
+
+      <div className="grid min-w-0 gap-3 sm:col-span-2">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-semibold">Product targets</h3>
+            <p className="text-xs text-muted-foreground">
+              Each product has its own INR target, commission %, and revised %.
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-label="Add product target"
+            onClick={() =>
+              setForm((current) => ({
+                ...current,
+                products: [...current.products, emptyProductRow()],
+              }))
+            }
+          >
+            <Plus className="size-4" aria-hidden />
+            Add
+          </Button>
+        </div>
+
+        <ul className="grid min-w-0 gap-3">
+          {form.products.map((row, index) => (
+            <li
+              key={row.key}
+              className="grid min-w-0 gap-3 rounded-xl bg-slate-50 p-3 sm:grid-cols-2"
+            >
+              <Label className="grid gap-1.5 text-sm sm:col-span-2">
+                Product {index + 1}
+                <select
+                  className="h-10 w-full min-w-0 max-w-full rounded-lg border border-input bg-transparent px-2.5 text-sm font-normal"
+                  value={row.productId}
+                  required
+                  onChange={(event) =>
+                    patchProduct(row.key, { productId: event.target.value })
+                  }
+                >
+                  <option value="">Select product</option>
+                  {productOptions.map((product) => (
+                    <option
+                      key={product.id}
+                      value={product.id}
+                      disabled={form.products.some(
+                        (other) =>
+                          other.key !== row.key &&
+                          other.productId === product.id,
+                      )}
+                    >
+                      {productSearchLabel(product)}
+                    </option>
+                  ))}
+                </select>
+              </Label>
+              <Label className="grid gap-1.5 text-sm">
+                Target (INR)
+                <Input
+                  inputMode="decimal"
+                  required
+                  value={row.targetAmount}
+                  onChange={(event) =>
+                    patchProduct(row.key, { targetAmount: event.target.value })
+                  }
+                />
+              </Label>
+              <Label className="grid gap-1.5 text-sm">
+                Commission %
+                <Input
+                  inputMode="decimal"
+                  required
+                  value={row.baseRatePct}
+                  onChange={(event) =>
+                    patchProduct(row.key, { baseRatePct: event.target.value })
+                  }
+                />
+              </Label>
+              <Label className="grid gap-1.5 text-sm">
+                Revised % (after target)
+                <Input
+                  inputMode="decimal"
+                  required
+                  value={row.revisedRatePct}
+                  onChange={(event) =>
+                    patchProduct(row.key, {
+                      revisedRatePct: event.target.value,
+                    })
+                  }
+                />
+              </Label>
+              <div className="flex items-end sm:col-span-1">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={form.products.length <= 1}
+                  aria-label={`Remove product ${index + 1}`}
+                  onClick={() => removeProduct(row.key)}
+                >
+                  <Trash2 className="size-4" aria-hidden />
+                  Remove
+                </Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
     </div>
   )
 }
@@ -320,6 +482,7 @@ export function SalesCommissionPage() {
   const [formOpen, setFormOpen] = useState(false)
   const [form, setForm] = useState<PlanFormState>(emptyForm())
   const [formError, setFormError] = useState<string | null>(null)
+  const [productQuery, setProductQuery] = useState("")
 
   const plans = useQuery({
     queryKey: salesCommissionKeys.list(null, null),
@@ -333,12 +496,54 @@ export function SalesCommissionPage() {
     enabled: canManage,
   })
 
+  const products = useQuery({
+    queryKey: ["commission-product-options", productQuery],
+    queryFn: () =>
+      searchProducts({
+        query: productQuery,
+        limit: 100,
+        activeOnly: true,
+      }),
+    enabled: canManage && formOpen,
+  })
+
+  // Prefetch a first page so the product select is usable without typing.
+  useEffect(() => {
+    if (!formOpen || !canManage) return
+    setProductQuery("")
+  }, [formOpen, canManage])
+
   const planRows = useMemo(() => plans.data ?? [], [plans.data])
   const people = useMemo(() => {
     const rows = [...(salespeople.data ?? [])]
     rows.sort((a, b) => a.name.localeCompare(b.name))
     return rows
   }, [salespeople.data])
+
+  const productOptions = useMemo(() => {
+    const rows = [...(products.data ?? [])]
+    // Keep products already chosen on the form even if off the current search page.
+    const selectedIds = new Set(
+      form.products.map((row) => row.productId).filter(Boolean),
+    )
+    for (const payload of planRows) {
+      for (const product of payload.products ?? []) {
+        if (!selectedIds.has(product.product_id)) continue
+        if (rows.some((row) => row.id === product.product_id)) continue
+        rows.push({
+          id: product.product_id,
+          sku: product.product_sku,
+          name: product.product_name,
+          is_active: true,
+          expiry_policy: null,
+          category_id: null,
+          supplier_id: null,
+        })
+      }
+    }
+    rows.sort((a, b) => a.sku.localeCompare(b.sku))
+    return rows
+  }, [products.data, form.products, planRows])
 
   const selectedPerson = people.find((row) => row.id === selectedId) ?? null
   const selectedPayload = selectedId
@@ -351,11 +556,14 @@ export function SalesCommissionPage() {
         salespersonId: form.salespersonId,
         periodStart: form.periodStart,
         periodEnd: form.periodEnd,
-        targetAmount: Number(form.targetAmount),
-        baseRatePct: Number(form.baseRatePct),
-        revisedRatePct: Number(form.revisedRatePct),
         planId: form.planId,
         status: form.status,
+        products: form.products.map((row) => ({
+          productId: row.productId,
+          targetAmount: Number(row.targetAmount),
+          baseRatePct: Number(row.baseRatePct),
+          revisedRatePct: Number(row.revisedRatePct),
+        })),
       }),
     onSuccess: async () => {
       notify.success(form.planId ? "Plan updated." : "Plan created.")
@@ -375,15 +583,23 @@ export function SalesCommissionPage() {
   }
 
   function openEdit(payload: SalesCommissionProgressPayload) {
+    const productRows =
+      (payload.products ?? []).length > 0
+        ? (payload.products ?? []).map((product) => ({
+            key: crypto.randomUUID(),
+            productId: product.product_id,
+            targetAmount: String(product.target_amount),
+            baseRatePct: String(product.base_rate_pct),
+            revisedRatePct: String(product.revised_rate_pct),
+          }))
+        : [emptyProductRow()]
     setForm({
       planId: payload.plan.id,
       salespersonId: payload.plan.salesperson_id,
       periodStart: formatDate(payload.plan.period_start),
       periodEnd: formatDate(payload.plan.period_end),
-      targetAmount: String(payload.plan.target_amount),
-      baseRatePct: String(payload.plan.base_rate_pct),
-      revisedRatePct: String(payload.plan.revised_rate_pct),
       status: payload.plan.status,
+      products: productRows,
     })
     setFormError(null)
     setFormOpen(true)
@@ -395,7 +611,7 @@ export function SalesCommissionPage() {
       <section className="grid min-w-0 max-w-full gap-5">
         <PageHeader
           title="Sales Commission"
-          description="Your commission target and progress. Counted from delivered orders with reviewed invoice value (INR)."
+          description="Your commission target and progress by product. Counted from delivered orders with reviewed invoice value (INR). Verified shop returns create negative commission that later sales clear first."
         />
         {!access.loading && !allowed ? (
           <p role="alert" className="text-sm text-destructive">
@@ -437,7 +653,7 @@ export function SalesCommissionPage() {
     <section className="grid min-w-0 max-w-full gap-5">
       <PageHeader
         title="Sales Commission"
-        description="Open a salesperson to view target, commission rates, and attainment. Credits accrue only after successful delivery when the invoice note is reviewed."
+        description="Open a salesperson to view per-product INR targets, commission rates, and attainment. Credits accrue only after successful delivery when the invoice note is reviewed."
         action={
           <Button type="button" onClick={() => openCreate()}>
             New plan
@@ -483,6 +699,7 @@ export function SalesCommissionPage() {
           <ul className="divide-y divide-border">
             {people.map((person) => {
               const payload = activePlanFor(planRows, person.id)
+              const productCount = payload?.products?.length ?? 0
               return (
                 <li key={person.id}>
                   <button
@@ -497,9 +714,9 @@ export function SalesCommissionPage() {
                       {payload ? (
                         <p className="mt-0.5 text-sm break-words text-muted-foreground">
                           Target {formatInr(payload.plan.target_amount)} ·{" "}
-                          {payload.progress.pct_to_target}% attained ·{" "}
-                          {payload.plan.base_rate_pct}% /{" "}
-                          {payload.plan.revised_rate_pct}%
+                          {productCount} product
+                          {productCount === 1 ? "" : "s"} ·{" "}
+                          {payload.progress.pct_to_target}% attained
                         </p>
                       ) : (
                         <p className="mt-0.5 text-sm text-muted-foreground">
@@ -524,7 +741,7 @@ export function SalesCommissionPage() {
           if (!open) setSelectedId(null)
         }}
         title={selectedPerson?.name ?? "Salesperson"}
-        description="Sales target, commission rates, and current attainment for this salesperson."
+        description="Per-product sales targets, commission rates, and current attainment for this salesperson."
         contentClassName="max-h-[85vh] max-w-2xl overflow-y-auto"
         footer={
           <>
@@ -559,7 +776,7 @@ export function SalesCommissionPage() {
         ) : (
           <EmptyState
             title="No plan yet"
-            description="Create a plan with a calendar period, INR target, and base/revised rates for this salesperson."
+            description="Create a plan with a calendar period and one or more product INR targets with base/revised rates."
           />
         )}
       </AppModal>
@@ -571,7 +788,7 @@ export function SalesCommissionPage() {
           if (!open) setFormError(null)
         }}
         title={form.planId ? "Edit commission plan" : "New commission plan"}
-        description="Rate edits apply to future accruals only. The delivery that crosses the target stays at the base rate."
+        description="Add each product with its INR sales target. Commission stays at that product’s base % until its own target is attained, then uses the revised %."
         contentClassName="max-h-[85vh] max-w-xl overflow-y-auto"
         footer={
           <>
@@ -592,12 +809,29 @@ export function SalesCommissionPage() {
           </>
         }
       >
+        <div className="mb-3 grid gap-1.5">
+          <Label className="text-sm font-medium" htmlFor="commission-product-search">
+            Search products
+          </Label>
+          <Input
+            id="commission-product-search"
+            value={productQuery}
+            placeholder="Type SKU or name to filter the product lists"
+            onChange={(event) => setProductQuery(event.target.value)}
+          />
+        </div>
         <PlanFormFields
           form={form}
           setForm={setForm}
           salespeople={people}
+          productOptions={productOptions}
           lockSalesperson={Boolean(form.salespersonId && selectedId)}
         />
+        {products.isError ? (
+          <p role="alert" className="mt-3 text-sm text-destructive">
+            {toUserRpcMessage(products.error)}
+          </p>
+        ) : null}
         {formError ? (
           <p role="alert" className="mt-3 text-sm break-words text-destructive">
             {formError}

@@ -5,6 +5,7 @@ import { LoadingBlock } from "@/components/shared/LoadingState"
 import { PageHeader } from "@/components/shared/PageHeader"
 import { StatusBadge } from "@/components/shared/StatusBadge"
 import { Button } from "@/components/ui/button"
+import { OrderVoiceNoteField } from "@/features/orders/components/OrderVoiceNoteField"
 import { OrderVoiceNotePlayer } from "@/features/orders/components/OrderVoiceNotePlayer"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { useAccess } from "@/lib/access/use-access"
@@ -27,6 +28,7 @@ import {
   loadOrderProducts,
   loadOrderShops,
   submitOrder,
+  uploadOrderCancellationVoiceNote,
   verifyOrder,
   type AvailabilityLine,
 } from "@/lib/orders/api"
@@ -65,7 +67,8 @@ function OrderRecordPage({ mode }: { mode: OrderWorkflowMode }) {
   const queryClient = useQueryClient()
   const [holdNote, setHoldNote] = useState("")
   const [cancelReason, setCancelReason] = useState("")
-  const [confirmCancel, setConfirmCancel] = useState(false)
+  /** Spoken cancellation reason; uploaded only when Cancel order runs. */
+  const [cancelVoiceBlob, setCancelVoiceBlob] = useState<Blob | null>(null)
   const [shortages, setShortages] = useState<AvailabilityLine[] | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
 
@@ -115,11 +118,12 @@ function OrderRecordPage({ mode }: { mode: OrderWorkflowMode }) {
     (order?.status === "draft" || order?.status === "held")
   const canHold = isVerification && can("orders.verify") && order?.status === "submitted"
   const canVerify = isVerification && can("orders.verify") && order?.status === "submitted"
+  // Creator may cancel before Accounts verifies (draft / held / submitted).
   const canCancelCreator =
     !isVerification &&
     isCreator &&
     can("orders.capture") &&
-    (order?.status === "draft" || order?.status === "held")
+    (order?.status === "draft" || order?.status === "held" || order?.status === "submitted")
   const canCancelAccounts =
     isVerification &&
     can("orders.verify") &&
@@ -253,25 +257,34 @@ function OrderRecordPage({ mode }: { mode: OrderWorkflowMode }) {
   })
 
   const cancel = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
       if (!order) throw new Error("Order is not loaded.")
-      // Cancellation note is required for creator draft/held and Accounts cancel.
+      // Upload optional spoken reason first; cancel_order attaches the path.
+      let voicePath: string | null = null
+      if (cancelVoiceBlob) {
+        voicePath = await uploadOrderCancellationVoiceNote(order.id, cancelVoiceBlob)
+      }
       return cancelOrder(
         order.id,
         order.version,
         cancelReason,
         `ord-cancel-${crypto.randomUUID()}`,
+        voicePath,
       )
     },
     onSuccess: async () => {
       setActionError(null)
       setShortages(null)
       setCancelReason("")
-      setConfirmCancel(false)
+      setCancelVoiceBlob(null)
       await refresh()
     },
     onError: (error: Error) => setActionError(error.message),
   })
+
+  // Text note or voice note is enough — no separate confirm checkbox.
+  const canSubmitCancel =
+    cancelReason.trim().length > 0 || cancelVoiceBlob != null
 
   const pending =
     submit.isPending ||
@@ -385,6 +398,14 @@ function OrderRecordPage({ mode }: { mode: OrderWorkflowMode }) {
               <div className="sm:col-span-2">
                 <dt className="text-sm text-muted-foreground">Cancellation reason</dt>
                 <dd>{order.cancellation_reason}</dd>
+              </div>
+            ) : null}
+            {order.cancellation_voice_note_path ? (
+              <div className="sm:col-span-2">
+                <dt className="text-sm text-muted-foreground">Cancellation voice note</dt>
+                <dd className="mt-1">
+                  <OrderVoiceNotePlayer path={order.cancellation_voice_note_path} />
+                </dd>
               </div>
             ) : null}
             <div className="sm:col-span-2">
@@ -661,7 +682,12 @@ function OrderRecordPage({ mode }: { mode: OrderWorkflowMode }) {
             ) : null}
 
             {canCancelCreator || canCancelAccounts ? (
-              <div className="grid gap-2">
+              <div className="grid gap-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3">
+                <p className="text-sm font-medium text-destructive">
+                  {order.status === "submitted" && canCancelCreator
+                    ? "Cancel this submitted order before Accounts verifies it."
+                    : "Cancel this order"}
+                </p>
                 <label className="grid gap-1 text-sm">
                   Cancellation note
                   <textarea
@@ -669,26 +695,21 @@ function OrderRecordPage({ mode }: { mode: OrderWorkflowMode }) {
                     value={cancelReason}
                     onChange={(event) => setCancelReason(event.target.value)}
                     maxLength={500}
-                    required
                     aria-label="Cancellation note"
+                    placeholder="Why is this order being cancelled? (or record a voice note below)"
                   />
                 </label>
-                <label className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={confirmCancel}
-                    onChange={(event) => setConfirmCancel(event.target.checked)}
-                  />
-                  Confirm cancellation
-                </label>
+                <OrderVoiceNoteField
+                  disabled={pending}
+                  onBlobChange={setCancelVoiceBlob}
+                  title="Cancellation voice note"
+                  hint="Text or voice · up to 2 minutes"
+                  description="Provide a written note and/or a spoken reason. Either one is enough to cancel."
+                />
                 <Button
                   variant="destructive"
                   onClick={() => cancel.mutate()}
-                  disabled={
-                    pending ||
-                    !confirmCancel ||
-                    cancelReason.trim().length < 1
-                  }
+                  disabled={pending || !canSubmitCancel}
                 >
                   Cancel order
                 </Button>

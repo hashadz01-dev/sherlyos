@@ -266,6 +266,11 @@ export function DamageLineEditor({
     ])
   }
 
+  const shopReturnProducts = catalogs.products ?? []
+  // Shop return can only name products already billed on a reviewed invoice.
+  const shopReturnHasSoldProducts =
+    scenario !== "shop_return" || shopReturnProducts.length > 0
+
   return (
     <section className="grid min-w-0 max-w-full gap-3">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
@@ -274,7 +279,7 @@ export function DamageLineEditor({
           <Button
             type="button"
             variant="outline"
-            disabled={disabled}
+            disabled={disabled || !shopReturnHasSoldProducts}
             onClick={() =>
               onChange([
                 ...lines,
@@ -298,6 +303,13 @@ export function DamageLineEditor({
           </Button>
         ) : null}
       </div>
+
+      {scenario === "shop_return" && !shopReturnHasSoldProducts ? (
+        <p className="text-sm text-muted-foreground">
+          No products from reviewed invoices for this shop. Complete invoice
+          review for sales to this shop before filing a return.
+        </p>
+      ) : null}
 
       {inbound || reserved ? (
         <div className="overflow-x-auto">
@@ -468,7 +480,10 @@ export function DamageLineEditor({
                     }}
                   >
                     <option value="">Select product</option>
-                    {(catalogs.products ?? []).map((product) => (
+                    {(scenario === "shop_return"
+                      ? shopReturnProducts
+                      : (catalogs.products ?? [])
+                    ).map((product) => (
                       <option key={product.id} value={product.id}>
                         {product.sku} · {product.name}
                       </option>

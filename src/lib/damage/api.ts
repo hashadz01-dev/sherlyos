@@ -505,6 +505,8 @@ export function listDamageReportSources(input: {
   pageSize?: number
   catalogSearch?: string | null
   catalogPage?: number
+  /** Shop-return: scopes catalogs.products to reviewed invoice lines for this shop. */
+  targetShop?: string | null
 }) {
   return callRpc<DamageSourceList>("list_damage_report_sources", {
     scenario: input.scenario,
@@ -514,6 +516,7 @@ export function listDamageReportSources(input: {
     page_size: input.pageSize ?? 50,
     catalog_search: input.catalogSearch ?? null,
     catalog_page: input.catalogPage ?? 1,
+    target_shop: input.targetShop ?? null,
   })
 }
 

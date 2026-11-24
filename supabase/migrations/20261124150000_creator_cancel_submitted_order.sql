@@ -1,0 +1,188 @@
+-- Allow the original order taker to cancel a submitted order (awaiting Accounts).
+-- Verified orders stay Accounts-only. Picking / dispatch / DN guards are unchanged.
+
+create or replace function public.cancel_order(
+  target_order uuid,
+  expected_version integer,
+  cancellation_reason text,
+  idempotency_key text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  cleaned_key text;
+  cleaned_reason text;
+  selected public.orders%rowtype;
+  existing_event public.order_events%rowtype;
+  open_note public.delivery_notes%rowtype;
+  picking public.stock_picking_requests%rowtype;
+  dispatch public.stock_dispatch_requests%rowtype;
+  is_creator boolean;
+  is_accounts boolean;
+begin
+  cleaned_key := app_private.clean_idempotency_key(idempotency_key);
+
+  select *
+  into selected
+  from public.orders
+  where orders.id = target_order
+  for update;
+
+  if not found then
+    raise exception 'not authorized' using errcode = '42501';
+  end if;
+
+  select *
+  into picking
+  from public.stock_picking_requests
+  where stock_picking_requests.order_id = selected.id
+    and stock_picking_requests.status is distinct from 'cancelled'
+  for update;
+
+  if found then
+    if picking.status in ('picking', 'picked', 'ready_for_dispatch') then
+      raise exception 'cancel picking or finish dispatch before cancelling this order'
+        using errcode = '23514';
+    end if;
+  end if;
+
+  select *
+  into dispatch
+  from public.stock_dispatch_requests
+  where stock_dispatch_requests.order_id = selected.id
+    and stock_dispatch_requests.status is distinct from 'cancelled'
+  for update;
+
+  if found then
+    if dispatch.stock_consumed then
+      raise exception 'dispatched stock cannot be reversed by order cancellation'
+        using errcode = '23514';
+    end if;
+    raise exception 'cancel the preparing dispatch before cancelling this order'
+      using errcode = '23514';
+  end if;
+
+  open_note := app_private.lock_open_delivery_note_for_order(selected.id);
+  if open_note.id is not null then
+    if open_note.status = 'acknowledged' then
+      raise exception 'order cannot be cancelled while an acknowledged delivery note exists'
+        using errcode = '23514';
+    end if;
+
+    raise exception
+      'void the active delivery note before cancelling this order'
+      using errcode = '23514';
+  end if;
+
+  is_creator := selected.created_by = (select auth.uid())
+    and (select app_private.has_permission('orders.capture'));
+  is_accounts := (select app_private.has_permission('orders.verify'));
+
+  select *
+  into existing_event
+  from public.order_events
+  where order_events.idempotency_key = cleaned_key;
+
+  if found then
+    if existing_event.order_id is distinct from selected.id
+      or existing_event.event_type is distinct from 'cancelled'
+      or existing_event.version is distinct from expected_version + 1
+    then
+      raise exception 'idempotency key does not match the original request'
+        using errcode = '23514';
+    end if;
+    return public.get_order(selected.id);
+  end if;
+
+  if selected.status = 'cancelled' then
+    raise exception 'order cannot change from cancelled to cancelled'
+      using errcode = '23514';
+  end if;
+
+  if selected.version is distinct from expected_version then
+    raise exception 'order was changed by someone else' using errcode = 'PT409';
+  end if;
+
+  cleaned_reason := app_private.clean_required_order_text(cancellation_reason, 500);
+
+  -- Creator: draft, held, or submitted (before Accounts verifies).
+  -- Accounts: submitted or verified.
+  if selected.status in ('draft', 'held') then
+    if not is_creator then
+      raise exception 'not authorized' using errcode = '42501';
+    end if;
+  elsif selected.status = 'submitted' then
+    if not (is_creator or is_accounts) then
+      raise exception 'not authorized' using errcode = '42501';
+    end if;
+  elsif selected.status = 'verified' then
+    if not is_accounts then
+      raise exception 'not authorized' using errcode = '42501';
+    end if;
+  else
+    raise exception 'order cannot change from % to cancelled', selected.status
+      using errcode = '23514';
+  end if;
+
+  if picking.id is not null and picking.status = 'allocated' then
+    perform set_config('app.picking_write', 'on', true);
+    update public.stock_reservations
+    set status = 'released'
+    where picking_request_id = picking.id
+      and status = 'active';
+    update public.stock_picking_requests
+    set
+      status = 'cancelled',
+      cancelled_by = auth.uid(),
+      cancelled_at = pg_catalog.clock_timestamp(),
+      cancellation_reason = cleaned_reason,
+      version = picking.version + 1
+    where id = picking.id;
+    perform app_private.picking_event(
+      picking.id, 'cancelled', 'allocated', 'cancelled', picking.version + 1,
+      pg_catalog.jsonb_build_object('reason', 'order cancelled'),
+      null
+    );
+  end if;
+
+  update public.orders
+  set
+    status = 'cancelled',
+    cancelled_at = pg_catalog.clock_timestamp(),
+    cancelled_by = (select auth.uid()),
+    cancellation_reason = cleaned_reason,
+    version = selected.version + 1
+  where orders.id = selected.id;
+
+  insert into public.order_events (
+    order_id,
+    event_type,
+    from_status,
+    to_status,
+    actor_id,
+    note,
+    version,
+    idempotency_key,
+    line_snapshot
+  )
+  values (
+    selected.id,
+    'cancelled',
+    selected.status,
+    'cancelled',
+    (select auth.uid()),
+    cleaned_reason,
+    selected.version + 1,
+    cleaned_key,
+    app_private.current_order_line_snapshot(selected.id)
+  );
+
+  return public.get_order(selected.id);
+end;
+$$;
+
+comment on function public.cancel_order(uuid, integer, text, text) is
+  'Creator cancels draft/held/submitted. Accounts cancels submitted/verified. Cancellation note required (1–500). Terminal.';

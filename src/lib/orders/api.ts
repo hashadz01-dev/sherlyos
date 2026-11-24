@@ -60,6 +60,8 @@ export type OrderRow = {
   held_at: string | null
   cancelled_at: string | null
   cancellation_reason: string | null
+  /** Spoken cancellation reason under {orderId}/cancellation/… */
+  cancellation_voice_note_path?: string | null
   created_at: string
   updated_at: string
 }
@@ -309,6 +311,22 @@ export function clearOrderVoiceNote(orderId: string) {
   })
 }
 
+/**
+ * Upload a cancellation recording under {orderId}/cancellation/…
+ * Attach happens inside cancel_order — this only puts the file in storage.
+ */
+export async function uploadOrderCancellationVoiceNote(orderId: string, blob: Blob) {
+  const mime = blob.type || "audio/webm"
+  const objectPath = `${orderId}/cancellation/${crypto.randomUUID()}.${voiceExtension(mime)}`
+  const uploaded = await client()
+    .storage.from(ORDER_VOICE_NOTE_BUCKET)
+    .upload(objectPath, blob, { contentType: mime, upsert: false })
+  if (uploaded.error) {
+    throw new Error(uploaded.error.message)
+  }
+  return objectPath
+}
+
 export function submitOrder(orderId: string, expectedVersion: number, idempotencyKey: string) {
   return callOrderRpc<OrderDetail>("submit_order", {
     target_order: orderId,
@@ -344,6 +362,7 @@ export function cancelOrder(
   expectedVersion: number,
   cancellationReason: string,
   idempotencyKey: string,
+  cancellationVoicePath?: string | null,
 ) {
   // Backend rejects blank/whitespace; trim here so UI and RPC stay aligned.
   return callOrderRpc<OrderDetail>("cancel_order", {
@@ -351,6 +370,7 @@ export function cancelOrder(
     expected_version: expectedVersion,
     cancellation_reason: cancellationReason.trim(),
     idempotency_key: idempotencyKey,
+    cancellation_voice_path: cancellationVoicePath?.trim() || null,
   })
 }
 

@@ -93,10 +93,12 @@ describe("M8.2B.1 shop sales statement", () => {
         invoice_note_count: 0,
         delivery_note_count: 0,
         credit_adjustment_count: 0,
+        debit_note_count: 0,
         reviewed_note_total: null,
         submitted_note_total: null,
         draft_note_total: null,
         credit_adjustment_preview_total: null,
+        debit_note_total: null,
       },
     }
     const thevara = parseShopStatement(payload)
@@ -142,10 +144,12 @@ describe("M8.2B.1 shop sales statement", () => {
         invoice_note_count: 1,
         delivery_note_count: 0,
         credit_adjustment_count: 0,
+        debit_note_count: 0,
         reviewed_note_total: 0,
         submitted_note_total: 0,
         draft_note_total: 80,
         credit_adjustment_preview_total: 0,
+        debit_note_total: 0,
       },
     })
     expect(view.entries[0]?.particulars).toBe(invoiceNoteParticulars())
@@ -154,6 +158,23 @@ describe("M8.2B.1 shop sales statement", () => {
     expect(view.entries[0]?.runningBalance.display).toBe("Unavailable")
     expect(view.summary.amountReceived.display).toBe("Unavailable")
     expect(shopStatementPdfFilename(view)).toMatch(/Family-supermarket-sales-statement-preview\.pdf/)
+  })
+
+  it("includes debit notes in the shop ledger summary", () => {
+    const summary = summarizeStatement([
+      entry({
+        sourceType: "debit_note",
+        sourceId: "dn1",
+        transactionDate: "2026-11-24",
+        referenceNumber: "DN-1",
+        particulars: "Debit note (shop return)",
+        billAmount: billedMoney("40"),
+        status: "issued",
+        statusLabel: "Issued — for shopkeeper",
+      }),
+    ])
+    expect(summary.debitNoteCount).toBe(1)
+    expect(summary.debitNoteTotal.display).toBe(formatInr(40))
   })
 
   it("keeps statement permission distinct and flags unchanged", () => {

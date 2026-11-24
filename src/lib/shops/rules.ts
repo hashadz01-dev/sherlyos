@@ -1,6 +1,7 @@
 /**
  * M8.2B.1 shop statement rules. Payment posting is not implemented.
  * Invoice notes stay drafts. Credit adjustments stay internal previews.
+ * Shop-return debit notes appear when Accounts has prepared/issued them.
  */
 
 import { formatInr } from "@/lib/invoices/rules"
@@ -26,7 +27,11 @@ export const shopDetailTabs = [
 
 export type ShopDetailTab = (typeof shopDetailTabs)[number]
 
-export type StatementSourceType = "invoice_note" | "delivery_note" | "credit_adjustment"
+export type StatementSourceType =
+  | "invoice_note"
+  | "delivery_note"
+  | "credit_adjustment"
+  | "debit_note"
 
 export type StatementMoney = {
   available: boolean
@@ -55,10 +60,12 @@ export type ShopStatementSummary = {
   invoiceNoteCount: number
   deliveryNoteCount: number
   creditAdjustmentCount: number
+  debitNoteCount: number
   reviewedNoteTotal: StatementMoney
   submittedNoteTotal: StatementMoney
   draftNoteTotal: StatementMoney
   creditAdjustmentPreviewTotal: StatementMoney
+  debitNoteTotal: StatementMoney
   amountReceived: StatementMoney
   outstanding: StatementMoney
 }
@@ -128,15 +135,25 @@ export function summarizeStatement(entries: ShopStatementEntry[]): ShopStatement
   const submittedRows = entries.filter((row) => row.sourceType === "invoice_note" && row.status === "submitted")
   const draftRows = entries.filter((row) => row.sourceType === "invoice_note" && row.status === "draft")
   const creditRows = entries.filter((row) => row.sourceType === "credit_adjustment")
+  const debitRows = entries.filter((row) => row.sourceType === "debit_note")
 
   return {
     invoiceNoteCount: entries.filter((row) => row.sourceType === "invoice_note").length,
     deliveryNoteCount: entries.filter((row) => row.sourceType === "delivery_note").length,
     creditAdjustmentCount: creditRows.length,
+    debitNoteCount: debitRows.length,
     reviewedNoteTotal: billedMoney(reviewedRows.length ? sum("invoice_note", "reviewed") : null),
     submittedNoteTotal: billedMoney(submittedRows.length ? sum("invoice_note", "submitted") : null),
     draftNoteTotal: billedMoney(draftRows.length ? sum("invoice_note", "draft") : null),
     creditAdjustmentPreviewTotal: billedMoney(creditRows.length ? creditRows.reduce((total, row) => total + (asNumber(row.billAmount.amount) ?? 0), 0) : null),
+    debitNoteTotal: billedMoney(
+      debitRows.length
+        ? debitRows.reduce(
+            (total, row) => total + (asNumber(row.billAmount.amount) ?? 0),
+            0,
+          )
+        : null,
+    ),
     amountReceived: unavailableMoney(),
     outstanding: unavailableMoney(),
   }
@@ -148,6 +165,10 @@ export function invoiceNoteParticulars() {
 
 export function creditAdjustmentParticulars() {
   return "Credit adjustment preview (not a GST credit note)"
+}
+
+export function debitNoteParticulars() {
+  return "Debit note (shop return)"
 }
 
 export function deliveryNoteParticulars() {
@@ -168,6 +189,13 @@ export function creditAdjustmentStatusLabel(status: string) {
   if (status === "blocked") return "Blocked — not a GST credit note"
   if (status === "approved") return "Approved (internal) — not a GST credit note"
   if (status === "rejected") return "Rejected"
+  return status
+}
+
+export function debitNoteStatusLabel(status: string) {
+  if (status === "draft") return "Draft debit note"
+  if (status === "issued") return "Issued — for shopkeeper"
+  if (status === "cancelled") return "Cancelled"
   return status
 }
 

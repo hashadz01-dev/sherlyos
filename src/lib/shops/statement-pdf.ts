@@ -96,6 +96,7 @@ export function buildShopStatementPdf(view: ShopStatementView): Uint8Array {
       `Submitted notes ${view.summary.submittedNoteTotal.display}`,
       `Draft notes ${view.summary.draftNoteTotal.display}`,
       `Credit previews ${view.summary.creditAdjustmentPreviewTotal.display}`,
+      `Debit notes ${view.summary.debitNoteTotal.display}`,
       `Cash received ${view.summary.amountReceived.display}`,
       `Outstanding ${view.summary.outstanding.display}`,
     ].join("   ·   "),

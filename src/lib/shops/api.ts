@@ -11,6 +11,8 @@ import {
   billedMoney,
   creditAdjustmentParticulars,
   creditAdjustmentStatusLabel,
+  debitNoteParticulars,
+  debitNoteStatusLabel,
   dedupeStatementEntries,
   deliveryNoteParticulars,
   invoiceNoteParticulars,
@@ -60,10 +62,12 @@ export type ShopStatementPayload = {
     invoice_note_count: number
     delivery_note_count: number
     credit_adjustment_count: number
+    debit_note_count?: number
     reviewed_note_total: number | string | null
     submitted_note_total: number | string | null
     draft_note_total: number | string | null
     credit_adjustment_preview_total: number | string | null
+    debit_note_total?: number | string | null
   }
 }
 
@@ -89,7 +93,9 @@ export function parseShopStatement(payload: ShopStatementPayload): ShopStatement
           ? invoiceNoteParticulars()
           : row.source_type === "credit_adjustment"
             ? creditAdjustmentParticulars()
-            : deliveryNoteParticulars()),
+            : row.source_type === "debit_note"
+              ? debitNoteParticulars()
+              : deliveryNoteParticulars()),
       referenceNumber: row.reference_number,
       billAmount:
         row.bill_amount_available === false
@@ -106,7 +112,9 @@ export function parseShopStatement(payload: ShopStatementPayload): ShopStatement
           ? invoiceNoteStatusLabel(row.status)
           : row.source_type === "credit_adjustment"
             ? creditAdjustmentStatusLabel(row.status)
-            : row.status),
+            : row.source_type === "debit_note"
+              ? debitNoteStatusLabel(row.status)
+              : row.status),
       href: row.href,
     })),
   )

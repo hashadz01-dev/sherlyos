@@ -573,7 +573,7 @@ function StatementPanel({ shopId }: { shopId: string }) {
       {view.entries.length === 0 ? (
         <EmptyState
           title="No statement rows yet"
-          description="Billing and delivery history for this shop will appear when invoice notes or delivery notes exist. Payments are not posted."
+          description="Invoice notes, credit adjustments, debit notes, and delivery notes for this shop appear here when they exist. Payments are not posted."
         />
       ) : (
         <div className="overflow-x-auto rounded-2xl bg-white ring-1 ring-slate-200/80">
@@ -630,6 +630,10 @@ function StatementSummary({ view }: { view: ShopStatementView }) {
       <SummaryCard
         label="Credit adjustment previews"
         value={view.summary.creditAdjustmentPreviewTotal.display}
+      />
+      <SummaryCard
+        label="Debit notes"
+        value={view.summary.debitNoteTotal.display}
       />
       <SummaryCard label="Cash received" value={view.summary.amountReceived.display} />
       <SummaryCard label="Outstanding" value={view.summary.outstanding.display} />

@@ -11,6 +11,8 @@ export type ProductSearchRow = {
   supplier_id: string | null
   billing_unit?: string | null
   billed_units_per_case?: number | string | null
+  /** Net grams per billed piece (e.g. 250). */
+  piece_weight_grams?: number | string | null
   image_url?: string | null
 }
 
@@ -57,7 +59,7 @@ export async function getProduct(productId: string): Promise<ProductSearchRow | 
   const result = await client()
     .from("products")
     .select(
-      "id, sku, name, is_active, expiry_policy, category_id, supplier_id, billing_unit, billed_units_per_case, image_url",
+      "id, sku, name, is_active, expiry_policy, category_id, supplier_id, billing_unit, billed_units_per_case, piece_weight_grams, image_url",
     )
     .eq("id", productId)
     .maybeSingle()

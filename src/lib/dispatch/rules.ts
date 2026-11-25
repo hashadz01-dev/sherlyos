@@ -88,12 +88,29 @@ export const vehicleTypeLabel: Record<string, string> = {
   other: "Other",
 }
 
+/**
+ * Placeholder payload kg by vehicle model/type until real rated capacity is entered.
+ * Keep in sync with app_private.dummy_vehicle_capacity_kg.
+ */
+export const dummyVehicleCapacityKg: Record<string, number> = {
+  truck: 3000,
+  van: 800,
+  two_wheeler: 50,
+  other: 500,
+}
+
+export function dummyCapacityKgForVehicleType(vehicleType: string | null | undefined) {
+  const key = (vehicleType ?? "").trim().toLowerCase()
+  return dummyVehicleCapacityKg[key] ?? dummyVehicleCapacityKg.other
+}
+
 export const DISPATCH_ASSIGNEE_EMPTY_MESSAGE =
   "No delivery personnel are available for this godown. Add a Delivery Person in Users & role and assign them to the godown."
 
 /**
  * Delivery personnel open this screen from Delivery runs. Godown Managers
- * open it from the Dispatch queue. Do not send a driver to /dispatch.
+ * and Office Managers open it from the Dispatch queue. Do not send a
+ * driver to /dispatch.
  */
 export function dispatchDetailBackLink(input: {
   canConfirmDispatch: boolean
@@ -103,6 +120,30 @@ export function dispatchDetailBackLink(input: {
     return { to: "/delivery-runs", label: "Back to delivery runs" }
   }
   return { to: "/dispatch", label: "Back to dispatch" }
+}
+
+/** Queue CTA: GM prepares/confirms; Office Manager assigns crew + vehicle. */
+export function dispatchQueueActionLabel(input: {
+  kind: "handoff" | "dispatch"
+  status: DispatchRequestStatus
+  assignedTo: string | null | undefined
+  canConfirm: boolean
+  canAssign: boolean
+}) {
+  if (input.kind === "handoff") {
+    return input.canConfirm ? "Prepare" : "View"
+  }
+  if (
+    input.status === "preparing" &&
+    input.canAssign &&
+    !input.assignedTo
+  ) {
+    return "Assign"
+  }
+  if (input.status === "preparing" && input.canConfirm && input.assignedTo) {
+    return "Confirm"
+  }
+  return "Open"
 }
 
 /**

@@ -37,6 +37,9 @@ export type ShopListRow = {
   name: string
   phone: string | null
   address: string | null
+  email?: string | null
+  preferred_channel?: "email" | "whatsapp" | "both" | null
+  whatsapp_phone?: string | null
   is_active: boolean
 }
 

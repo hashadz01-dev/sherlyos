@@ -16,6 +16,7 @@ import { useAccess } from "@/lib/access/use-access"
 import { callRpc, loadRows } from "@/lib/masters/api"
 import { setProductBillingConversion } from "@/lib/pricing/api"
 import { getProduct, searchProducts } from "@/lib/masters/product-search"
+import { caseWeightGrams, formatGrams } from "@/lib/products/weight"
 import { notify } from "@/lib/utilities/notify"
 import {
   emptyToNull,
@@ -50,6 +51,7 @@ type Product = {
   expiry_policy: "expiry_controlled" | "non_expiring" | null
   billing_unit?: string | null
   billed_units_per_case?: number | string | null
+  piece_weight_grams?: number | string | null
   image_url?: string | null
 }
 
@@ -81,8 +83,11 @@ export function ProductsPage() {
   const [billingTarget, setBillingTarget] = useState<Product | null>(null)
   const [billingUnit, setBillingUnit] = useState("nos")
   const [billedUnitsPerCase, setBilledUnitsPerCase] = useState("1")
+  /** Net grams per piece; case weight is derived with billed units per case. */
+  const [pieceWeightGrams, setPieceWeightGrams] = useState("")
   const canClassifyExpiry = can("products.expiry_policy.manage")
   const canSetBilling = can("products.manage")
+  const previewCaseWeight = caseWeightGrams(pieceWeightGrams, billedUnitsPerCase)
   const [debouncedSearch, setDebouncedSearch] = useState("")
 
   useEffect(() => {
@@ -172,10 +177,15 @@ export function ProductsPage() {
       if (!Number.isFinite(units) || units <= 0) {
         throw new Error("Billed units per case must be greater than zero.")
       }
+      const piece = pieceWeightGrams.trim() === "" ? null : Number(pieceWeightGrams)
+      if (piece != null && (!Number.isFinite(piece) || piece <= 0)) {
+        throw new Error("Piece weight must be greater than zero grams.")
+      }
       await setProductBillingConversion({
         productId: billingTarget.id,
         billingUnit,
         billedUnitsPerCase: units,
+        pieceWeightGrams: piece,
       })
     },
     onSuccess: async () => {
@@ -296,6 +306,11 @@ export function ProductsPage() {
                           setBillingTarget(next)
                           setBillingUnit(next.billing_unit ?? "nos")
                           setBilledUnitsPerCase(String(next.billed_units_per_case ?? "1"))
+                          setPieceWeightGrams(
+                            next.piece_weight_grams != null
+                              ? String(next.piece_weight_grams)
+                              : "",
+                          )
                         })
                       }}
                     >
@@ -349,6 +364,11 @@ export function ProductsPage() {
                       setBillingTarget(next)
                       setBillingUnit(next.billing_unit ?? "nos")
                       setBilledUnitsPerCase(String(next.billed_units_per_case ?? "1"))
+                      setPieceWeightGrams(
+                        next.piece_weight_grams != null
+                          ? String(next.piece_weight_grams)
+                          : "",
+                      )
                     })
                   }}
                   onToggleStatus={() => setStatusTarget(product)}
@@ -420,8 +440,8 @@ export function ProductsPage() {
         onOpenChange={(open) => {
           if (!open) setBillingTarget(null)
         }}
-        title="Billing conversion"
-        description="Stock stays in carton cases. Invoice billed quantity is shipped cases multiplied by billed units per case. Do not assume 1 case equals 1 nos."
+        title="Billing conversion & weight"
+        description="Stock stays in carton cases. Invoice billed quantity is shipped cases × units per case. Case weight is piece weight × units per case for delivery load planning."
         footer={
           <>
             <Button variant="outline" onClick={() => setBillingTarget(null)}>
@@ -453,6 +473,22 @@ export function ProductsPage() {
             onChange={(event) => setBilledUnitsPerCase(event.target.value)}
           />
         </label>
+        <label className="mt-3 grid gap-2 text-sm font-medium">
+          Piece weight (grams)
+          <input
+            className="h-10 rounded-lg border border-input px-3 text-sm font-normal"
+            inputMode="decimal"
+            placeholder="e.g. 250"
+            value={pieceWeightGrams}
+            onChange={(event) => setPieceWeightGrams(event.target.value)}
+          />
+        </label>
+        <p className="mt-2 text-xs text-muted-foreground">
+          Case weight: {formatGrams(previewCaseWeight)}
+          {previewCaseWeight == null
+            ? " — set piece weight and units per case to calculate."
+            : " (piece × units per case)"}
+        </p>
       </AppModal>
     </section>
   )

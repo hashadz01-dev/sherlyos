@@ -35,6 +35,19 @@ export const ACCOUNTS_ROLE_PERMISSIONS = [
   "suppliers.read",
 ] as const
 
+/**
+ * Office Manager planning grants for order-to-dispatch. Vehicle/crew assign
+ * before Godown Manager confirms stock consume.
+ */
+export const OFFICE_MANAGER_ROLE_PERMISSIONS = [
+  "deliveries.assign",
+  "dispatch.view",
+  "office_manager.godowns.all",
+  "operations.monitor",
+  "shops.read",
+  "vehicles.view",
+] as const
+
 export function canSeeNavigationItem(
   item: AppNavItem,
   can: (permission: string) => boolean,

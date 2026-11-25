@@ -50,6 +50,16 @@ export type OrderRow = {
   /** Private object path in order-voice-notes; null when no recording. */
   voice_note_path?: string | null
   created_by: string
+  /** Profile full name for the creator; null when the profile has no name. */
+  created_by_name?: string | null
+  submitted_by?: string | null
+  submitted_by_name?: string | null
+  verified_by?: string | null
+  verified_by_name?: string | null
+  held_by?: string | null
+  held_by_name?: string | null
+  cancelled_by?: string | null
+  cancelled_by_name?: string | null
   status: OrderStatus
   fulfilment_status?: OrderFulfilmentStatus
   parent_order_id?: string | null
@@ -192,6 +202,7 @@ async function callOrderRpc<T>(name: string, args: Record<string, unknown>) {
 }
 
 export function listOrders(statusFilter?: string | null) {
+  // Actor display names (*_by_name) come from list_orders enrichment.
   return callRpc<OrderRow[]>("list_orders", {
     status_filter: statusFilter && statusFilter !== "all" ? statusFilter : null,
   })
@@ -355,6 +366,29 @@ export function verifyOrder(orderId: string, expectedVersion: number, idempotenc
     expected_version: expectedVersion,
     idempotency_key: idempotencyKey,
   })
+}
+
+/** Total containment weight from product piece weights × pack size × cases. */
+export function getOrderLoadWeight(orderId: string) {
+  return callRpc<{
+    order_id: string
+    line_count: number
+    total_weight_grams: number | string
+    total_weight_kg: number | string
+    complete: boolean
+    missing_product_weights: boolean
+  }>("get_order_load_weight", { p_order_id: orderId })
+}
+
+export function getDeliveryNoteLoadWeight(noteId: string) {
+  return callRpc<{
+    order_id: string
+    line_count: number
+    total_weight_grams: number | string
+    total_weight_kg: number | string
+    complete: boolean
+    missing_product_weights: boolean
+  }>("get_delivery_note_load_weight", { p_note_id: noteId })
 }
 
 export function cancelOrder(

@@ -26,13 +26,14 @@ function entry(
     acknowledgement: null,
     remarks: null,
     status: "reviewed",
-    statusLabel: "Reviewed — still not a tax invoice",
+    statusLabel: "Posted to shop ledger",
     href: null,
+    onLedger: false,
     ...overrides,
   }
 }
 
-describe("M8.2B.1 shop sales statement", () => {
+describe("shop sales ledger statement", () => {
   it("does not treat a missing payment as zero-paid", () => {
     expect(unavailableMoney().display).toBe("Unavailable")
     expect(unavailableMoney().amount).toBeNull()
@@ -42,29 +43,16 @@ describe("M8.2B.1 shop sales statement", () => {
     expect(unavailableMoney().display).not.toBe(formatInr(0))
   })
 
-  it("does not invent an outstanding balance", () => {
-    const summary = summarizeStatement([
-      entry({
-        sourceType: "invoice_note",
-        sourceId: "n1",
-        transactionDate: "2026-10-01",
-        referenceNumber: "IN-1",
-        billAmount: billedMoney("250.00"),
-      }),
-    ])
-    expect(summary.outstanding.available).toBe(false)
-    expect(summary.outstanding.amount).toBeNull()
-    expect(summary.amountReceived.available).toBe(false)
-    expect(summary.reviewedNoteTotal.display).toBe(formatInr(250))
-  })
-
-  it("keeps one row per source document", () => {
+  it("keeps one row per source document and preserves ledger money", () => {
     const rows = dedupeStatementEntries([
       entry({
         sourceType: "invoice_note",
         sourceId: "same",
         transactionDate: "2026-10-02",
         referenceNumber: "IN-1",
+        onLedger: true,
+        amountReceived: unavailableMoney(),
+        runningBalance: billedMoney("100"),
       }),
       entry({
         sourceType: "invoice_note",
@@ -75,7 +63,7 @@ describe("M8.2B.1 shop sales statement", () => {
       }),
     ])
     expect(rows).toHaveLength(1)
-    expect(rows[0]?.amountReceived.display).toBe("Unavailable")
+    expect(rows[0]?.runningBalance.display).toBe(formatInr(100))
   })
 
   it("does not merge the same name on two shops", () => {
@@ -83,10 +71,10 @@ describe("M8.2B.1 shop sales statement", () => {
       shop: { id: "s1", name: "PRIME", phone: null, address: null, is_active: true },
       watermark: "preview",
       payment_accounting: {
-        available: false,
-        received_available: false,
-        outstanding_available: false,
-        reason: "no payments",
+        available: true,
+        received_available: true,
+        outstanding_available: true,
+        reason: "ledger live",
       },
       entries: [],
       summary: {
@@ -94,11 +82,14 @@ describe("M8.2B.1 shop sales statement", () => {
         delivery_note_count: 0,
         credit_adjustment_count: 0,
         debit_note_count: 0,
+        payment_receipt_count: 0,
         reviewed_note_total: null,
         submitted_note_total: null,
         draft_note_total: null,
         credit_adjustment_preview_total: null,
         debit_note_total: null,
+        amount_received_total: 0,
+        outstanding_total: 0,
       },
     }
     const thevara = parseShopStatement(payload)
@@ -107,10 +98,10 @@ describe("M8.2B.1 shop sales statement", () => {
       shop: { ...payload.shop, id: "s2" },
     })
     expect(thevara.shop.id).not.toBe(thripunithura.shop.id)
-    expect(thevara.summary.outstanding.display).toBe("Unavailable")
+    expect(thevara.summary.outstanding.display).toBe(formatInr(0))
   })
 
-  it("forces payment fields off even when a payload tries to send a receipt", () => {
+  it("shows cash received and running balance when the ledger payload marks them available", () => {
     const view = parseShopStatement({
       shop: { id: "s1", name: "Family supermarket", phone: null, address: null, is_active: true },
       watermark: "",
@@ -118,7 +109,7 @@ describe("M8.2B.1 shop sales statement", () => {
         available: true,
         received_available: true,
         outstanding_available: true,
-        reason: "",
+        reason: "Operational shop ledger",
       },
       entries: [
         {
@@ -129,15 +120,35 @@ describe("M8.2B.1 shop sales statement", () => {
           reference_number: "IN-1",
           bill_amount: "80",
           bill_amount_available: true,
+          amount_received: null,
+          amount_received_available: false,
+          running_balance: "80",
+          running_balance_available: true,
+          acknowledgement: null,
+          remarks: null,
+          status: "invoice_note_reviewed",
+          status_label: "",
+          href: "/invoices/n1",
+          on_ledger: true,
+        },
+        {
+          source_type: "payment_receipt",
+          source_id: "p1",
+          transaction_date: "2026-10-05",
+          particulars: "Cash received (cash)",
+          reference_number: "RCPT-000001",
+          bill_amount: null,
+          bill_amount_available: false,
           amount_received: "80",
           amount_received_available: true,
           running_balance: "0",
           running_balance_available: true,
           acknowledgement: null,
           remarks: null,
-          status: "draft",
+          status: "payment_receipt",
           status_label: "",
-          href: "/invoices/n1",
+          href: null,
+          on_ledger: true,
         },
       ],
       summary: {
@@ -145,18 +156,21 @@ describe("M8.2B.1 shop sales statement", () => {
         delivery_note_count: 0,
         credit_adjustment_count: 0,
         debit_note_count: 0,
-        reviewed_note_total: 0,
-        submitted_note_total: 0,
-        draft_note_total: 80,
-        credit_adjustment_preview_total: 0,
-        debit_note_total: 0,
+        payment_receipt_count: 1,
+        reviewed_note_total: 80,
+        submitted_note_total: null,
+        draft_note_total: null,
+        credit_adjustment_preview_total: null,
+        debit_note_total: null,
+        amount_received_total: 80,
+        outstanding_total: 0,
       },
     })
     expect(view.entries[0]?.particulars).toBe(invoiceNoteParticulars())
-    expect(view.entries[0]?.statusLabel).toContain("not a tax invoice")
-    expect(view.entries[0]?.amountReceived.display).toBe("Unavailable")
-    expect(view.entries[0]?.runningBalance.display).toBe("Unavailable")
-    expect(view.summary.amountReceived.display).toBe("Unavailable")
+    expect(view.entries[0]?.runningBalance.display).toBe(formatInr(80))
+    expect(view.entries[1]?.amountReceived.display).toBe(formatInr(80))
+    expect(view.summary.amountReceived.display).toBe(formatInr(80))
+    expect(view.summary.outstanding.display).toBe(formatInr(0))
     expect(shopStatementPdfFilename(view)).toMatch(/Family-supermarket-sales-statement-preview\.pdf/)
   })
 
@@ -170,7 +184,8 @@ describe("M8.2B.1 shop sales statement", () => {
         particulars: "Debit note (shop return)",
         billAmount: billedMoney("40"),
         status: "issued",
-        statusLabel: "Issued — for shopkeeper",
+        statusLabel: "Posted debit note",
+        onLedger: true,
       }),
     ])
     expect(summary.debitNoteCount).toBe(1)

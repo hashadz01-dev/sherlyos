@@ -8,6 +8,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { DeliveryNoteDocument } from "@/features/delivery-notes/DeliveryNoteDocument"
 import { AppModal } from "@/components/shared/AppModal"
 import { LoadingBlock } from "@/components/shared/LoadingState"
+import { OperationalTimestamps } from "@/components/shared/OperationalTimestamps"
 import { PageHeader } from "@/components/shared/PageHeader"
 import { StatusBadge, type StatusTone } from "@/components/shared/StatusBadge"
 import { Button } from "@/components/ui/button"
@@ -21,6 +22,8 @@ import {
   sendDeliveryNote,
   type DeliveryNoteStatus,
 } from "@/lib/delivery-notes/api"
+import { getDeliveryNoteLoadWeight } from "@/lib/orders/api"
+import { loadWeightLabel } from "@/lib/products/weight"
 import {
   listShopTaxIdentities,
   listStatutorySellerIdentities,
@@ -59,6 +62,11 @@ export function DeliveryNoteDetailPage() {
   const detail = useQuery({
     queryKey: ["delivery-note", noteId],
     queryFn: () => getDeliveryNote(noteId),
+    enabled: noteId !== "",
+  })
+  const loadWeight = useQuery({
+    queryKey: ["delivery-note-load-weight", noteId],
+    queryFn: () => getDeliveryNoteLoadWeight(noteId),
     enabled: noteId !== "",
   })
   const identity = useQuery({
@@ -152,10 +160,13 @@ export function DeliveryNoteDetailPage() {
         `dn-ack-${crypto.randomUUID()}`,
       )
     },
+    onMutate: () => {
+      // Close the confirm dialog immediately so a second confirm cannot race refresh.
+      setAckOpen(false)
+    },
     onSuccess: async () => {
       setActionError(null)
       setActionSuccess("Delivery note acknowledged.")
-      setAckOpen(false)
       await refresh()
     },
     onError: (error: Error) => {
@@ -226,6 +237,25 @@ export function DeliveryNoteDetailPage() {
                   </Button>
                 ) : null}
               </div>
+            </div>
+
+            <p className="mt-3 text-sm text-muted-foreground">
+              Total containment weight:{" "}
+              <span className="font-medium text-foreground">
+                {loadWeight.isLoading ? "Loading…" : loadWeightLabel(loadWeight.data)}
+              </span>
+            </p>
+
+            <div className="mt-3">
+              <OperationalTimestamps
+                title="Delivery note timestamps"
+                stamps={[
+                  { label: "Note created", at: note.created_at },
+                  { label: "Note generated", at: note.generated_at },
+                  { label: "Sent to warehouse", at: note.sent_at },
+                  { label: "Warehouse acknowledged", at: note.acknowledged_at },
+                ]}
+              />
             </div>
 
             {actionSuccess ? (

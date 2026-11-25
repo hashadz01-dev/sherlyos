@@ -12,6 +12,7 @@ import {
   describeVerificationBlock,
   filterOrderQueueRows,
   orderRecordPath,
+  orderStatusActorAttribution,
   paginateRows,
   readableSiteLabel,
   shouldShowNewOrderAction,
@@ -137,6 +138,40 @@ describe("verification queue helpers", () => {
     expect(verificationStatusLabel("submitted")).toBe("Submitted / Awaiting Verification")
     expect(verificationActionLabel("submitted")).toBe("Review to verify")
     expect(SUBMITTED_SCOPE_LABEL).toBe("Submitted")
+  })
+
+  it("attributes the responsible person for each order status", () => {
+    expect(
+      orderStatusActorAttribution({
+        status: "verified",
+        verified_by_name: "Test Accounts",
+      }),
+    ).toBe("Verified by Test Accounts")
+    expect(
+      orderStatusActorAttribution({
+        status: "submitted",
+        submitted_by_name: "Test Salesperson",
+      }),
+    ).toBe("Submitted by Test Salesperson")
+    expect(
+      orderStatusActorAttribution({
+        status: "held",
+        held_by_name: "Test Accounts",
+      }),
+    ).toBe("Held by Test Accounts")
+    expect(
+      orderStatusActorAttribution({
+        status: "cancelled",
+        cancelled_by_name: "Test Salesperson",
+      }),
+    ).toBe("Cancelled by Test Salesperson")
+    expect(
+      orderStatusActorAttribution({
+        status: "draft",
+        created_by_name: "Test Salesperson",
+      }),
+    ).toBe("Created by Test Salesperson")
+    expect(orderStatusActorAttribution({ status: "verified" })).toBeNull()
   })
 
   it("defaults Order verification to every Accounts-visible status so verified orders stay listed", () => {

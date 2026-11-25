@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { AppModal } from "@/components/shared/AppModal"
 import { LoadingBlock } from "@/components/shared/LoadingState"
+import { OperationalTimestamps } from "@/components/shared/OperationalTimestamps"
 import { PageHeader } from "@/components/shared/PageHeader"
 import { StatusBadge } from "@/components/shared/StatusBadge"
 import { Button } from "@/components/ui/button"
@@ -17,12 +18,14 @@ import {
   getDispatchRequest,
   listAssignableVehicles,
   listDispatchAssignees,
+  listShopRouteLabels,
   recordPartialDispatchDelivery,
   reportDispatchDeliveryException,
   startDispatchDelivery,
   uploadDispatchPodAsset,
   type AssignableVehicle,
   type DispatchDetail,
+  type ShopRouteLabel,
 } from "@/lib/dispatch/api"
 import {
   AssigneeSlotsField,
@@ -34,6 +37,12 @@ import {
   StorePhotoCapture,
   type PodGeoTag,
 } from "@/features/dispatch/StorePhotoCapture"
+import { getOrderLoadWeight } from "@/lib/orders/api"
+import {
+  loadWeightLabel,
+  vehicleOverweight,
+  type LoadWeightSummary,
+} from "@/lib/products/weight"
 import {
   canAssignDeliveryBeforeConfirm,
   canStartDelivery,
@@ -102,6 +111,16 @@ export function DispatchDetailPage() {
     queryKey: dispatchKeys.vehicles(request?.branch_id ?? ""),
     queryFn: () => listAssignableVehicles(request?.branch_id ?? ""),
     enabled: Boolean(request?.branch_id) && can("deliveries.assign"),
+  })
+  const loadWeight = useQuery({
+    queryKey: ["order-load-weight", request?.order_id ?? ""],
+    queryFn: () => getOrderLoadWeight(request!.order_id),
+    enabled: Boolean(request?.order_id) && can("deliveries.assign"),
+  })
+  const shopRoutes = useQuery({
+    queryKey: dispatchKeys.shopRoutes(request?.shop_id ?? ""),
+    queryFn: () => listShopRouteLabels(request!.shop_id),
+    enabled: Boolean(request?.shop_id) && can("deliveries.assign"),
   })
 
   async function refresh() {
@@ -254,7 +273,7 @@ export function DispatchDetailPage() {
     <section className="min-w-0">
       <PageHeader
         title={request ? request.request_number : "Dispatch"}
-        description="One physical dispatch consumes reserved carton cases exactly once. Delivery acknowledgement does not change inventory."
+        description="Office Manager assigns crew and vehicle; Godown Manager confirms handover. Stock consumes exactly once. Delivery acknowledgement does not change inventory."
         action={
           <Button asChild variant="outline">
             <Link to={backLink.to}>{backLink.label}</Link>
@@ -277,6 +296,8 @@ export function DispatchDetailPage() {
           assignees={assignees.data ?? []}
           assigneesError={assignees.error?.message ?? null}
           vehicles={vehicles.data ?? []}
+          loadWeight={loadWeight.data ?? null}
+          shopRoutes={shopRoutes.data ?? []}
           assigneeSlots={assigneeSlots}
           vehicle={vehicle}
           setAssigneeSlots={setAssigneeSlots}
@@ -524,6 +545,8 @@ function DispatchBody({
   assignees,
   assigneesError,
   vehicles,
+  loadWeight,
+  shopRoutes,
   assigneeSlots,
   vehicle,
   setAssigneeSlots,
@@ -546,6 +569,8 @@ function DispatchBody({
   assignees: { id: string; full_name: string }[]
   assigneesError: string | null
   vehicles: AssignableVehicle[]
+  loadWeight: LoadWeightSummary | null
+  shopRoutes: ShopRouteLabel[]
   assigneeSlots: string[]
   vehicle: string
   setAssigneeSlots: (value: string[]) => void
@@ -563,11 +588,22 @@ function DispatchBody({
   const deliveryReady = request.stock_consumed && ["dispatched", "in_transit"].includes(request.status)
   const canAssignNow =
     canAssign && canAssignDeliveryBeforeConfirm(request.status, request.stock_consumed)
+  const assignmentReady = Boolean(request.assigned_to && request.vehicle_id)
+  const canConfirmNow =
+    canConfirm && request.status === "preparing" && !request.stock_consumed && assignmentReady
   const selectedAssignees = assigneeSlots.filter((id) => id !== "")
   const startReady = canExecute && canStartDelivery({
     status: request.status,
     assignedTo: request.assigned_to,
     vehicleId: request.vehicle_id ?? null,
+  })
+  const loadKg = loadWeight?.total_weight_kg ?? null
+  const loadComplete = loadWeight?.complete === true
+  const selectedVehicle = vehicles.find((row) => row.id === vehicle)
+  const selectedOverweight = vehicleOverweight({
+    loadKg,
+    capacityKg: selectedVehicle?.capacity_kg,
+    loadComplete,
   })
 
   return (
@@ -622,6 +658,26 @@ function DispatchBody({
           <dd>{request.total_cases}</dd>
         </div>
         <div>
+          <dt className="text-slate-500">Containment weight</dt>
+          <dd>{loadWeightLabel(loadWeight)}</dd>
+        </div>
+        <div>
+          <dt className="text-slate-500">Godown dispatch time</dt>
+          <dd>
+            {request.dispatched_at
+              ? new Date(request.dispatched_at).toLocaleString()
+              : "—"}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-slate-500">Shop delivery time</dt>
+          <dd>
+            {request.delivered_at
+              ? new Date(request.delivered_at).toLocaleString()
+              : "—"}
+          </dd>
+        </div>
+        <div>
           <dt className="text-slate-500">Order fulfilment</dt>
           <dd>{request.fulfilment_status ?? "open"}</dd>
         </div>
@@ -637,6 +693,20 @@ function DispatchBody({
               : "Unassigned"}
           </dd>
         </div>
+        {canAssign ? (
+          <div>
+            <dt className="text-slate-500">Shop sales routes</dt>
+            <dd>
+              {shopRoutes.length > 0
+                ? shopRoutes
+                    .map((route) =>
+                      route.weekday ? `${route.name} (${route.weekday})` : route.name,
+                    )
+                    .join(" · ")
+                : "No sales route on this shop"}
+            </dd>
+          </div>
+        ) : null}
         <div>
           <dt className="text-slate-500">Recipient</dt>
           <dd>{request.recipient_name ?? "—"}</dd>
@@ -680,14 +750,41 @@ function DispatchBody({
         ) : null}
       </dl>
 
+      <OperationalTimestamps
+        title="Operational timestamps"
+        stamps={[
+          { label: "Dispatch prepared", at: request.created_at },
+          { label: "Crew / vehicle assigned", at: request.assigned_at },
+          { label: "Godown dispatch time", at: request.dispatched_at },
+          { label: "In transit", at: request.in_transit_at },
+          { label: "Shop delivery time", at: request.delivered_at },
+          { label: "POD acknowledged", at: request.acknowledged_at },
+          { label: "POD photo captured", at: request.pod_captured_at },
+        ]}
+      />
+
       {actionError ? (
         <p role="alert" className="text-sm text-destructive">
           {actionError}
         </p>
       ) : null}
 
+      {canConfirm &&
+      request.status === "preparing" &&
+      !request.stock_consumed &&
+      !assignmentReady ? (
+        <p role="status" className="text-sm text-slate-600">
+          Waiting for Office Manager to assign delivery personnel and a vehicle before confirm.
+        </p>
+      ) : null}
+      {canAssignNow && !canConfirm ? (
+        <p role="status" className="text-sm text-slate-600">
+          Assign delivery personnel and a vehicle. Godown Manager confirms handover after that.
+        </p>
+      ) : null}
+
       <div className="flex flex-wrap gap-2">
-        {canConfirm && request.status === "preparing" ? (
+        {canConfirmNow ? (
           <Button type="button" onClick={onConfirm} disabled={pending}>
             Confirm dispatch
           </Button>
@@ -738,7 +835,8 @@ function DispatchBody({
           <label className="grid gap-1 text-sm font-medium">
             Assign vehicle
             <span className="text-xs font-normal text-muted-foreground">
-              Shared fleet. Vehicles already on another delivery are marked in use.
+              Load {loadWeightLabel(loadWeight)}. Prefer capacity that covers the load. In-use and
+              overweight vehicles stay disabled.
             </span>
             <select
               className="h-10 min-w-64 rounded-lg border border-input bg-transparent px-2.5 text-sm font-normal"
@@ -747,22 +845,38 @@ function DispatchBody({
               aria-label="Delivery vehicle"
             >
               <option value="">Select vehicle</option>
-              {vehicles.map((row) => (
-                <option
-                  key={row.id}
-                  value={row.id}
-                  disabled={row.in_use && row.id !== request.vehicle_id}
-                >
-                  {row.display_name} · {row.registration_number}
-                  {row.in_use && row.id !== request.vehicle_id ? " (in use)" : ""}
-                </option>
-              ))}
+              {vehicles.map((row) => {
+                const overweight = vehicleOverweight({
+                  loadKg,
+                  capacityKg: row.capacity_kg,
+                  loadComplete,
+                })
+                const busy = row.in_use && row.id !== request.vehicle_id
+                return (
+                  <option key={row.id} value={row.id} disabled={busy || overweight}>
+                    {row.display_name} · {row.registration_number}
+                    {row.capacity_kg != null ? ` · ${row.capacity_kg} kg` : ""}
+                    {busy ? " (in use)" : ""}
+                    {overweight ? " (overweight)" : ""}
+                  </option>
+                )
+              })}
             </select>
           </label>
+          {selectedOverweight ? (
+            <p role="alert" className="text-sm text-destructive">
+              Selected vehicle capacity is below the order load weight.
+            </p>
+          ) : null}
           <Button
             type="submit"
             variant="outline"
-            disabled={pending || selectedAssignees.length === 0 || vehicle === ""}
+            disabled={
+              pending ||
+              selectedAssignees.length === 0 ||
+              vehicle === "" ||
+              selectedOverweight
+            }
           >
             Assign
           </Button>

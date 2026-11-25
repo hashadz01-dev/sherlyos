@@ -19,8 +19,17 @@ export const dispatchKeys = {
   assigned: ["delivery-runs"] as const,
   assignees: (branchId: string) => ["dispatch-assignees", branchId] as const,
   vehicles: (branchId: string) => ["dispatch-vehicles", branchId] as const,
+  shopRoutes: (shopId: string) => ["dispatch-shop-routes", shopId] as const,
   deliveryReturn: (dispatchId: string) => ["delivery-return", dispatchId] as const,
   returnCrates: (returnId: string) => ["delivery-return-crates", returnId] as const,
+}
+
+/** Shop sales-visit routes shown so Office Manager can plan crew by geography. */
+export type ShopRouteLabel = {
+  id: string
+  code: string
+  name: string
+  weekday: string | null
 }
 
 export type DispatchReservation = {
@@ -77,6 +86,8 @@ export type AssignableVehicle = {
   display_name: string
   registration_number: string
   vehicle_type: string
+  capacity_cases?: number | null
+  capacity_kg?: number | string | null
   in_use: boolean
 }
 
@@ -427,6 +438,38 @@ export function listAssignableVehicles(targetBranch: string) {
   return dispatchRpc<AssignableVehicle[]>("list_assignable_vehicles", {
     target_branch: targetBranch,
   }).then((rows) => asList<AssignableVehicle>(rows))
+}
+
+/**
+ * Geographic sales routes for the order shop — planning context for Office
+ * Manager assignment (not a separate dispatch status).
+ */
+export async function listShopRouteLabels(shopId: string): Promise<ShopRouteLabel[]> {
+  const supabase = getSupabaseBrowserClient()
+  if (!supabase) throw new Error("Supabase is not configured.")
+  if (!shopId) return []
+
+  const result = await supabase
+    .from("shop_sales_route_memberships")
+    .select("route_id, sales_routes(id, code, name, weekday)")
+    .eq("shop_id", shopId)
+
+  if (result.error) {
+    throw new Error(toUserRpcMessage(result.error))
+  }
+
+  const labels: ShopRouteLabel[] = []
+  for (const row of result.data ?? []) {
+    const route = Array.isArray(row.sales_routes) ? row.sales_routes[0] : row.sales_routes
+    if (!route?.id) continue
+    labels.push({
+      id: String(route.id),
+      code: String(route.code ?? ""),
+      name: String(route.name ?? ""),
+      weekday: route.weekday == null ? null : String(route.weekday),
+    })
+  }
+  return labels
 }
 
 export type DeliveryReturnLot = {

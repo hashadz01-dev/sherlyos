@@ -1,8 +1,9 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Link, useParams } from "react-router"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { LoadingBlock } from "@/components/shared/LoadingState"
 import { PageHeader } from "@/components/shared/PageHeader"
+import { loadWeightLabel } from "@/lib/products/weight"
 import { StatusBadge } from "@/components/shared/StatusBadge"
 import { Button } from "@/components/ui/button"
 import { OrderVoiceNoteField } from "@/features/orders/components/OrderVoiceNoteField"
@@ -29,6 +30,7 @@ import {
   loadOrderShops,
   submitOrder,
   uploadOrderCancellationVoiceNote,
+  getOrderLoadWeight,
   verifyOrder,
   type AvailabilityLine,
 } from "@/lib/orders/api"
@@ -41,6 +43,7 @@ import {
   describeOrderLoadFailure,
   describeVerificationBlock,
   orderRecordPath,
+  orderStatusActorAttribution,
   readableSiteLabel,
   verificationStatusLabel,
   verificationStatusTone,
@@ -71,6 +74,8 @@ function OrderRecordPage({ mode }: { mode: OrderWorkflowMode }) {
   const [cancelVoiceBlob, setCancelVoiceBlob] = useState<Blob | null>(null)
   const [shortages, setShortages] = useState<AvailabilityLine[] | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
+  /** Hides Verify immediately after success so a refresh race cannot show a second click error. */
+  const [verifySucceeded, setVerifySucceeded] = useState(false)
 
   const detail = useQuery({
     queryKey: ["order", orderId],
@@ -91,6 +96,11 @@ function OrderRecordPage({ mode }: { mode: OrderWorkflowMode }) {
       can("orders.verify") &&
       detail.data?.order.status === "submitted",
   })
+  const loadWeight = useQuery({
+    queryKey: ["order-load-weight", orderId],
+    queryFn: () => getOrderLoadWeight(orderId),
+    enabled: orderId !== "",
+  })
   // Used only for delivery-note issuer scope when the caller is site-scoped.
   const assignments = useQuery({
     queryKey: ["own-branch-assignments"],
@@ -99,6 +109,11 @@ function OrderRecordPage({ mode }: { mode: OrderWorkflowMode }) {
   })
 
   const order = detail.data?.order
+  const statusActorLine = order ? orderStatusActorAttribution(order) : null
+  // New order route must show Verify again if that order is still submitted.
+  useEffect(() => {
+    setVerifySucceeded(false)
+  }, [orderId])
   useDocumentTitle(order ? order.order_number : "Order")
   const shopName = readableSiteLabel(
     shops.data?.find((shop) => shop.id === order?.shop_id)?.name,
@@ -116,8 +131,16 @@ function OrderRecordPage({ mode }: { mode: OrderWorkflowMode }) {
     isCreator &&
     can("orders.capture") &&
     (order?.status === "draft" || order?.status === "held")
-  const canHold = isVerification && can("orders.verify") && order?.status === "submitted"
-  const canVerify = isVerification && can("orders.verify") && order?.status === "submitted"
+  const canHold =
+    isVerification &&
+    can("orders.verify") &&
+    order?.status === "submitted" &&
+    !verifySucceeded
+  const canVerify =
+    isVerification &&
+    can("orders.verify") &&
+    order?.status === "submitted" &&
+    !verifySucceeded
   // Creator may cancel before Accounts verifies (draft / held / submitted).
   const canCancelCreator =
     !isVerification &&
@@ -225,6 +248,8 @@ function OrderRecordPage({ mode }: { mode: OrderWorkflowMode }) {
       return verifyOrder(order.id, order.version, `ord-verify-${crypto.randomUUID()}`)
     },
     onSuccess: async () => {
+      // Hide the button before refresh finishes so a second click cannot fire.
+      setVerifySucceeded(true)
       setActionError(null)
       setShortages(null)
       await refresh()
@@ -340,9 +365,14 @@ function OrderRecordPage({ mode }: { mode: OrderWorkflowMode }) {
       {order && detail.data ? (
         <div className="grid gap-6">
           <div className="flex flex-wrap items-center gap-3">
-            <StatusBadge tone={verificationStatusTone(order.status)}>
-              {verificationStatusLabel(order.status)}
-            </StatusBadge>
+            <div>
+              <StatusBadge tone={verificationStatusTone(order.status)}>
+                {verificationStatusLabel(order.status)}
+              </StatusBadge>
+              {statusActorLine ? (
+                <p className="mt-1 text-xs text-muted-foreground">{statusActorLine}</p>
+              ) : null}
+            </div>
             {isVerification && order.status === "submitted" ? (
               <StatusBadge tone="info">Awaiting Verification</StatusBadge>
             ) : null}
@@ -519,6 +549,14 @@ function OrderRecordPage({ mode }: { mode: OrderWorkflowMode }) {
                 </li>
               ))}
             </ul>
+            <p className="mt-3 text-sm text-muted-foreground">
+              Total containment weight:{" "}
+              <span className="font-medium text-foreground">
+                {loadWeight.isLoading
+                  ? "Loading…"
+                  : loadWeightLabel(loadWeight.data)}
+              </span>
+            </p>
           </div>
 
           {canVerify ? (

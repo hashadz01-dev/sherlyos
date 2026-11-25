@@ -14,7 +14,10 @@ import {
   SearchField,
 } from "@/features/masters/MasterControls"
 import { matchesSearch, matchesStatus } from "@/lib/masters/filters"
-import { vehicleTypeLabel } from "@/lib/dispatch/rules"
+import {
+  dummyCapacityKgForVehicleType,
+  vehicleTypeLabel,
+} from "@/lib/dispatch/rules"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { useAccess } from "@/lib/access/use-access"
 import { callRpc, loadRows } from "@/lib/masters/api"
@@ -33,6 +36,7 @@ type Vehicle = {
   vehicle_type: string
   display_name: string
   capacity_cases: number | null
+  capacity_kg: number | string | null
   notes: string | null
   is_active: boolean
 }
@@ -52,7 +56,7 @@ export function VehiclesPage() {
     queryFn: () =>
       loadRows<Vehicle>(
         "vehicles",
-        "id, branch_id, registration_number, vehicle_type, display_name, capacity_cases, notes, is_active",
+        "id, branch_id, registration_number, vehicle_type, display_name, capacity_cases, capacity_kg, notes, is_active",
         "display_name",
       ),
   })
@@ -61,11 +65,13 @@ export function VehiclesPage() {
     mutationFn: async (values: VehicleValues) => {
       const notes = emptyToNull(values.notes)
       const capacity = emptyToNull(values.capacityCases)
+      const capacityKg = emptyToNull(values.capacityKg)
       const args = {
         registration_number: values.registrationNumber,
         vehicle_type: values.vehicleType,
         display_name: values.displayName,
         capacity_cases: capacity ? Number(capacity) : null,
+        capacity_kg: capacityKg ? Number(capacityKg) : null,
         operational_notes: notes,
       }
       if (editing === "new") {
@@ -150,8 +156,9 @@ export function VehiclesPage() {
                 <span className="text-xs text-muted-foreground">
                   {vehicle.registration_number}
                   {` · ${vehicleTypeLabel[vehicle.vehicle_type] ?? vehicle.vehicle_type}`}
-                  {vehicle.capacity_cases
-                    ? ` · ${vehicle.capacity_cases} cases (informational)`
+                  {vehicle.capacity_cases ? ` · ${vehicle.capacity_cases} cases` : ""}
+                  {vehicle.capacity_kg != null && vehicle.capacity_kg !== ""
+                    ? ` · ${vehicle.capacity_kg} kg`
                     : ""}
                 </span>
               </button>
@@ -208,13 +215,19 @@ function VehicleDialog({
   onClose: () => void
   onSave: (values: VehicleValues) => void
 }) {
+  const defaultType = (vehicle?.vehicle_type as VehicleValues["vehicleType"]) ?? "other"
   const form = useForm<VehicleValues>({
     resolver: zodResolver(vehicleSchema),
     defaultValues: {
       registrationNumber: vehicle?.registration_number ?? "",
-      vehicleType: (vehicle?.vehicle_type as VehicleValues["vehicleType"]) ?? "other",
+      vehicleType: defaultType,
       displayName: vehicle?.display_name ?? "",
       capacityCases: vehicle?.capacity_cases ? String(vehicle.capacity_cases) : "",
+      // New vehicles start with the dummy model limit; edits keep the saved value.
+      capacityKg:
+        vehicle?.capacity_kg != null
+          ? String(vehicle.capacity_kg)
+          : String(dummyCapacityKgForVehicleType(defaultType)),
       notes: vehicle?.notes ?? "",
     },
   })
@@ -256,7 +269,16 @@ function VehicleDialog({
             className="h-10 rounded-lg border border-input bg-transparent px-2.5 text-sm font-normal"
             disabled={!canSave}
             aria-label="Vehicle type"
-            {...form.register("vehicleType")}
+            {...form.register("vehicleType", {
+              onChange: (event) => {
+                // Changing model refreshes the dummy kg suggestion for later real override.
+                form.setValue(
+                  "capacityKg",
+                  String(dummyCapacityKgForVehicleType(event.target.value)),
+                  { shouldDirty: true },
+                )
+              },
+            })}
           >
             {vehicleTypes.map((type) => (
               <option key={type} value={type}>
@@ -272,11 +294,20 @@ function VehicleDialog({
           disabled={!canSave}
         />
         <TextField
-          label="Capacity in cases (optional, not enforced)"
+          label="Capacity in cases (optional)"
           {...form.register("capacityCases")}
           error={form.formState.errors.capacityCases?.message}
           disabled={!canSave}
         />
+        <TextField
+          label="Capacity in kg (dummy by model — update with real limit later)"
+          {...form.register("capacityKg")}
+          error={form.formState.errors.capacityKg?.message}
+          disabled={!canSave}
+        />
+        <p className="text-xs text-muted-foreground">
+          Dummy defaults: truck 3000 kg · van 800 kg · two-wheeler 50 kg · other 500 kg.
+        </p>
         <TextField
           label="Notes"
           {...form.register("notes")}

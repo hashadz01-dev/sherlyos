@@ -80,20 +80,29 @@ describe("master data forms", () => {
         .success,
     ).toBe(false)
     expect(
-      shopSchema.safeParse({ name: "Shop", phone: "+91 9000000000", address: "" })
+      shopSchema.safeParse({
+        name: "Shop",
+        phone: "+91 9000000000",
+        address: "",
+        email: "",
+        preferredChannel: "email",
+        whatsappPhone: "",
+      })
         .success,
     ).toBe(true)
   })
 
-  it("accepts an informational vehicle without capacity", () => {
+  it("accepts a vehicle without capacity values", () => {
     const parsed = vehicleSchema.parse({
       registrationNumber: "KL 07 AB 1234",
       vehicleType: "van",
       displayName: "  Van 1  ",
       capacityCases: "",
+      capacityKg: "",
       notes: "",
     })
     expect(parsed.displayName).toBe("Van 1")
     expect(parsed.capacityCases).toBe("")
+    expect(parsed.capacityKg).toBe("")
   })
 })

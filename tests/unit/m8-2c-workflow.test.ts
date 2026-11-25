@@ -20,7 +20,13 @@ describe("M8.2C workflow alignment", () => {
     expect(M82C_OWNER_STAGES).toHaveLength(6)
     expect(M82C_IMPLEMENTED_SEQUENCE.length).toBeGreaterThan(6)
     expect(M82C_IMPLEMENTED_SEQUENCE).toContain("accounts_delivery_note")
+    expect(M82C_IMPLEMENTED_SEQUENCE).toContain("office_manager_assign_vehicle_driver")
     expect(M82C_IMPLEMENTED_SEQUENCE).toContain("godown_manager_confirm_dispatch")
+    expect(
+      M82C_IMPLEMENTED_SEQUENCE.indexOf("godown_manager_confirm_dispatch"),
+    ).toBeGreaterThan(
+      M82C_IMPLEMENTED_SEQUENCE.indexOf("office_manager_assign_vehicle_driver"),
+    )
     expect(M82C_IMPLEMENTED_SEQUENCE.indexOf("godown_manager_prepare_invoice_note")).toBeGreaterThan(
       M82C_IMPLEMENTED_SEQUENCE.indexOf("godown_manager_confirm_dispatch"),
     )
@@ -74,8 +80,8 @@ describe("M8.2C workflow alignment", () => {
     expect(SHORT_SHIPMENT_OPERATIONAL).toBe(false)
   })
 
-  it("does not invent shop outstanding balances for Accounts credit review", () => {
-    expect(PAYMENT_UNAVAILABLE_REASON).toMatch(/not implemented/i)
+  it("keeps the shop ledger labelled as operational, not a tax ledger", () => {
+    expect(PAYMENT_UNAVAILABLE_REASON).toMatch(/not a statutory gst tax ledger/i)
   })
 })
 

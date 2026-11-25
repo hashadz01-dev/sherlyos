@@ -59,11 +59,11 @@ export function buildShopStatementPdf(view: ShopStatementView): Uint8Array {
     head: [[
       "Date",
       "Particulars",
-      "Bill / ref.",
+      "Bill No.",
       "Bill amount",
       "Cash received",
       "Balance",
-      "Ack.",
+      "Signature",
       "Remarks",
       "Status",
     ]],

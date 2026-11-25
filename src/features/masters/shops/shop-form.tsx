@@ -110,6 +110,9 @@ export function ShopDialog({
       name: shop?.name ?? "",
       phone: shop?.phone ?? "",
       address: shop?.address ?? "",
+      email: shop?.email ?? "",
+      preferredChannel: shop?.preferred_channel ?? "email",
+      whatsappPhone: shop?.whatsapp_phone ?? "",
       routeId: shopMemberships[0]?.route_id ?? "",
     },
   })
@@ -138,6 +141,34 @@ export function ShopDialog({
       <form id="shop-form" className="grid gap-3" onSubmit={form.handleSubmit(onSave)}>
         <TextField label="Shop name" {...form.register("name")} error={form.formState.errors.name?.message} disabled={!canSave} />
         <TextField label="Phone" {...form.register("phone")} error={form.formState.errors.phone?.message} disabled={!canSave} />
+        <TextField
+          label="Email"
+          type="email"
+          {...form.register("email")}
+          error={form.formState.errors.email?.message}
+          disabled={!canSave}
+        />
+        <TextField
+          label="WhatsApp (optional)"
+          {...form.register("whatsappPhone")}
+          error={form.formState.errors.whatsappPhone?.message}
+          disabled={!canSave}
+        />
+        <FilterSelect
+          label="Preferred channel"
+          value={form.watch("preferredChannel")}
+          onChange={(value) =>
+            form.setValue(
+              "preferredChannel",
+              value === "whatsapp" || value === "both" ? value : "email",
+              { shouldDirty: true },
+            )
+          }
+        >
+          <option value="email">Email</option>
+          <option value="whatsapp">WhatsApp (later)</option>
+          <option value="both">Email and WhatsApp</option>
+        </FilterSelect>
         <TextField label="Address" {...form.register("address")} error={form.formState.errors.address?.message} disabled={!canSave} />
         <FilterSelect
           label="Sales route"

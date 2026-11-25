@@ -19,6 +19,7 @@ import {
   filterOrderQueueRows,
   formatOrderTimestamp,
   orderRecordPath,
+  orderStatusActorAttribution,
   paginateRows,
   readableSiteLabel,
   shouldShowNewOrderAction,
@@ -45,7 +46,8 @@ function OrdersQueue({ mode }: { mode: OrderWorkflowMode }) {
   const [pageState, setPageState] = useState({ key: filterKey, page: 1 })
   const page = pageState.key === filterKey ? pageState.page : 1
   const orders = useQuery({
-    queryKey: ["orders", status],
+    // Include actors-v1 so stale cached rows without *_by_name are not reused.
+    queryKey: ["orders", status, "actors-v1"],
     queryFn: () => listOrders(status),
   })
   const shops = useQuery({
@@ -145,6 +147,7 @@ function OrdersQueue({ mode }: { mode: OrderWorkflowMode }) {
               <ul className="grid gap-3">
                 {paged.rows.map((row) => {
                   const cases = caseTotals.data?.get(row.id)
+                  const actorLine = orderStatusActorAttribution(row)
                   return (
                     <li key={row.id}>
                       <Link
@@ -158,9 +161,16 @@ function OrdersQueue({ mode }: { mode: OrderWorkflowMode }) {
                               {readableSiteLabel(shopName.get(row.shop_id), "Shop")}
                             </p>
                           </div>
-                          <StatusBadge tone={verificationStatusTone(row.status)}>
-                            {verificationStatusLabel(row.status)}
-                          </StatusBadge>
+                          <div className="max-w-[14rem] shrink-0 text-right">
+                            <StatusBadge tone={verificationStatusTone(row.status)}>
+                              {verificationStatusLabel(row.status)}
+                            </StatusBadge>
+                            {actorLine ? (
+                              <p className="mt-1 text-xs font-medium text-foreground/80">
+                                {actorLine}
+                              </p>
+                            ) : null}
+                          </div>
                         </div>
                         {isVerification ? (
                           <dl className="mt-3 grid gap-1 text-sm text-muted-foreground sm:grid-cols-2">
@@ -172,6 +182,12 @@ function OrdersQueue({ mode }: { mode: OrderWorkflowMode }) {
                               <dt className="inline">Submitted: </dt>
                               <dd className="inline">{formatOrderTimestamp(row.submitted_at)}</dd>
                             </div>
+                            {actorLine ? (
+                              <div className="sm:col-span-2">
+                                <dt className="inline">Responsible: </dt>
+                                <dd className="inline font-medium text-foreground/80">{actorLine}</dd>
+                              </div>
+                            ) : null}
                             <div className="sm:col-span-2">
                               <dt className="inline">Next: </dt>
                               <dd className="inline">{verificationActionLabel(row.status)}</dd>
@@ -181,6 +197,12 @@ function OrdersQueue({ mode }: { mode: OrderWorkflowMode }) {
                           <p className="mt-3 text-sm text-muted-foreground">
                             {row.source} · {row.created_at.slice(0, 10)}
                             {cases != null ? ` · ${cases} cases` : null}
+                            {actorLine ? (
+                              <>
+                                {" · "}
+                                <span className="font-medium text-foreground/80">{actorLine}</span>
+                              </>
+                            ) : null}
                           </p>
                         )}
                       </Link>

@@ -21,6 +21,7 @@ import { useDocumentTitle } from "@/hooks/use-document-title"
 import { useAccess } from "@/lib/access/use-access"
 import { dispatchKeys, listDispatchQueue, type DispatchQueueRow } from "@/lib/dispatch/api"
 import {
+  dispatchQueueActionLabel,
   dispatchRequestStatuses,
   dispatchStatusLabel,
   dispatchStatusTone,
@@ -39,6 +40,7 @@ export function DispatchPage() {
   // Default to all so pending handoffs and already-dispatched history stay visible.
   const [status, setStatus] = useState<DispatchQueueFilter>("all")
   const canConfirm = can("dispatch.confirm")
+  const canAssign = can("deliveries.assign")
   const queue = useQuery({
     queryKey: dispatchKeys.queue(status),
     queryFn: () => listDispatchQueue(status === "all" ? null : status),
@@ -51,7 +53,7 @@ export function DispatchPage() {
     <section className="min-w-0">
       <PageHeader
         title="Dispatch"
-        description="Assign delivery personnel and vehicle, then confirm dispatch to consume stock. Confirmed dispatches stay visible under All statuses or Dispatched."
+        description="Office Manager assigns delivery personnel and vehicle by load weight. Godown Manager then confirms dispatch to consume stock."
       />
       {queue.isLoading ? <LoadingBlock label="Loading dispatch queue" /> : null}
       {queue.error ? (
@@ -120,7 +122,12 @@ export function DispatchPage() {
               </RecordHeader>
               <tbody>
                 {rows.map((row) => (
-                  <QueueRow key={`${row.kind}-${row.id}`} row={row} canConfirm={canConfirm} />
+                  <QueueRow
+                    key={`${row.kind}-${row.id}`}
+                    row={row}
+                    canConfirm={canConfirm}
+                    canAssign={canAssign}
+                  />
                 ))}
               </tbody>
             </RecordTable>
@@ -134,13 +141,21 @@ export function DispatchPage() {
 function QueueRow({
   row,
   canConfirm,
+  canAssign,
 }: {
   row: DispatchQueueRow
   canConfirm: boolean
+  canAssign: boolean
 }) {
   const href =
     row.kind === "handoff" ? `/dispatch/prepare/${row.order_id}` : `/dispatch/${row.id}`
-  const label = row.kind === "handoff" ? (canConfirm ? "Dispatch" : "View") : "Open"
+  const label = dispatchQueueActionLabel({
+    kind: row.kind,
+    status: row.status,
+    assignedTo: row.assigned_to,
+    canConfirm,
+    canAssign,
+  })
 
   return (
     <RecordRow>

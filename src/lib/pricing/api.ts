@@ -61,14 +61,36 @@ export function setProductBillingConversion(options: {
   productId: string
   billingUnit: string
   billedUnitsPerCase: number
+  /** Optional net grams per piece; case weight = piece × billed units per case. */
+  pieceWeightGrams?: number | null
 }) {
   return callRpc<{
     product_id: string
     billing_unit: string
     billed_units_per_case: number | string
+    piece_weight_grams?: number | string | null
+    case_weight_grams?: number | string | null
+    case_weight_kg?: number | string | null
   }>("set_product_billing_conversion", {
     p_product_id: options.productId,
     p_billing_unit: options.billingUnit,
     p_billed_units_per_case: options.billedUnitsPerCase,
+    p_piece_weight_grams: options.pieceWeightGrams ?? null,
+  })
+}
+
+export function setProductPieceWeight(options: {
+  productId: string
+  pieceWeightGrams: number
+}) {
+  return callRpc<{
+    product_id: string
+    piece_weight_grams: number | string
+    billed_units_per_case: number | string | null
+    case_weight_grams: number | string | null
+    case_weight_kg: number | string | null
+  }>("set_product_piece_weight", {
+    p_product_id: options.productId,
+    p_piece_weight_grams: options.pieceWeightGrams,
   })
 }

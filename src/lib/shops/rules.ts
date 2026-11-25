@@ -1,21 +1,25 @@
 /**
- * M8.2B.1 shop statement rules. Payment posting is not implemented.
- * Invoice notes stay drafts. Credit adjustments stay internal previews.
- * Shop-return debit notes appear when Accounts has prepared/issued them.
+ * Shop sales ledger rules (paper Sales Statement style).
+ * Posted bills, credits, debit notes, and receipts live on the auditable
+ * shop ledger. GST tax issuance stays blocked; cutover flags stay off.
  */
 
 import { formatInr } from "@/lib/invoices/rules"
 import { SHORT_SHIPMENT_OPERATIONAL } from "@/lib/picking/rules"
 
 export const SHOP_STATEMENT_PERMISSION = "shops.statement.read"
+export const SHOP_PAYMENTS_POST_PERMISSION = "shops.payments.post"
 
 export const shopStatementNavPermissions = [SHOP_STATEMENT_PERMISSION] as const
 
 export const SHOP_STATEMENT_WATERMARK =
-  "SALES STATEMENT PREVIEW — NOT A TAX LEDGER — PAYMENTS NOT POSTED"
+  "SHOP SALES LEDGER — AUDIT COPY — NOT A TAX LEDGER"
 
-export const PAYMENT_UNAVAILABLE_REASON =
-  "Customer receipts and receivables are not implemented. Cash received and outstanding balance are not shown as zero."
+export const PAYMENT_LEDGER_REASON =
+  "Operational shop ledger with posted bills, credits, debit notes, and receipts. Not a statutory GST tax ledger."
+
+/** @deprecated Prefer PAYMENT_LEDGER_REASON once the ledger migration is live. */
+export const PAYMENT_UNAVAILABLE_REASON = PAYMENT_LEDGER_REASON
 
 export const shopDetailTabs = [
   "overview",
@@ -32,6 +36,7 @@ export type StatementSourceType =
   | "delivery_note"
   | "credit_adjustment"
   | "debit_note"
+  | "payment_receipt"
 
 export type StatementMoney = {
   available: boolean
@@ -54,6 +59,8 @@ export type ShopStatementEntry = {
   status: string
   statusLabel: string
   href: string | null
+  /** True when the row is posted on shop_financial_events. */
+  onLedger: boolean
 }
 
 export type ShopStatementSummary = {
@@ -61,6 +68,7 @@ export type ShopStatementSummary = {
   deliveryNoteCount: number
   creditAdjustmentCount: number
   debitNoteCount: number
+  paymentReceiptCount: number
   reviewedNoteTotal: StatementMoney
   submittedNoteTotal: StatementMoney
   draftNoteTotal: StatementMoney
@@ -70,7 +78,7 @@ export type ShopStatementSummary = {
   outstanding: StatementMoney
 }
 
-/** Payment columns stay unavailable. Never coerce a missing receipt to 0. */
+/** Missing money stays unavailable — never coerce to ₹0.00. */
 export function unavailableMoney(): StatementMoney {
   return { available: false, amount: null, display: "Unavailable" }
 }
@@ -81,13 +89,22 @@ function asNumber(value: number | string | null | undefined) {
   return Number.isFinite(parsed) ? parsed : null
 }
 
-/** Billed amounts may be shown. Empty billed cells are an em dash, never ₹0.00. */
+/** Billed / cash / balance cells. Empty available cells are an em dash, never ₹0.00. */
 export function billedMoney(amount: number | string | null | undefined): StatementMoney {
   const parsed = asNumber(amount)
   if (parsed == null) {
     return { available: true, amount: null, display: "—" }
   }
   return { available: true, amount: parsed, display: formatInr(parsed) }
+}
+
+/** Respect the RPC availability flags so pending rows do not invent balances. */
+export function moneyFromPayload(
+  amount: number | string | null | undefined,
+  available: boolean | undefined,
+): StatementMoney {
+  if (available === false) return unavailableMoney()
+  return billedMoney(amount)
 }
 
 export function isShopDetailTab(value: string): value is ShopDetailTab {
@@ -99,8 +116,7 @@ export function statementEntryKey(sourceType: StatementSourceType, sourceId: str
 }
 
 /**
- * One row per source document. Same invoice note listed twice is dropped.
- * Payment fields are forced unavailable even if a caller passes a number.
+ * One row per source document. Ledger money fields are preserved when present.
  */
 export function dedupeStatementEntries(entries: ShopStatementEntry[]) {
   const seen = new Set<string>()
@@ -112,13 +128,13 @@ export function dedupeStatementEntries(entries: ShopStatementEntry[]) {
     rows.push({
       ...entry,
       id: key,
-      amountReceived: unavailableMoney(),
-      runningBalance: unavailableMoney(),
     })
   }
   return rows.sort((left, right) => {
     const date = left.transactionDate.localeCompare(right.transactionDate)
     if (date !== 0) return date
+    // Posted ledger rows first so the paper-style balance reads cleanly.
+    if (left.onLedger !== right.onLedger) return left.onLedger ? -1 : 1
     const type = left.sourceType.localeCompare(right.sourceType)
     if (type !== 0) return type
     return left.sourceId.localeCompare(right.sourceId)
@@ -126,36 +142,63 @@ export function dedupeStatementEntries(entries: ShopStatementEntry[]) {
 }
 
 export function summarizeStatement(entries: ShopStatementEntry[]): ShopStatementSummary {
-  const sum = (type: StatementSourceType, status: string) =>
+  const sumBill = (predicate: (row: ShopStatementEntry) => boolean) =>
     entries
-      .filter((row) => row.sourceType === type && row.status === status)
+      .filter(predicate)
       .reduce((total, row) => total + (asNumber(row.billAmount.amount) ?? 0), 0)
 
-  const reviewedRows = entries.filter((row) => row.sourceType === "invoice_note" && row.status === "reviewed")
-  const submittedRows = entries.filter((row) => row.sourceType === "invoice_note" && row.status === "submitted")
-  const draftRows = entries.filter((row) => row.sourceType === "invoice_note" && row.status === "draft")
+  const sumReceived = (predicate: (row: ShopStatementEntry) => boolean) =>
+    entries
+      .filter(predicate)
+      .reduce((total, row) => total + (asNumber(row.amountReceived.amount) ?? 0), 0)
+
+  const invoiceRows = entries.filter((row) => row.sourceType === "invoice_note")
   const creditRows = entries.filter((row) => row.sourceType === "credit_adjustment")
   const debitRows = entries.filter((row) => row.sourceType === "debit_note")
+  const paymentRows = entries.filter((row) => row.sourceType === "payment_receipt")
+
+  const postedInvoices = invoiceRows.filter(
+    (row) => row.onLedger || row.status === "reviewed" || row.status === "invoice_note_reviewed",
+  )
+  const submittedRows = invoiceRows.filter((row) => row.status === "submitted")
+  const draftRows = invoiceRows.filter((row) => row.status === "draft")
+
+  const lastLedgerBalance = [...entries]
+    .reverse()
+    .find((row) => row.onLedger && row.runningBalance.available)
 
   return {
-    invoiceNoteCount: entries.filter((row) => row.sourceType === "invoice_note").length,
+    invoiceNoteCount: invoiceRows.length,
     deliveryNoteCount: entries.filter((row) => row.sourceType === "delivery_note").length,
     creditAdjustmentCount: creditRows.length,
     debitNoteCount: debitRows.length,
-    reviewedNoteTotal: billedMoney(reviewedRows.length ? sum("invoice_note", "reviewed") : null),
-    submittedNoteTotal: billedMoney(submittedRows.length ? sum("invoice_note", "submitted") : null),
-    draftNoteTotal: billedMoney(draftRows.length ? sum("invoice_note", "draft") : null),
-    creditAdjustmentPreviewTotal: billedMoney(creditRows.length ? creditRows.reduce((total, row) => total + (asNumber(row.billAmount.amount) ?? 0), 0) : null),
-    debitNoteTotal: billedMoney(
-      debitRows.length
-        ? debitRows.reduce(
-            (total, row) => total + (asNumber(row.billAmount.amount) ?? 0),
+    paymentReceiptCount: paymentRows.length,
+    reviewedNoteTotal: billedMoney(
+      postedInvoices.length ? sumBill((row) => postedInvoices.includes(row)) : null,
+    ),
+    submittedNoteTotal: billedMoney(
+      submittedRows.length ? sumBill((row) => row.status === "submitted") : null,
+    ),
+    draftNoteTotal: billedMoney(
+      draftRows.length ? sumBill((row) => row.status === "draft") : null,
+    ),
+    creditAdjustmentPreviewTotal: billedMoney(
+      creditRows.length
+        ? creditRows.reduce(
+            (total, row) => total + Math.abs(asNumber(row.billAmount.amount) ?? 0),
             0,
           )
         : null,
     ),
-    amountReceived: unavailableMoney(),
-    outstanding: unavailableMoney(),
+    debitNoteTotal: billedMoney(
+      debitRows.length
+        ? debitRows.reduce((total, row) => total + (asNumber(row.billAmount.amount) ?? 0), 0)
+        : null,
+    ),
+    amountReceived: billedMoney(
+      paymentRows.length ? sumReceived((row) => row.sourceType === "payment_receipt") : null,
+    ),
+    outstanding: lastLedgerBalance?.runningBalance ?? unavailableMoney(),
   }
 }
 
@@ -175,28 +218,41 @@ export function deliveryNoteParticulars() {
   return "Delivery note"
 }
 
+export function paymentParticulars(method?: string | null) {
+  const cleaned = method?.trim()
+  return cleaned ? `Cash received (${cleaned})` : "Cash received"
+}
+
 export function invoiceNoteStatusLabel(status: string) {
-  if (status === "draft") return "Draft — not a tax invoice"
-  if (status === "submitted") return "Submitted — not a tax invoice"
-  if (status === "reviewed") return "Reviewed — still not a tax invoice"
+  if (status === "draft") return "Draft — not yet on ledger"
+  if (status === "submitted") return "Submitted — not yet on ledger"
+  if (status === "reviewed" || status === "invoice_note_reviewed") {
+    return "Posted to shop ledger"
+  }
   if (status === "cancelled") return "Cancelled"
   return status
 }
 
 /** Credit-adjustment rows stay labelled as previews, never GST credit notes. */
 export function creditAdjustmentStatusLabel(status: string) {
-  if (status === "preview") return "Prepared — not a GST credit note"
-  if (status === "blocked") return "Blocked — not a GST credit note"
-  if (status === "approved") return "Approved (internal) — not a GST credit note"
+  if (status === "preview") return "Prepared — not yet on ledger"
+  if (status === "blocked") return "Blocked — not yet on ledger"
+  if (status === "approved" || status === "credit_adjustment_approved") {
+    return "Posted credit adjustment (not GST CN)"
+  }
   if (status === "rejected") return "Rejected"
   return status
 }
 
 export function debitNoteStatusLabel(status: string) {
-  if (status === "draft") return "Draft debit note"
-  if (status === "issued") return "Issued — for shopkeeper"
+  if (status === "draft") return "Draft debit note — not yet on ledger"
+  if (status === "issued" || status === "debit_note_issued") return "Posted debit note"
   if (status === "cancelled") return "Cancelled"
   return status
+}
+
+export function paymentStatusLabel() {
+  return "Cash received"
 }
 
 /** Cutover flags stay off. This module must not flip them. */

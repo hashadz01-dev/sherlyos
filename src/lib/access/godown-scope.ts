@@ -15,11 +15,14 @@ export const STORE_KEEPER_COMPANY_WIDE_GODOWN_PERMISSION = "store_keeper.godowns
 
 export const DELIVERY_PERSON_COMPANY_WIDE_GODOWN_PERMISSION = "delivery_person.godowns.all"
 
+export const OFFICE_MANAGER_COMPANY_WIDE_GODOWN_PERMISSION = "office_manager.godowns.all"
+
 export const COMPANY_WIDE_GODOWN_PERMISSIONS = [
   ACCOUNTS_COMPANY_WIDE_GODOWN_PERMISSION,
   GODOWN_MANAGER_COMPANY_WIDE_GODOWN_PERMISSION,
   STORE_KEEPER_COMPANY_WIDE_GODOWN_PERMISSION,
   DELIVERY_PERSON_COMPANY_WIDE_GODOWN_PERMISSION,
+  OFFICE_MANAGER_COMPANY_WIDE_GODOWN_PERMISSION,
 ] as const
 
 /** Role policy for company-wide active-godown scope (not Admin access_all). */
@@ -28,6 +31,7 @@ export const COMPANY_WIDE_GODOWN_ROLE_CODES = [
   "godown_manager",
   "store_keeper",
   "delivery_person",
+  "office_manager",
 ] as const
 
 export const COMPANY_WIDE_GODOWN_ACCESS_LABEL = "All godowns — Company-wide"
@@ -53,9 +57,10 @@ export function hasAssignedGodowns(branches: { id: string }[] | null | undefined
 }
 
 /**
- * Company-wide scope follows Accounts, Godown Manager, Store Keeper, and
- * Delivery Person role policy. The permission is the server source of truth;
- * the role code covers sessions whose catalog has not loaded the grant yet.
+ * Company-wide scope follows Accounts, Godown Manager, Store Keeper,
+ * Delivery Person, and Office Manager role policy. The permission is the
+ * server source of truth; the role code covers sessions whose catalog has
+ * not loaded the grant yet.
  * Action RPCs still assert separately (e.g. transit still needs assignment
  * on the dispatch for Delivery Person create).
  */

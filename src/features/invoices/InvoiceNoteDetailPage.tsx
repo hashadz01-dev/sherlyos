@@ -8,6 +8,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { InvoiceTaxDocument } from "@/features/invoices/InvoiceTaxDocument"
 import { AppModal } from "@/components/shared/AppModal"
 import { LoadingBlock } from "@/components/shared/LoadingState"
+import { OperationalTimestamps } from "@/components/shared/OperationalTimestamps"
 import { PageHeader } from "@/components/shared/PageHeader"
 import { StatusBadge } from "@/components/shared/StatusBadge"
 import { Button } from "@/components/ui/button"
@@ -247,6 +248,16 @@ export function InvoiceNoteDetailPage() {
               </p>
             ) : null}
           </div>
+
+          <OperationalTimestamps
+            title="Invoice timestamps"
+            stamps={[
+              { label: "Godown dispatch confirmed", at: note.dispatch_confirmed_at },
+              { label: "Invoice note generated", at: note.created_at },
+              { label: "Submitted for review", at: note.submitted_at },
+              { label: "Reviewed", at: note.reviewed_at },
+            ]}
+          />
 
           <AppModal
             open={cancelOpen}

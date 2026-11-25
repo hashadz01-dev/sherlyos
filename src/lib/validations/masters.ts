@@ -47,10 +47,28 @@ export const productSchema = z.object({
   supplierId: optionalReference,
 })
 
+export const shopPreferredChannelValues = ["email", "whatsapp", "both"] as const
+
 export const shopSchema = z.object({
   name: requiredName,
   phone: supplierSchema.shape.phone,
   address: optionalText(400, "Address is too long."),
+  /** Shopkeeper email for invoice / debit note delivery. */
+  email: z
+    .string()
+    .trim()
+    .refine(
+      (value) => value.length === 0 || z.email().safeParse(value).success,
+      "Enter a valid email address.",
+    ),
+  preferredChannel: z.enum(shopPreferredChannelValues),
+  whatsappPhone: z
+    .string()
+    .trim()
+    .refine(
+      (value) => value.length === 0 || (value.length >= 7 && value.length <= 24),
+      "Enter a WhatsApp number of 7 to 24 characters.",
+    ),
   routeId: z.string().trim().optional(),
 })
 
@@ -66,7 +84,7 @@ export const crateSchema = z.object({
   description: optionalText(500, "Description is too long."),
 })
 
-/** Vehicle types are informational labels. Capacity is not enforced against a load. */
+/** Vehicle types. Capacity kg is used for load matching when both sides are known. */
 export const vehicleTypes = ["truck", "van", "two_wheeler", "other"] as const
 
 /** Shared fleet: godown is chosen on the delivery run, not on this form. */
@@ -84,6 +102,15 @@ export const vehicleSchema = z.object({
     .refine(
       (value) => value.length === 0 || (/^[0-9]+$/.test(value) && Number(value) >= 1),
       "Capacity must be a whole number of cases.",
+    ),
+  capacityKg: z
+    .string()
+    .trim()
+    .refine(
+      (value) =>
+        value.length === 0 ||
+        (/^\d+(\.\d{1,3})?$/.test(value) && Number(value) > 0),
+      "Capacity kg must be a positive number.",
     ),
   notes: optionalText(500, "Notes are too long."),
 })

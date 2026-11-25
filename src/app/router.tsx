@@ -292,6 +292,7 @@ export const appRouteObjects: RouteObject[] = [
                 permissions={[
                   "dispatch.view",
                   "dispatch.confirm",
+                  "deliveries.assign",
                   "operations.monitor",
                 ]}
               >
@@ -306,6 +307,7 @@ export const appRouteObjects: RouteObject[] = [
                 permissions={[
                   "dispatch.view",
                   "dispatch.confirm",
+                  "deliveries.assign",
                   "operations.monitor",
                 ]}
               >

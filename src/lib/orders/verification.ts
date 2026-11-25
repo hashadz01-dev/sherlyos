@@ -16,6 +16,54 @@ export type QueueOrder = {
   status: string
   submitted_at: string | null
   created_at: string
+  created_by_name?: string | null
+  submitted_by_name?: string | null
+  verified_by_name?: string | null
+  held_by_name?: string | null
+  cancelled_by_name?: string | null
+}
+
+/**
+ * Person responsible for the current status chip.
+ * Submitted orders await Accounts (role), so we show who submitted them.
+ */
+export function orderStatusActorAttribution(row: {
+  status: string
+  created_by_name?: string | null
+  submitted_by_name?: string | null
+  verified_by_name?: string | null
+  held_by_name?: string | null
+  cancelled_by_name?: string | null
+}) {
+  const name = (value?: string | null) => {
+    const trimmed = value?.trim() ?? ""
+    return trimmed.length > 0 ? trimmed : null
+  }
+
+  switch (row.status) {
+    case "verified": {
+      const who = name(row.verified_by_name)
+      return who ? `Verified by ${who}` : null
+    }
+    case "submitted": {
+      const who = name(row.submitted_by_name) ?? name(row.created_by_name)
+      return who ? `Submitted by ${who}` : null
+    }
+    case "held": {
+      const who = name(row.held_by_name)
+      return who ? `Held by ${who}` : null
+    }
+    case "cancelled": {
+      const who = name(row.cancelled_by_name)
+      return who ? `Cancelled by ${who}` : null
+    }
+    case "draft": {
+      const who = name(row.created_by_name)
+      return who ? `Created by ${who}` : null
+    }
+    default:
+      return null
+  }
 }
 
 /** Client page size for the verification queue. list_orders is already scoped by RLS. */
@@ -168,6 +216,11 @@ export function filterOrderQueueRows(
       input.shopName.get(row.shop_id) ?? "",
       row.status,
       row.source,
+      row.created_by_name ?? "",
+      row.submitted_by_name ?? "",
+      row.verified_by_name ?? "",
+      row.held_by_name ?? "",
+      row.cancelled_by_name ?? "",
     ])
   })
 }

@@ -92,12 +92,13 @@ export const navigationItems: AppNavItem[] = [
     label: "Dispatch",
     title: "Dispatch",
     description:
-      "Confirm ready-for-dispatch picks and consume reserved carton cases exactly once.",
+      "Office Manager assigns vehicle and delivery crew; Godown Manager confirms handover and consumes reserved carton cases exactly once.",
     group: "Operations",
     icon: Send,
     anyPermissions: [
       "dispatch.view",
       "dispatch.confirm",
+      "deliveries.assign",
       "operations.monitor",
     ],
   },

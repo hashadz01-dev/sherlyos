@@ -87,7 +87,7 @@ async function signIn(page: Page) {
   })
 }
 
-test("shop detail opens with a statement that does not invent payments", async ({ page }) => {
+test("shop detail opens with an auditable sales ledger", async ({ page }) => {
   await signIn(page)
   await page.goto("/masters/shops")
   await expect(page.getByRole("heading", { name: "Shops" })).toBeVisible({ timeout: 20_000 })
@@ -102,12 +102,12 @@ test("shop detail opens with a statement that does not invent payments", async (
 
   await page.getByRole("button", { name: "Sales Statement" }).click()
   await expect(
-    page.getByText(/SALES STATEMENT PREVIEW — NOT A TAX LEDGER — PAYMENTS NOT POSTED/),
+    page.getByText(/SHOP SALES LEDGER — AUDIT COPY — NOT A TAX LEDGER/),
   ).toBeVisible()
   await expect(page.getByText("Cash received").first()).toBeVisible()
-  await expect(page.getByText("Unavailable").first()).toBeVisible()
   await expect(page.getByText("Outstanding", { exact: true })).toBeVisible()
+  await expect(page.getByRole("columnheader", { name: "Bill No." })).toBeVisible()
 
   await page.getByRole("button", { name: "Payments" }).click()
-  await expect(page.getByRole("heading", { name: "Payments are not posted" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Post cash received" })).toBeVisible()
 })

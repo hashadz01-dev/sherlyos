@@ -54,7 +54,11 @@ export function ShopsPage() {
   const shops = useQuery({
     queryKey: ["shops"],
     queryFn: () =>
-      loadRows<ShopListRow>("shops", "id, name, phone, address, is_active", "name"),
+      loadRows<ShopListRow>(
+        "shops",
+        "id, name, phone, address, email, preferred_channel, whatsapp_phone, is_active",
+        "name",
+      ),
   })
   const assignments = useQuery({
     queryKey: ["shop-assignments"],
@@ -102,6 +106,9 @@ export function ShopsPage() {
         shop_name: values.name,
         shop_phone: emptyToNull(values.phone),
         shop_address: emptyToNull(values.address),
+        shop_email: emptyToNull(values.email),
+        shop_preferred_channel: values.preferredChannel,
+        shop_whatsapp_phone: emptyToNull(values.whatsappPhone),
       }
       let shopId = editing === "new" || !editing ? "" : editing.id
       if (editing === "new") {

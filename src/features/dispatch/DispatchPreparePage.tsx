@@ -14,6 +14,7 @@ import {
   getDispatchRequest,
   listAssignableVehicles,
   listDispatchAssignees,
+  listShopRouteLabels,
   prepareDispatch,
   previewDispatch,
 } from "@/lib/dispatch/api"
@@ -26,6 +27,8 @@ import {
   isStaleDispatchVersion,
   vehicleTypeLabel,
 } from "@/lib/dispatch/rules"
+import { getOrderLoadWeight } from "@/lib/orders/api"
+import { loadWeightLabel, vehicleOverweight } from "@/lib/products/weight"
 import { notify } from "@/lib/utilities/notify"
 
 function nextKey(prefix: string) {
@@ -54,6 +57,7 @@ export function DispatchPreparePage() {
   useDocumentTitle(data ? `Dispatch ${data.order_number}` : "Dispatch")
 
   const cutoverMessage = data ? cutoverBlocksDispatch(data.cutover) : null
+  // Godown Manager: prepare + confirm handover. Office Manager: assign crew/vehicle.
   const canManage = can("dispatch.confirm")
   const canAssign = can("deliveries.assign")
   const canPrepare =
@@ -73,15 +77,33 @@ export function DispatchPreparePage() {
   const assignees = useQuery({
     queryKey: dispatchKeys.assignees(data?.branch_id ?? ""),
     queryFn: () => listDispatchAssignees(data!.branch_id),
-    enabled: Boolean(data?.branch_id) && (canAssign || canManage),
+    enabled: Boolean(data?.branch_id) && canAssign,
   })
   const vehicles = useQuery({
     queryKey: dispatchKeys.vehicles(data?.branch_id ?? ""),
     queryFn: () => listAssignableVehicles(data!.branch_id),
-    enabled: Boolean(data?.branch_id) && (canAssign || canManage),
+    enabled: Boolean(data?.branch_id) && canAssign,
+  })
+  const loadWeight = useQuery({
+    queryKey: ["order-load-weight", orderId],
+    queryFn: () => getOrderLoadWeight(orderId),
+    enabled: orderId !== "" && canAssign,
+  })
+  const shopRoutes = useQuery({
+    queryKey: dispatchKeys.shopRoutes(data?.shop_id ?? ""),
+    queryFn: () => listShopRouteLabels(data!.shop_id),
+    enabled: Boolean(data?.shop_id) && canAssign,
   })
 
   const document = dispatchDoc.data
+  const loadKg = loadWeight.data?.total_weight_kg ?? null
+  const loadComplete = loadWeight.data?.complete === true
+  const selectedVehicle = (vehicles.data ?? []).find((row) => row.id === vehicle)
+  const selectedOverweight = vehicleOverweight({
+    loadKg,
+    capacityKg: selectedVehicle?.capacity_kg,
+    loadComplete,
+  })
   const selectedAssignees = assigneeSlots.filter((id) => id !== "")
   const assignmentReady = Boolean(document?.assigned_to && document?.vehicle_id)
   const canConfirm =
@@ -189,7 +211,7 @@ export function DispatchPreparePage() {
     <section className="min-w-0">
       <PageHeader
         title={data ? `Dispatch ${data.order_number}` : "Dispatch"}
-        description="Assign delivery personnel and vehicle first. Inventory is deducted only when Confirm dispatch succeeds."
+        description="Office Manager assigns delivery personnel and vehicle by load weight and shop route. Godown Manager confirms handover — inventory deducts only then."
       />
       {preview.isLoading || (canPrepare && !data?.dispatch_id && prepare.isPending) ? (
         <LoadingBlock label="Preparing dispatch" />
@@ -252,10 +274,26 @@ export function DispatchPreparePage() {
                   : "Unassigned"}
               </dd>
             </div>
+            {canAssign ? (
+              <div>
+                <dt className="text-slate-500">Shop sales routes</dt>
+                <dd>
+                  {(shopRoutes.data ?? []).length > 0
+                    ? (shopRoutes.data ?? [])
+                        .map((route) =>
+                          route.weekday
+                            ? `${route.name} (${route.weekday})`
+                            : route.name,
+                        )
+                        .join(" · ")
+                    : "No sales route on this shop"}
+                </dd>
+              </div>
+            ) : null}
           </dl>
           <ReservationTable rows={data.reservations} />
 
-          {document?.status === "preparing" && !document.stock_consumed && (canAssign || canManage) ? (
+          {document?.status === "preparing" && !document.stock_consumed && canAssign ? (
             <form
               className="flex flex-wrap items-end gap-4 rounded-2xl bg-white p-4 ring-1 ring-slate-200/80"
               onSubmit={(event) => {
@@ -274,7 +312,8 @@ export function DispatchPreparePage() {
               <label className="grid gap-1 text-sm font-medium">
                 Assign vehicle
                 <span className="text-xs font-normal text-muted-foreground">
-                  Shared fleet. Vehicles already on another delivery are marked in use.
+                  Load {loadWeightLabel(loadWeight.data)}. Prefer a vehicle whose kg capacity covers
+                  the load. Vehicles already on another delivery are marked in use.
                 </span>
                 <select
                   className="h-10 min-w-64 rounded-lg border border-input bg-transparent px-2.5 text-sm font-normal"
@@ -284,19 +323,33 @@ export function DispatchPreparePage() {
                   disabled={assign.isPending}
                 >
                   <option value="">Select vehicle</option>
-                  {(vehicles.data ?? []).map((row) => (
-                    <option
-                      key={row.id}
-                      value={row.id}
-                      disabled={row.in_use && row.id !== document.vehicle_id}
-                    >
-                      {row.display_name} · {row.registration_number}
-                      {row.vehicle_type ? ` · ${vehicleTypeLabel[row.vehicle_type] ?? row.vehicle_type}` : ""}
-                      {row.in_use && row.id !== document.vehicle_id ? " (in use)" : ""}
-                    </option>
-                  ))}
+                  {(vehicles.data ?? []).map((row) => {
+                    const overweight = vehicleOverweight({
+                      loadKg,
+                      capacityKg: row.capacity_kg,
+                      loadComplete,
+                    })
+                    const busy = row.in_use && row.id !== document.vehicle_id
+                    return (
+                      <option key={row.id} value={row.id} disabled={busy || overweight}>
+                        {row.display_name} · {row.registration_number}
+                        {row.vehicle_type
+                          ? ` · ${vehicleTypeLabel[row.vehicle_type] ?? row.vehicle_type}`
+                          : ""}
+                        {row.capacity_kg != null ? ` · ${row.capacity_kg} kg` : ""}
+                        {row.capacity_cases != null ? ` · ${row.capacity_cases} cases` : ""}
+                        {busy ? " (in use)" : ""}
+                        {overweight ? " (overweight)" : ""}
+                      </option>
+                    )
+                  })}
                 </select>
               </label>
+              {selectedOverweight ? (
+                <p role="alert" className="text-sm text-destructive">
+                  Selected vehicle capacity is below the order load weight.
+                </p>
+              ) : null}
               <Button
                 type="submit"
                 variant="outline"
@@ -304,6 +357,7 @@ export function DispatchPreparePage() {
                   assign.isPending ||
                   selectedAssignees.length === 0 ||
                   vehicle === "" ||
+                  selectedOverweight ||
                   (assignees.data?.length ?? 0) === 0
                 }
               >
@@ -312,9 +366,20 @@ export function DispatchPreparePage() {
             </form>
           ) : null}
 
-          {document?.status === "preparing" && !assignmentReady ? (
+          {document?.status === "preparing" && !assignmentReady && canManage && !canAssign ? (
             <p role="status" className="text-sm text-slate-600">
-              Assign delivery personnel and a vehicle before confirming dispatch.
+              Waiting for Office Manager to assign delivery personnel and a vehicle before you can
+              confirm dispatch.
+            </p>
+          ) : null}
+          {document?.status === "preparing" && !assignmentReady && canAssign ? (
+            <p role="status" className="text-sm text-slate-600">
+              Assign delivery personnel and a vehicle. Godown Manager confirms handover after that.
+            </p>
+          ) : null}
+          {document?.status === "preparing" && assignmentReady && canAssign && !canManage ? (
+            <p role="status" className="text-sm text-emerald-700">
+              Assignment saved. Godown Manager can confirm dispatch handover.
             </p>
           ) : null}
 

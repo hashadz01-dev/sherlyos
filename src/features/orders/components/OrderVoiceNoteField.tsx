@@ -4,6 +4,10 @@
  */
 import { useEffect, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
+import {
+  mapMicrophoneError,
+  openMicrophoneStream,
+} from "@/lib/media/open-microphone"
 import { resolveOrderVoiceNoteUrl } from "@/lib/orders/api"
 
 const MAX_SECONDS = 120
@@ -48,6 +52,7 @@ export function OrderVoiceNoteField({
   const [recording, setRecording] = useState(false)
   const [elapsed, setElapsed] = useState(0)
   const [error, setError] = useState<string | null>(null)
+  const [micLabel, setMicLabel] = useState<string | null>(null)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [savedUrl, setSavedUrl] = useState<string | null>(null)
   const [hasLocalTake, setHasLocalTake] = useState(false)
@@ -105,13 +110,17 @@ export function OrderVoiceNoteField({
 
   async function startRecording() {
     setError(null)
+    setMicLabel(null)
     if (typeof MediaRecorder === "undefined" || !navigator.mediaDevices?.getUserMedia) {
       setError("This browser cannot record audio. Type the note instead.")
       return
     }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      // Opens default mic, then retries ideal constraints / each listed input
+      // so a PC with only a TWS Hands-Free mic can still record.
+      const { stream, label } = await openMicrophoneStream()
       streamRef.current = stream
+      setMicLabel(label)
       const mime = pickRecorderMime()
       const recorder = mime
         ? new MediaRecorder(stream, { mimeType: mime })
@@ -124,6 +133,7 @@ export function OrderVoiceNoteField({
         clearTimer()
         stopTracks()
         setRecording(false)
+        setMicLabel(null)
         const blob = new Blob(chunksRef.current, {
           type: recorder.mimeType || mime || "audio/webm",
         })
@@ -150,9 +160,10 @@ export function OrderVoiceNoteField({
           return current + 1
         })
       }, 1000)
-    } catch {
+    } catch (caught) {
       stopTracks()
-      setError("Microphone permission is required to record a voice note.")
+      setMicLabel(null)
+      setError(mapMicrophoneError(caught))
     }
   }
 
@@ -224,9 +235,14 @@ export function OrderVoiceNoteField({
       </div>
 
       {recording ? (
-        <p role="status" className="text-sm text-destructive">
-          Recording… {formatElapsed(elapsed)}
-        </p>
+        <div role="status" className="grid gap-1">
+          <p className="text-sm text-destructive">
+            Recording… {formatElapsed(elapsed)}
+          </p>
+          {micLabel ? (
+            <p className="text-xs text-muted-foreground">Using mic: {micLabel}</p>
+          ) : null}
+        </div>
       ) : null}
 
       {previewUrl ? (

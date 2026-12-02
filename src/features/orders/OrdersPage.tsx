@@ -19,6 +19,7 @@ import {
   filterOrderQueueRows,
   formatOrderTimestamp,
   orderRecordPath,
+  orderSourcePersonLabel,
   orderStatusActorAttribution,
   paginateRows,
   readableSiteLabel,
@@ -195,7 +196,7 @@ function OrdersQueue({ mode }: { mode: OrderWorkflowMode }) {
                           </dl>
                         ) : (
                           <p className="mt-3 text-sm text-muted-foreground">
-                            {row.source} · {row.created_at.slice(0, 10)}
+                            {orderSourcePersonLabel(row)} · {row.created_at.slice(0, 10)}
                             {cases != null ? ` · ${cases} cases` : null}
                             {actorLine ? (
                               <>

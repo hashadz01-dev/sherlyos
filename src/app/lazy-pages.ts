@@ -500,3 +500,13 @@ export const StatutoryConfigPage = lazy(() =>
     default: m.StatutoryConfigPage,
   })),
 )
+export const EmailInboxPage = lazy(() =>
+  import("@/features/emails/EmailInboxPage").then((m) => ({
+    default: m.EmailInboxPage,
+  })),
+)
+export const EmailDetailPage = lazy(() =>
+  import("@/features/emails/EmailDetailPage").then((m) => ({
+    default: m.EmailDetailPage,
+  })),
+)

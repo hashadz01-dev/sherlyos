@@ -43,6 +43,7 @@ import {
   describeOrderLoadFailure,
   describeVerificationBlock,
   orderRecordPath,
+  orderSourcePersonLabel,
   orderStatusActorAttribution,
   readableSiteLabel,
   verificationStatusLabel,
@@ -220,9 +221,12 @@ function OrderRecordPage({ mode }: { mode: OrderWorkflowMode }) {
       if (!order) throw new Error("Order is not loaded.")
       return submitOrder(order.id, order.version, `ord-submit-${crypto.randomUUID()}`)
     },
-    onSuccess: async () => {
+    onSuccess: async (detail) => {
       setActionError(null)
       setShortages(null)
+      // Keep submitted status in cache so Back → reopen still shows the message
+      // even if the list refetch is still in flight.
+      queryClient.setQueryData(["order", orderId], detail)
       await refresh()
     },
     onError: (error: Error) => setActionError(error.message),
@@ -396,6 +400,17 @@ function OrderRecordPage({ mode }: { mode: OrderWorkflowMode }) {
             ) : null}
             <p className="text-sm text-muted-foreground">Version {order.version}</p>
           </div>
+          {/* Durable status callout from server status — survives Back and reopen. */}
+          {order.status === "submitted" ? (
+            <p
+              role="status"
+              className="rounded-2xl bg-[var(--status-info-bg)] px-4 py-3 text-sm text-[var(--status-info)]"
+            >
+              <span className="font-medium">Submitted / Awaiting Verification.</span>{" "}
+              {statusActorLine ? `${statusActorLine}. ` : null}
+              Accounts will review packing-eligible ATP next. Stock is not reserved yet.
+            </p>
+          ) : null}
           {verificationGate && verificationGate.kind === "not_authorized" ? (
             <p
               role="status"
@@ -412,18 +427,23 @@ function OrderRecordPage({ mode }: { mode: OrderWorkflowMode }) {
             </div>
             <div>
               <dt className="text-sm text-muted-foreground">Source</dt>
-              <dd>{order.source}</dd>
+              <dd>{orderSourcePersonLabel(order)}</dd>
             </div>
-            <div className="sm:col-span-2">
-              <dt className="text-sm text-muted-foreground">Notes</dt>
-              <dd>{order.notes ?? "—"}</dd>
-            </div>
-            <div className="sm:col-span-2">
-              <dt className="text-sm text-muted-foreground">Voice note</dt>
-              <dd className="mt-1">
-                <OrderVoiceNotePlayer path={order.voice_note_path} />
-              </dd>
-            </div>
+            {/* Text and voice are the same "order note" channel — only show what exists. */}
+            {order.notes?.trim() ? (
+              <div className="sm:col-span-2">
+                <dt className="text-sm text-muted-foreground">Notes</dt>
+                <dd>{order.notes}</dd>
+              </div>
+            ) : null}
+            {order.voice_note_path ? (
+              <div className="sm:col-span-2">
+                <dt className="text-sm text-muted-foreground">Voice note</dt>
+                <dd className="mt-1">
+                  <OrderVoiceNotePlayer path={order.voice_note_path} />
+                </dd>
+              </div>
+            ) : null}
             {order.cancellation_reason ? (
               <div className="sm:col-span-2">
                 <dt className="text-sm text-muted-foreground">Cancellation reason</dt>

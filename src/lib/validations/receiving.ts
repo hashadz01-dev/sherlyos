@@ -12,9 +12,16 @@ const wholeCases = z
 const pricePerCase = z
   .string()
   .trim()
-  .regex(/^(0|[1-9]\d*)(\.\d{1,2})?$/, "Enter a price with up to 2 decimals.")
-  .refine((value) => Number(value) > 0, "Price per case must be greater than zero.")
-  .refine((value) => Number(value) <= 99_999_999.99, "Price is too large.")
+  // Accept display-style Indian/international grouping, then pass the
+  // normalized numeric string to the RPC layer.
+  .transform((value) => value.replace(/,/g, ""))
+  .pipe(
+    z
+      .string()
+      .regex(/^(0|[1-9]\d*)(\.\d{1,2})?$/, "Enter a price with up to 2 decimals.")
+      .refine((value) => Number(value) > 0, "Price per case must be greater than zero.")
+      .refine((value) => Number(value) <= 99_999_999.99, "Price is too large."),
+  )
 
 export const receiptLineSchema = z
   .object({

@@ -158,6 +158,12 @@ describe("new delivery note selector", () => {
     expect(options[0]?.order_number).toBe("SO-20261030-000025")
   })
 
+  it("merges a deep-linked order even when fulfilment branch is still null", () => {
+    const options = mergeHandoverOrderOptions([], { ...verified, branch_id: null })
+    expect(options[0]?.id).toBe("ord-1")
+    expect(options[0]?.order_number).toBe("SO-20261030-000025")
+  })
+
   it("does not duplicate an order already in the queue", () => {
     const options = mergeHandoverOrderOptions([verified], verified)
     expect(options).toHaveLength(1)

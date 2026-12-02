@@ -23,6 +23,28 @@ export type QueueOrder = {
   cancelled_by_name?: string | null
 }
 
+function trimmedName(value?: string | null) {
+  const trimmed = value?.trim() ?? ""
+  return trimmed.length > 0 ? trimmed : null
+}
+
+/**
+ * Display name for the order Source field — the person who took the order,
+ * not the channel/role code (salesperson, accounts, …).
+ */
+export function orderSourcePersonLabel(row: {
+  submitted_by_name?: string | null
+  created_by_name?: string | null
+  source?: string | null
+}) {
+  return (
+    trimmedName(row.submitted_by_name) ??
+    trimmedName(row.created_by_name) ??
+    trimmedName(row.source) ??
+    "—"
+  )
+}
+
 /**
  * Person responsible for the current status chip.
  * Submitted orders await Accounts (role), so we show who submitted them.
@@ -35,30 +57,25 @@ export function orderStatusActorAttribution(row: {
   held_by_name?: string | null
   cancelled_by_name?: string | null
 }) {
-  const name = (value?: string | null) => {
-    const trimmed = value?.trim() ?? ""
-    return trimmed.length > 0 ? trimmed : null
-  }
-
   switch (row.status) {
     case "verified": {
-      const who = name(row.verified_by_name)
+      const who = trimmedName(row.verified_by_name)
       return who ? `Verified by ${who}` : null
     }
     case "submitted": {
-      const who = name(row.submitted_by_name) ?? name(row.created_by_name)
+      const who = trimmedName(row.submitted_by_name) ?? trimmedName(row.created_by_name)
       return who ? `Submitted by ${who}` : null
     }
     case "held": {
-      const who = name(row.held_by_name)
+      const who = trimmedName(row.held_by_name)
       return who ? `Held by ${who}` : null
     }
     case "cancelled": {
-      const who = name(row.cancelled_by_name)
+      const who = trimmedName(row.cancelled_by_name)
       return who ? `Cancelled by ${who}` : null
     }
     case "draft": {
-      const who = name(row.created_by_name)
+      const who = trimmedName(row.created_by_name)
       return who ? `Created by ${who}` : null
     }
     default:

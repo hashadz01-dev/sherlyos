@@ -668,11 +668,11 @@ function ReceiptLines({ receipt }: { receipt: StockReceipt }) {
           <tr>
             <th className="px-4 py-3 font-medium">Product</th>
             <th className="px-4 py-3 font-medium">Location</th>
-            <th className="px-4 py-3 text-right font-medium">Document</th>
-            <th className="px-4 py-3 text-right font-medium">Counted</th>
-            <th className="px-4 py-3 text-right font-medium">Damaged</th>
-            <th className="px-4 py-3 text-right font-medium">Accepted</th>
-            <th className="px-4 py-3 text-right font-medium">Price / case</th>
+            <th className="px-4 py-3 text-right font-medium">Document Cases</th>
+            <th className="px-4 py-3 text-right font-medium">Counted Cases</th>
+            <th className="px-4 py-3 text-right font-medium">Damaged Cases</th>
+            <th className="px-4 py-3 text-right font-medium">Accepted Cases</th>
+            <th className="px-4 py-3 text-right font-medium">Price per case</th>
           </tr>
         </thead>
         <tbody>

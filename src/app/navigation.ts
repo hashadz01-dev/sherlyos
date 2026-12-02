@@ -26,6 +26,7 @@ import {
   UserRound,
   Users,
   Receipt,
+  Mail,
 } from "lucide-react"
 import {
   creditAdjustmentNavPermissions,
@@ -38,6 +39,7 @@ import { damageNavPermissions } from "@/lib/damage/rules"
 import { operationsReportPermissions } from "@/lib/reports/access"
 import { salesIntelligencePermissions } from "@/lib/sales-intelligence/access"
 import { salesCommissionPermissions } from "@/lib/sales-commission/access"
+import { emailInboxNavPermissions } from "@/lib/emails/rules"
 import type { AppNavItem, NavGroup } from "@/types/navigation"
 
 export const navigationItems: AppNavItem[] = [
@@ -398,6 +400,16 @@ export const navigationItems: AppNavItem[] = [
     group: "Workspace",
     icon: ChartColumn,
     anyPermissions: [...salesCommissionPermissions],
+  },
+  {
+    to: "/emails",
+    label: "Email inbox",
+    title: "Email inbox",
+    description:
+      "Inbound company mail forwarded from jeffin@hashadz.com via Resend for ops review.",
+    group: "Workspace",
+    icon: Mail,
+    anyPermissions: [...emailInboxNavPermissions],
   },
   {
     to: "/settings",

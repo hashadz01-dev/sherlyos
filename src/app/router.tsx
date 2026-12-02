@@ -49,6 +49,8 @@ import {
   CreditAdjustmentPreviewPage,
   DebitNotesPage,
   DebitNoteDetailPage,
+  EmailDetailPage,
+  EmailInboxPage,
   LocationsPage,
   LotReconciliationDetailPage,
   LotReconciliationPage,
@@ -130,6 +132,7 @@ import {
 } from "@/lib/reports/access"
 import { salesIntelligencePermissions } from "@/lib/sales-intelligence/access"
 import { salesCommissionPermissions } from "@/lib/sales-commission/access"
+import { emailInboxNavPermissions } from "@/lib/emails/rules"
 import { RequireAuth } from "@/lib/auth/RequireAuth"
 import { LoginPage } from "@/pages/auth/LoginPage"
 import { RouteErrorPage } from "@/pages/errors/RouteErrorPage"
@@ -966,6 +969,22 @@ export const appRouteObjects: RouteObject[] = [
             element: (
               <RequireAnyPermission permissions={[...salesIntelligencePermissions]}>
                 <SalesShopSkuReportPage />
+              </RequireAnyPermission>
+            ),
+          },
+          {
+            path: "emails",
+            element: (
+              <RequireAnyPermission permissions={[...emailInboxNavPermissions]}>
+                <EmailInboxPage />
+              </RequireAnyPermission>
+            ),
+          },
+          {
+            path: "emails/:emailId",
+            element: (
+              <RequireAnyPermission permissions={[...emailInboxNavPermissions]}>
+                <EmailDetailPage />
               </RequireAnyPermission>
             ),
           },

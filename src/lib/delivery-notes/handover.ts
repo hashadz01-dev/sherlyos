@@ -156,7 +156,7 @@ export function mergeHandoverOrderOptions(
     id: string
     order_number: string
     shop_id: string
-    // Orders may defer fulfilment godown; handover queue rows always have one.
+    // Orders may defer fulfilment godown until DN create; still must appear in <select>.
     branch_id: string | null
     status: string
     verified_at: string | null
@@ -164,15 +164,14 @@ export function mergeHandoverOrderOptions(
   } | null,
 ) {
   const rows = [...queue]
-  if (
-    selected?.branch_id &&
-    !rows.some((row) => row.id === selected.id)
-  ) {
+  // Do not require branch_id — verified orders often have null until DN create,
+  // and a missing <option> makes the control show "Select order" despite URL orderId.
+  if (selected && !rows.some((row) => row.id === selected.id)) {
     rows.unshift({
       id: selected.id,
       order_number: selected.order_number,
       shop_id: selected.shop_id,
-      branch_id: selected.branch_id,
+      branch_id: selected.branch_id ?? "",
       status: selected.status,
       verified_at: selected.verified_at,
       created_at: selected.created_at,

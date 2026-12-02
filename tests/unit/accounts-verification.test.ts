@@ -12,6 +12,7 @@ import {
   describeVerificationBlock,
   filterOrderQueueRows,
   orderRecordPath,
+  orderSourcePersonLabel,
   orderStatusActorAttribution,
   paginateRows,
   readableSiteLabel,
@@ -138,6 +139,23 @@ describe("verification queue helpers", () => {
     expect(verificationStatusLabel("submitted")).toBe("Submitted / Awaiting Verification")
     expect(verificationActionLabel("submitted")).toBe("Review to verify")
     expect(SUBMITTED_SCOPE_LABEL).toBe("Submitted")
+  })
+
+  it("shows the order-taker name for Source instead of the channel role", () => {
+    expect(
+      orderSourcePersonLabel({
+        source: "salesperson",
+        submitted_by_name: "Test Salesperson",
+      }),
+    ).toBe("Test Salesperson")
+    expect(
+      orderSourcePersonLabel({
+        source: "accounts",
+        created_by_name: "Test Accounts",
+      }),
+    ).toBe("Test Accounts")
+    expect(orderSourcePersonLabel({ source: "telecalling" })).toBe("telecalling")
+    expect(orderSourcePersonLabel({})).toBe("—")
   })
 
   it("attributes the responsible person for each order status", () => {

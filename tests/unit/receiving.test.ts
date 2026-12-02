@@ -178,6 +178,14 @@ describe("receiving form", () => {
     expect(receiptFormSchema.safeParse(receipt([{ pricePerCase: "12.345" }])).success).toBe(false)
     expect(receiptFormSchema.safeParse(receipt([{ pricePerCase: "99.99" }])).success).toBe(true)
   })
+
+  it("accepts Indian-formatted case prices and normalizes them", () => {
+    const parsed = receiptFormSchema.safeParse(receipt([{ pricePerCase: "10,500.00" }]))
+    expect(parsed.success).toBe(true)
+    if (parsed.success) {
+      expect(parsed.data.lines[0]?.pricePerCase).toBe("10500.00")
+    }
+  })
 })
 
 describe("receiving navigation", () => {

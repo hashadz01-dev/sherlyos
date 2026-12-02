@@ -4,7 +4,7 @@ export type NavGroup =
   | "Operations"
   | "Stock"
   | "Master data"
-  | "Workspace"
+  | "Reports"
   | "Administration"
 
 export type AppNavItem = {

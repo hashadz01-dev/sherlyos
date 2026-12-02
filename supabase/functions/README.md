@@ -8,7 +8,7 @@ Private operations that cannot live entirely in PostgreSQL.
 |---|---|
 | `create-employee` / `update-employee` / `delete-employee` | Admin user lifecycle |
 | `send-shop-document` | Email a queued shop ledger document via Resend |
-| `resend-inbound-webhook` | Store Resend `email.received` events in `inbound_emails` (ops inbox) |
+| `gmail-inbox` | Read-only view of the `jeffin@hashadz.com` Gmail inbox for the Operations email screen |
 
 ## Shop document email secrets
 
@@ -20,8 +20,8 @@ npx supabase secrets set SHOP_DOCUMENT_FROM="Sherlys Distributors <jeffin@hashad
 npx supabase secrets set SHOP_DOCUMENT_TEST_RECIPIENT=jeffinhashadz@gmail.com
 ```
 
-- `RESEND_API_KEY` — required for Send to shop and inbound body fetch.
-- `SHOP_DOCUMENT_FROM` — verified Resend sender (`jeffin@hashadz.com` once domain DNS is verified).
+- `RESEND_API_KEY` — required for Send to shop.
+- `SHOP_DOCUMENT_FROM` — verified Resend sender (`jeffin@hashadz.com`).
 - `SHOP_DOCUMENT_TEST_RECIPIENT` — when set, every send goes here (temporary test inbox). Clear it for real shop delivery.
 
 Deploy:
@@ -30,15 +30,18 @@ Deploy:
 npx supabase functions deploy send-shop-document --project-ref ypkfondrkhkydkgovwup
 ```
 
-## Inbound email (Jeffin forward)
+## Gmail inbox
 
-Receiving must use subdomain MX (e.g. `inbound.hashadz.com`), not root MX. See `docs/email-inbox-jeffin-forward.md`.
+`gmail-inbox` reads mail with the Gmail API. It is read-only (`gmail.readonly`), checks `emails.inbox.read` through `assert_email_inbox_read`, and never writes to Gmail. The only thing it stores is the cached order Yes/No answer per message (`email_order_checks`, through `save_email_order_checks`). Setup steps are in `docs/gmail-inbox.md`.
+
+Secrets (never `VITE_*`):
+
+- `GMAIL_CLIENT_ID`
+- `GMAIL_CLIENT_SECRET`
+- `GMAIL_REFRESH_TOKEN`
 
 ```bash
-npx supabase secrets set RESEND_WEBHOOK_SECRET=whsec_xxx
-npx supabase functions deploy resend-inbound-webhook --project-ref ypkfondrkhkydkgovwup --no-verify-jwt
+npm run gmail:authorize
+npx supabase secrets set --env-file .env.gmail --project-ref ypkfondrkhkydkgovwup
+npx supabase functions deploy gmail-inbox --project-ref ypkfondrkhkydkgovwup
 ```
-
-- Webhook URL: `https://ypkfondrkhkydkgovwup.supabase.co/functions/v1/resend-inbound-webhook`
-- Event: `email.received`
-- Forward `jeffin@hashadz.com` → `inbox@inbound.hashadz.com` in the mailbox host.

@@ -19,6 +19,7 @@
     "m7-8:dry-run": "node scripts/m7-8-import-local.mjs",
     "m7-8:apply": "node scripts/m7-8-import-local.mjs --apply",
     "m8-2a:dry-run": "node scripts/m8-2a-import-local.mjs",
+    "gmail:authorize": "node scripts/gmail-authorize.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

@@ -2,7 +2,7 @@ import { Link } from "react-router"
 import { cn } from "cn"
 
 /** Cache-bust so browsers/PWA do not keep a prior failed or removed mark. */
-const logoSrc = "/branding/sherlys-logo.png?v=5"
+export const brandLogoSrc = "/branding/sherlys-logo.png?v=5"
 
 /**
  * Login uses stacked `lg` so the wordmark and product name share one left edge.
@@ -62,7 +62,7 @@ export function BrandMark({
     >
       {/* Always render — gating on preload hid the mark when cache/SW missed once. */}
       <img
-        src={logoSrc}
+        src={brandLogoSrc}
         alt="Sherly's"
         width={660}
         height={336}

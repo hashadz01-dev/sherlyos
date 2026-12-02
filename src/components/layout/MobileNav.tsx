@@ -2,8 +2,7 @@ import { Menu, type LucideIcon } from "lucide-react"
 import { NavLink } from "react-router"
 import { cn } from "cn"
 import { navigationItems } from "@/app/navigation"
-import { BrandMark } from "@/components/layout/BrandMark"
-import { SidebarNav } from "@/components/layout/SidebarNav"
+import { AppSidebar } from "@/components/layout/AppSidebar"
 import {
   Sheet,
   SheetContent,
@@ -34,16 +33,13 @@ export function MobileNav() {
       <Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
         <SheetContent
           side="left"
-          className="w-[min(100%,20rem)] border-none bg-navy p-0 text-white [&_[data-slot=sheet-close]]:text-white [&_[data-slot=sheet-close]]:hover:bg-white/10"
+          className="w-[min(100%,17.25rem)] gap-0 border-none bg-transparent p-0 text-white shadow-xl [&_[data-slot=sheet-close]]:text-white [&_[data-slot=sheet-close]]:hover:bg-white/10"
         >
-          <SheetHeader className="px-5 pt-6 pr-12">
-            <SheetTitle className="sr-only">Navigation</SheetTitle>
-            <SheetDescription className="sr-only">
-              SherlysOS sections
-            </SheetDescription>
-            <BrandMark compact onNavigate={() => setMobileNavOpen(false)} />
+          <SheetHeader className="sr-only">
+            <SheetTitle>Navigation</SheetTitle>
+            <SheetDescription>SherlysOS sections</SheetDescription>
           </SheetHeader>
-          <SidebarNav onNavigate={() => setMobileNavOpen(false)} />
+          <AppSidebar variant="sheet" onNavigate={() => setMobileNavOpen(false)} />
         </SheetContent>
       </Sheet>
       <nav

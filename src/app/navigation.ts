@@ -54,6 +54,16 @@ export const navigationItems: AppNavItem[] = [
     end: true,
   },
   {
+    to: "/emails",
+    label: "Email inbox",
+    title: "Email inbox",
+    description:
+      "Mail received at jeffin@hashadz.com, read live from Gmail, to check for order enquiries.",
+    group: "Operations",
+    icon: Mail,
+    anyPermissions: [...emailInboxNavPermissions],
+  },
+  {
     to: "/orders",
     label: "Orders",
     title: "Orders",
@@ -377,7 +387,7 @@ export const navigationItems: AppNavItem[] = [
     title: "Reports",
     description:
       "Read-only operational dashboards, inventory, movements, orders, dispatch, refill, and exceptions.",
-    group: "Workspace",
+    group: "Reports",
     icon: ChartColumn,
     anyPermissions: [...operationsReportPermissions, "refill.request", "refill.approve"],
   },
@@ -387,7 +397,7 @@ export const navigationItems: AppNavItem[] = [
     title: "Sales Intelligence",
     description:
       "Delivered-case volume by salesperson, SKU, sales route, and shop. Separate from warehouse Reports.",
-    group: "Workspace",
+    group: "Administration",
     icon: ChartNoAxesCombined,
     anyPermissions: [...salesIntelligencePermissions],
   },
@@ -397,26 +407,16 @@ export const navigationItems: AppNavItem[] = [
     title: "Sales Commission",
     description:
       "INR invoice-value targets and commission rates. Progress counts only after successful delivery with a reviewed invoice.",
-    group: "Workspace",
+    group: "Reports",
     icon: ChartColumn,
     anyPermissions: [...salesCommissionPermissions],
-  },
-  {
-    to: "/emails",
-    label: "Email inbox",
-    title: "Email inbox",
-    description:
-      "Inbound company mail forwarded from jeffin@hashadz.com via Resend for ops review.",
-    group: "Workspace",
-    icon: Mail,
-    anyPermissions: [...emailInboxNavPermissions],
   },
   {
     to: "/settings",
     label: "Settings",
     title: "Settings",
     description: "Account details and app updates for this workspace.",
-    group: "Workspace",
+    group: "Administration",
     icon: Settings,
   },
   {
@@ -473,7 +473,7 @@ export const navigationGroups: NavGroup[] = [
   "Operations",
   "Stock",
   "Master data",
-  "Workspace",
+  "Reports",
   "Administration",
 ]
 

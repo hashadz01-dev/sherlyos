@@ -15,6 +15,7 @@ export const ADMIN_ONLY_NAV_PATHS = [
 export const ACCOUNTS_ROLE_PERMISSIONS = [
   "accounts.godowns.all",
   "delivery_notes.issue",
+  "emails.inbox.read",
   "invoices.issue",
   "invoices.review",
   "orders.capture",

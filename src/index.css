@@ -171,6 +171,46 @@ main .overflow-x-auto {
   overflow-anchor: none;
 }
 
+/* Logo blues: light sky at the top, deep Sherly's blue at the sign-out edge. */
+.sidebar-shell {
+  --sidebar-accent-bar: #9ad8ff;
+  background: linear-gradient(
+    180deg,
+    #3aa4ea 0%,
+    #1d86d6 16%,
+    #0e6fc4 36%,
+    #0a5cb0 54%,
+    #084e9a 70%,
+    #063f84 84%,
+    #04326c 100%
+  );
+}
+
+.sidebar-shell input {
+  color-scheme: dark;
+}
+
+/* Thin thumb so a long menu can scroll without a heavy scrollbar. */
+.sidebar-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.35) transparent;
+}
+
+.sidebar-scroll::-webkit-scrollbar {
+  width: 8px;
+}
+
+.sidebar-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sidebar-scroll::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.28);
+  background-clip: padding-box;
+}
+
 @media (max-width: 767px) {
   /* 16px stops iOS from zooming the page when a field is focused. */
   input:not([type="checkbox"]):not([type="radio"]),

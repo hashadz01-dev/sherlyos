@@ -74,7 +74,10 @@ const verifiedOrder = {
 }
 
 
-function orderDetail(order: typeof verifiedOrder, openNote: null | { id: string; delivery_note_number: string; status: string } = null) {
+// A verified order can still have no fulfilment godown, so branch_id may be null.
+type VerifiedOrder = Omit<typeof verifiedOrder, "branch_id"> & { branch_id: string | null }
+
+function orderDetail(order: VerifiedOrder, openNote: null | { id: string; delivery_note_number: string; status: string } = null) {
   return {
     order,
     lines: [

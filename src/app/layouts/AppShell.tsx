@@ -2,9 +2,8 @@ import { Suspense } from "react"
 import { Outlet, useLocation } from "react-router"
 import { findNavigationItem } from "@/app/navigation"
 import { AppFooter } from "@/components/layout/AppFooter"
-import { BrandMark } from "@/components/layout/BrandMark"
+import { AppSidebar } from "@/components/layout/AppSidebar"
 import { MobileNav } from "@/components/layout/MobileNav"
-import { SidebarNav } from "@/components/layout/SidebarNav"
 import { TopBar } from "@/components/layout/TopBar"
 import { LoadingBlock } from "@/components/shared/LoadingState"
 import { useDocumentTitle } from "@/hooks/use-document-title"
@@ -17,12 +16,8 @@ export function AppShell() {
     // A viewport-height shell left in normal flow still let the page scroll
     // past the sidebar into empty space.
     <div className="app-shell fixed inset-0 flex overflow-hidden bg-background text-foreground">
-      <aside className="hidden h-full min-h-0 w-64 shrink-0 flex-col border-r border-white/10 bg-navy text-white print:hidden md:flex">
-        <div className="px-5 pt-6 pb-5">
-          <BrandMark />
-        </div>
-        <SidebarNav />
-      </aside>
+      {/* Docked shell: header and sign-out stay fixed while the menu scrolls. */}
+      <AppSidebar />
       {/*
         Pin the account bar. Sticky on TopBar cannot work while the document
         itself scrolls, because the header's parent is only as tall as the bar.

@@ -25,6 +25,7 @@ import {
   type PickingReservation,
 } from "@/lib/picking/api"
 import {
+  SHORT_SHIPMENT_OPERATIONAL,
   cutoverBlocksPicking,
   isStalePickingVersion,
   nextOrderPickingAction,
@@ -52,6 +53,9 @@ export function PickingDetailPage() {
   const { can } = useAccess()
   const { session } = useAuth()
   const canManagePacking = can("picking.manage")
+  // Same gate as /orders/:orderId — GM/SK pack here and must not land on No Access.
+  const canOpenOrder =
+    can("orders.capture") || can("orders.verify") || can("operations.monitor")
   const [assignee, setAssignee] = useState("")
   const [cancelReason, setCancelReason] = useState("")
   const [confirmCancel, setConfirmCancel] = useState(false)
@@ -206,15 +210,20 @@ export function PickingDetailPage() {
     can("picking.manage") &&
     request?.status === "picked" &&
     (!hasShortage || shipmentApproved)
-  // A short-shipment document snapshots picked lots. Zero-pick shortages stay
-  // on cancel-and-reallocate; the RPC also refuses them.
+  // Short-shipment is only for a real loading shortage (ordered > picked).
+  // Full picks must not see this button. SHORT_SHIPMENT_OPERATIONAL stays false
+  // until owner cutover — do not present the workflow as live stock movement.
   const canCreateShipment =
+    SHORT_SHIPMENT_OPERATIONAL &&
+    hasShortage &&
     can("shipments.manage") &&
     (request?.status === "picked" || request?.status === "ready_for_dispatch") &&
     !shipment &&
     pickedCases >= 1
   const canConfirmShipment =
-    can("shipments.manage") && shipment?.status === "draft"
+    SHORT_SHIPMENT_OPERATIONAL &&
+    can("shipments.manage") &&
+    shipment?.status === "draft"
 
   return (
     <section className="min-w-0">
@@ -239,9 +248,11 @@ export function PickingDetailPage() {
             <StatusBadge tone={pickingStatusTone[request.status]}>
               {pickingStatusLabel[request.status]}
             </StatusBadge>
-            <Link className="text-sm underline" to={`/orders/${request.order_id}`}>
-              Open order
-            </Link>
+            {canOpenOrder ? (
+              <Link className="text-sm underline" to={`/orders/${request.order_id}`}>
+                Open order
+              </Link>
+            ) : null}
             {request.delivery_note_status ? (
               <span className="text-sm text-slate-600">
                 Delivery note: {request.delivery_note_status}
@@ -368,7 +379,8 @@ export function PickingDetailPage() {
                 {handoff.isPending ? "Handing off" : "Ready for dispatch"}
               </Button>
             ) : null}
-            {can("picking.manage") &&
+            {SHORT_SHIPMENT_OPERATIONAL &&
+            can("picking.manage") &&
             request.status === "picked" &&
             hasShortage &&
             !shipmentApproved ? (

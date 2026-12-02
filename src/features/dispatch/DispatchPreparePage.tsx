@@ -212,6 +212,11 @@ export function DispatchPreparePage() {
       <PageHeader
         title={data ? `Dispatch ${data.order_number}` : "Dispatch"}
         description="Office Manager assigns delivery personnel and vehicle by load weight and shop route. Godown Manager confirms handover — inventory deducts only then."
+        action={
+          <Button asChild variant="outline">
+            <Link to="/dispatch">Back</Link>
+          </Button>
+        }
       />
       {preview.isLoading || (canPrepare && !data?.dispatch_id && prepare.isPending) ? (
         <LoadingBlock label="Preparing dispatch" />
@@ -295,74 +300,80 @@ export function DispatchPreparePage() {
 
           {document?.status === "preparing" && !document.stock_consumed && canAssign ? (
             <form
-              className="flex flex-wrap items-end gap-4 rounded-2xl bg-white p-4 ring-1 ring-slate-200/80"
+              className="grid gap-4 rounded-2xl bg-white p-4 ring-1 ring-slate-200/80"
               onSubmit={(event) => {
                 event.preventDefault()
                 if (selectedAssignees.length === 0 || !vehicle) return
                 assign.mutate()
               }}
             >
-              <AssigneeSlotsField
-                slots={assigneeSlots}
-                onChange={setAssigneeSlots}
-                people={assignees.data ?? []}
-                peopleError={assignees.error?.message ?? null}
-                disabled={assign.isPending}
-              />
-              <label className="grid gap-1 text-sm font-medium">
-                Assign vehicle
-                <span className="text-xs font-normal text-muted-foreground">
-                  Load {loadWeightLabel(loadWeight.data)}. Prefer a vehicle whose kg capacity covers
-                  the load. Vehicles already on another delivery are marked in use.
-                </span>
-                <select
-                  className="h-10 min-w-64 rounded-lg border border-input bg-transparent px-2.5 text-sm font-normal"
-                  value={vehicle}
-                  onChange={(event) => setVehicle(event.target.value)}
-                  aria-label="Delivery vehicle"
+              {/* Two equal columns so personnel/vehicle labels and selects share one row. */}
+              <div className="grid items-start gap-4 sm:grid-cols-2">
+                <AssigneeSlotsField
+                  slots={assigneeSlots}
+                  onChange={setAssigneeSlots}
+                  people={assignees.data ?? []}
+                  peopleError={assignees.error?.message ?? null}
                   disabled={assign.isPending}
-                >
-                  <option value="">Select vehicle</option>
-                  {(vehicles.data ?? []).map((row) => {
-                    const overweight = vehicleOverweight({
-                      loadKg,
-                      capacityKg: row.capacity_kg,
-                      loadComplete,
-                    })
-                    const busy = row.in_use && row.id !== document.vehicle_id
-                    return (
-                      <option key={row.id} value={row.id} disabled={busy || overweight}>
-                        {row.display_name} · {row.registration_number}
-                        {row.vehicle_type
-                          ? ` · ${vehicleTypeLabel[row.vehicle_type] ?? row.vehicle_type}`
-                          : ""}
-                        {row.capacity_kg != null ? ` · ${row.capacity_kg} kg` : ""}
-                        {row.capacity_cases != null ? ` · ${row.capacity_cases} cases` : ""}
-                        {busy ? " (in use)" : ""}
-                        {overweight ? " (overweight)" : ""}
-                      </option>
-                    )
-                  })}
-                </select>
-              </label>
+                />
+                <label className="grid gap-1 text-sm font-medium">
+                  Assign vehicle
+                  <select
+                    className="h-10 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 text-sm font-normal"
+                    value={vehicle}
+                    onChange={(event) => setVehicle(event.target.value)}
+                    aria-label="Delivery vehicle"
+                    disabled={assign.isPending}
+                  >
+                    <option value="">Select vehicle</option>
+                    {(vehicles.data ?? []).map((row) => {
+                      const overweight = vehicleOverweight({
+                        loadKg,
+                        capacityKg: row.capacity_kg,
+                        loadComplete,
+                      })
+                      const busy = row.in_use && row.id !== document.vehicle_id
+                      return (
+                        <option key={row.id} value={row.id} disabled={busy || overweight}>
+                          {row.display_name} · {row.registration_number}
+                          {row.vehicle_type
+                            ? ` · ${vehicleTypeLabel[row.vehicle_type] ?? row.vehicle_type}`
+                            : ""}
+                          {row.capacity_kg != null ? ` · ${row.capacity_kg} kg` : ""}
+                          {row.capacity_cases != null ? ` · ${row.capacity_cases} cases` : ""}
+                          {busy ? " (in use)" : ""}
+                          {overweight ? " (overweight)" : ""}
+                        </option>
+                      )
+                    })}
+                  </select>
+                  {/* Hint under the select so it does not push the control out of alignment. */}
+                  <span className="text-xs font-normal leading-snug text-muted-foreground">
+                    Load {loadWeightLabel(loadWeight.data)}. Prefer a vehicle whose kg capacity
+                    covers the load. Vehicles already on another delivery are marked in use.
+                  </span>
+                </label>
+              </div>
               {selectedOverweight ? (
                 <p role="alert" className="text-sm text-destructive">
                   Selected vehicle capacity is below the order load weight.
                 </p>
               ) : null}
-              <Button
-                type="submit"
-                variant="outline"
-                disabled={
-                  assign.isPending ||
-                  selectedAssignees.length === 0 ||
-                  vehicle === "" ||
-                  selectedOverweight ||
-                  (assignees.data?.length ?? 0) === 0
-                }
-              >
-                {assign.isPending ? "Assigning" : "Assign"}
-              </Button>
+              <div>
+                <Button
+                  type="submit"
+                  variant="outline"
+                  disabled={
+                    assign.isPending ||
+                    selectedAssignees.length === 0 ||
+                    vehicle === "" ||
+                    selectedOverweight ||
+                    (assignees.data?.length ?? 0) === 0
+                  }
+                >
+                  {assign.isPending ? "Assigning" : "Assign"}
+                </Button>
+              </div>
             </form>
           ) : null}
 

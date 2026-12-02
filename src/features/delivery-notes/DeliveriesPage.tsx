@@ -130,13 +130,6 @@ export function DeliveriesPage() {
             ? "Review delivery notes sent for acknowledgement. Stock does not change here."
             : "Create delivery notes from verified orders, then send them to the warehouse for acknowledgement."
         }
-        action={
-          canIssue ? (
-            <Button asChild>
-              <Link to="/deliveries/new">New delivery note</Link>
-            </Button>
-          ) : null
-        }
       />
 
       {notes.isLoading ? <LoadingBlock label="Loading delivery notes" /> : null}

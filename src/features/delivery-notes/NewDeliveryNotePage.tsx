@@ -10,17 +10,21 @@ import { useAccess } from "@/lib/access/use-access"
 import { hasCompanyWideGodownAccess, loadOwnAssignedBranchIds } from "@/lib/access/godown-scope"
 import {
   createDeliveryNote,
+  deliveryNoteIdempotencyKey,
   listVerifiedOrdersWithoutDn,
 } from "@/lib/delivery-notes/api"
 import {
   canIssueDeliveryNoteForOrder,
   describeDeliveryNoteFormBlock,
   isActiveDeliveryNote,
-  mergeHandoverOrderOptions,
 } from "@/lib/delivery-notes/handover"
 import { getOrder, loadOrderProducts, loadOrderShops } from "@/lib/orders/api"
 import { readableSiteLabel } from "@/lib/orders/verification"
 
+/**
+ * Create DN for one verified order from the URL (?orderId=).
+ * No order picker — pick the order on Delivery notes / Order detail first.
+ */
 export function NewDeliveryNotePage() {
   useDocumentTitle("New delivery note")
   const { can, roles } = useAccess()
@@ -28,29 +32,28 @@ export function NewDeliveryNotePage() {
   const companyWideGodownAccess = hasCompanyWideGodownAccess(can, roles)
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const [params, setParams] = useSearchParams()
-  // URL is the only selected-order ID so details, dropdown, and submit cannot drift.
+  const [params] = useSearchParams()
   const orderId = params.get("orderId")?.trim() ?? ""
-
-  function setSelectedOrder(next: string) {
-    if (next) setParams({ orderId: next }, { replace: true })
-    else setParams({}, { replace: true })
-  }
 
   const queue = useQuery({
     queryKey: ["verified-orders-without-dn"],
     queryFn: listVerifiedOrdersWithoutDn,
-    enabled: canIssue,
+    enabled: canIssue && orderId !== "",
   })
   const assignments = useQuery({
     queryKey: ["own-branch-assignments"],
     queryFn: loadOwnAssignedBranchIds,
-    enabled: canIssue && !companyWideGodownAccess,
+    enabled: canIssue && !companyWideGodownAccess && orderId !== "",
   })
-  const shops = useQuery({ queryKey: ["order-shops"], queryFn: loadOrderShops })
+  const shops = useQuery({
+    queryKey: ["order-shops"],
+    queryFn: loadOrderShops,
+    enabled: orderId !== "",
+  })
   const products = useQuery({
     queryKey: ["order-products"],
     queryFn: loadOrderProducts,
+    enabled: orderId !== "",
   })
   const orderDetail = useQuery({
     queryKey: ["order", orderId],
@@ -72,8 +75,9 @@ export function NewDeliveryNotePage() {
 
   const create = useMutation({
     mutationFn: () => {
-      if (!orderId) throw new Error("Select a verified order.")
-      return createDeliveryNote(orderId, `dn-create-${crypto.randomUUID()}`)
+      if (!orderId) throw new Error("Open this page from a verified order.")
+      // Safe alphabet for clean_idempotency_key (create + auto-generate).
+      return createDeliveryNote(orderId, deliveryNoteIdempotencyKey("dn-create"))
     },
     onSuccess: async (detail) => {
       await queryClient.invalidateQueries({ queryKey: ["delivery-notes"] })
@@ -90,6 +94,26 @@ export function NewDeliveryNotePage() {
         <EmptyState
           title="Not authorized"
           description="Only Accounts can create delivery notes."
+        />
+      </section>
+    )
+  }
+
+  if (!orderId) {
+    return (
+      <section className="min-w-0">
+        <PageHeader
+          title="New delivery note"
+          description="Creates a ready delivery note from the verified order. Quantities cannot be edited. Stock does not change."
+          action={
+            <Button asChild variant="outline">
+              <Link to="/deliveries">Back</Link>
+            </Button>
+          }
+        />
+        <EmptyState
+          title="Choose a verified order first"
+          description="Open Delivery notes and use Create Delivery Note on a waiting order, or create the note from the order detail page."
         />
       </section>
     )
@@ -113,7 +137,7 @@ export function NewDeliveryNotePage() {
     orderId,
     orderFound: Boolean(order),
     loadError: orderDetail.error?.message ?? create.error?.message ?? null,
-    loading: Boolean(orderId) && (orderDetail.isLoading || assignments.isLoading),
+    loading: orderDetail.isLoading || assignments.isLoading,
     orderStatus: order?.status,
     hasActiveDeliveryNote,
     activeNoteNumber: openNote?.delivery_note_number ?? null,
@@ -122,7 +146,6 @@ export function NewDeliveryNotePage() {
     companyWideGodownAccess,
     canCreate,
   })
-  const options = mergeHandoverOrderOptions(queue.data ?? [], order ?? null)
   const detailsReady = Boolean(order && orderDetail.data && !orderDetail.isFetching)
   const createEnabled =
     canCreate &&
@@ -144,23 +167,7 @@ export function NewDeliveryNotePage() {
       />
 
       <div className="grid gap-6">
-        <label className="grid gap-2 text-sm font-medium">
-          Verified order
-          <select
-            className="h-10 rounded-lg border border-input bg-transparent px-2.5 text-sm font-normal"
-            value={orderId}
-            onChange={(event) => setSelectedOrder(event.target.value)}
-          >
-            <option value="">Select order</option>
-            {options.map((row) => (
-              <option key={row.id} value={row.id}>
-                {row.order_number} · {readableSiteLabel(shopName.get(row.shop_id), "Shop")}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        {orderId && orderDetail.isLoading ? <LoadingBlock label="Loading order" /> : null}
+        {orderDetail.isLoading ? <LoadingBlock label="Loading order" /> : null}
 
         {order && orderDetail.data ? (
           <div className="grid gap-4">
@@ -204,7 +211,7 @@ export function NewDeliveryNotePage() {
           </p>
         ) : null}
 
-        {block && !hasActiveDeliveryNote && (orderId || create.error) ? (
+        {block && !hasActiveDeliveryNote ? (
           <p role="alert" className="text-sm text-destructive">
             {block}
           </p>

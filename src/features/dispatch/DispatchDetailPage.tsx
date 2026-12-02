@@ -585,6 +585,10 @@ function DispatchBody({
   onFail: () => void
   onPartial: () => void
 }) {
+  const { can } = useAccess()
+  // Same gate as /orders/:orderId — warehouse roles must not land on No Access.
+  const canOpenOrder =
+    can("orders.capture") || can("orders.verify") || can("operations.monitor")
   const deliveryReady = request.stock_consumed && ["dispatched", "in_transit"].includes(request.status)
   const canAssignNow =
     canAssign && canAssignDeliveryBeforeConfirm(request.status, request.stock_consumed)
@@ -620,9 +624,13 @@ function DispatchBody({
         <div>
           <dt className="text-slate-500">Order</dt>
           <dd>
-            <Link className="underline" to={`/orders/${request.order_id}`}>
-              {request.order_number}
-            </Link>
+            {canOpenOrder ? (
+              <Link className="underline" to={`/orders/${request.order_id}`}>
+                {request.order_number}
+              </Link>
+            ) : (
+              request.order_number
+            )}
           </dd>
         </div>
         <div>
@@ -657,9 +665,9 @@ function DispatchBody({
           <dt className="text-slate-500">Carton cases</dt>
           <dd>{request.total_cases}</dd>
         </div>
-        <div>
+        <div className="min-w-0">
           <dt className="text-slate-500">Containment weight</dt>
-          <dd>{loadWeightLabel(loadWeight)}</dd>
+          <dd className="break-words leading-snug">{loadWeightLabel(loadWeight)}</dd>
         </div>
         <div>
           <dt className="text-slate-500">Godown dispatch time</dt>
@@ -818,68 +826,74 @@ function DispatchBody({
 
       {canAssignNow ? (
         <form
-          className="flex flex-wrap items-end gap-4"
+          className="grid gap-4"
           onSubmit={(event) => {
             event.preventDefault()
             if (selectedAssignees.length === 0 || vehicle === "") return
             onAssign()
           }}
         >
-          <AssigneeSlotsField
-            slots={assigneeSlots}
-            onChange={setAssigneeSlots}
-            people={assignees}
-            peopleError={assigneesError}
-            disabled={pending}
-          />
-          <label className="grid gap-1 text-sm font-medium">
-            Assign vehicle
-            <span className="text-xs font-normal text-muted-foreground">
-              Load {loadWeightLabel(loadWeight)}. Prefer capacity that covers the load. In-use and
-              overweight vehicles stay disabled.
-            </span>
-            <select
-              className="h-10 min-w-64 rounded-lg border border-input bg-transparent px-2.5 text-sm font-normal"
-              value={vehicle}
-              onChange={(event) => setVehicle(event.target.value)}
-              aria-label="Delivery vehicle"
-            >
-              <option value="">Select vehicle</option>
-              {vehicles.map((row) => {
-                const overweight = vehicleOverweight({
-                  loadKg,
-                  capacityKg: row.capacity_kg,
-                  loadComplete,
-                })
-                const busy = row.in_use && row.id !== request.vehicle_id
-                return (
-                  <option key={row.id} value={row.id} disabled={busy || overweight}>
-                    {row.display_name} · {row.registration_number}
-                    {row.capacity_kg != null ? ` · ${row.capacity_kg} kg` : ""}
-                    {busy ? " (in use)" : ""}
-                    {overweight ? " (overweight)" : ""}
-                  </option>
-                )
-              })}
-            </select>
-          </label>
+          {/* Two equal columns so personnel/vehicle labels and selects share one row. */}
+          <div className="grid items-start gap-4 sm:grid-cols-2">
+            <AssigneeSlotsField
+              slots={assigneeSlots}
+              onChange={setAssigneeSlots}
+              people={assignees}
+              peopleError={assigneesError}
+              disabled={pending}
+            />
+            <label className="grid gap-1 text-sm font-medium">
+              Assign vehicle
+              <select
+                className="h-10 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 text-sm font-normal"
+                value={vehicle}
+                onChange={(event) => setVehicle(event.target.value)}
+                aria-label="Delivery vehicle"
+              >
+                <option value="">Select vehicle</option>
+                {vehicles.map((row) => {
+                  const overweight = vehicleOverweight({
+                    loadKg,
+                    capacityKg: row.capacity_kg,
+                    loadComplete,
+                  })
+                  const busy = row.in_use && row.id !== request.vehicle_id
+                  return (
+                    <option key={row.id} value={row.id} disabled={busy || overweight}>
+                      {row.display_name} · {row.registration_number}
+                      {row.capacity_kg != null ? ` · ${row.capacity_kg} kg` : ""}
+                      {busy ? " (in use)" : ""}
+                      {overweight ? " (overweight)" : ""}
+                    </option>
+                  )
+                })}
+              </select>
+              {/* Hint under the select so it does not push the control out of alignment. */}
+              <span className="text-xs font-normal leading-snug text-muted-foreground">
+                Load {loadWeightLabel(loadWeight)}. Prefer capacity that covers the load. In-use and
+                overweight vehicles stay disabled.
+              </span>
+            </label>
+          </div>
           {selectedOverweight ? (
             <p role="alert" className="text-sm text-destructive">
               Selected vehicle capacity is below the order load weight.
             </p>
           ) : null}
-          <Button
-            type="submit"
-            variant="outline"
-            disabled={
-              pending ||
-              selectedAssignees.length === 0 ||
-              vehicle === "" ||
-              selectedOverweight
-            }
-          >
-            Assign
-          </Button>
+          <div>
+            <Button
+              type="submit"
+              variant="outline"
+              disabled={
+                pending ||
+                selectedAssignees.length === 0 ||
+                vehicle === "" ||
+                selectedOverweight
+              }
+            >
+              Assign
+            </Button>
+          </div>
         </form>
       ) : null}
 

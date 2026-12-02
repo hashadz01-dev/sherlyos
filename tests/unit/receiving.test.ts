@@ -179,12 +179,18 @@ describe("receiving form", () => {
     expect(receiptFormSchema.safeParse(receipt([{ pricePerCase: "99.99" }])).success).toBe(true)
   })
 
-  it("accepts Indian-formatted case prices and normalizes them", () => {
-    const parsed = receiptFormSchema.safeParse(receipt([{ pricePerCase: "10,500.00" }]))
-    expect(parsed.success).toBe(true)
-    if (parsed.success) {
-      expect(parsed.data.lines[0]?.pricePerCase).toBe("10500.00")
-    }
+  it("accepts comma-grouped price amounts and stores them without commas", () => {
+    const western = receiptFormSchema.safeParse(receipt([{ pricePerCase: "6,500" }]))
+    expect(western.success).toBe(true)
+    if (western.success) expect(western.data.lines[0]?.pricePerCase).toBe("6500")
+
+    const indian = receiptFormSchema.safeParse(receipt([{ pricePerCase: "1,50,000.50" }]))
+    expect(indian.success).toBe(true)
+    if (indian.success) expect(indian.data.lines[0]?.pricePerCase).toBe("150000.50")
+
+    const grouped = receiptFormSchema.safeParse(receipt([{ pricePerCase: "10,500.00" }]))
+    expect(grouped.success).toBe(true)
+    if (grouped.success) expect(grouped.data.lines[0]?.pricePerCase).toBe("10500.00")
   })
 })
 

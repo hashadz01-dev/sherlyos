@@ -73,12 +73,6 @@ const verifiedOrder = {
   created_by: "user-1",
 }
 
-const altOrder = {
-  ...verifiedOrder,
-  id: "ord-2",
-  order_number: "SO-ALT-000002",
-  verified_at: "2026-11-02T07:00:00+00:00",
-}
 
 function orderDetail(order: typeof verifiedOrder, openNote: null | { id: string; delivery_note_number: string; status: string } = null) {
   return {
@@ -197,36 +191,38 @@ describe("DN waiting queue states", () => {
   })
 })
 
-describe("New delivery note selection", () => {
-  it("preselects a deep-linked verified order even when the queue is empty", async () => {
+describe("New delivery note confirmation", () => {
+  it("shows the deep-linked order with no picker dropdown", async () => {
     ordersApi.getOrder.mockResolvedValue(orderDetail(verifiedOrder))
     renderPath("/deliveries/new?orderId=ord-1")
 
     expect(await screen.findByText("2 cases")).toBeInTheDocument()
-    expect(screen.getByLabelText("Verified order")).toHaveValue("ord-1")
+    expect(screen.queryByLabelText("Verified order")).not.toBeInTheDocument()
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument()
     expect(screen.getAllByText("SO-20261030-000025").length).toBeGreaterThan(0)
     expect(screen.getByText(/GOODLIFE-MILK-500ML/)).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Create delivery note" })).toBeEnabled()
   })
 
-  it("keeps the dropdown, details, and submit payload on the same order after a switch", async () => {
-    dnApi.listVerifiedOrdersWithoutDn.mockResolvedValue([verifiedOrder, altOrder])
-    ordersApi.getOrder.mockImplementation((id: string) =>
-      Promise.resolve(orderDetail(id === "ord-2" ? altOrder : verifiedOrder)),
-    )
+  it("creates for a deep-linked order when fulfilment godown is still unset", async () => {
+    const deferred = { ...verifiedOrder, branch_id: null as string | null }
+    ordersApi.getOrder.mockResolvedValue(orderDetail(deferred))
     dnApi.createDeliveryNote.mockResolvedValue({
       delivery_note: { id: "dn-new" },
     })
     renderPath("/deliveries/new?orderId=ord-1")
 
     expect(await screen.findByText("2 cases")).toBeInTheDocument()
-    expect(screen.getByLabelText("Verified order")).toHaveValue("ord-1")
+    expect(screen.queryByLabelText("Verified order")).not.toBeInTheDocument()
     const user = userEvent.setup()
-    await user.selectOptions(screen.getByLabelText("Verified order"), "ord-2")
-    expect(await screen.findByText("SO-ALT-000002")).toBeInTheDocument()
-    expect(screen.getByLabelText("Verified order")).toHaveValue("ord-2")
     await user.click(screen.getByRole("button", { name: "Create delivery note" }))
-    expect(dnApi.createDeliveryNote).toHaveBeenCalledWith("ord-2", expect.any(String))
+    expect(dnApi.createDeliveryNote).toHaveBeenCalledWith("ord-1", expect.any(String))
+  })
+
+  it("asks the user to pick an order when orderId is missing", async () => {
+    renderPath("/deliveries/new")
+    expect(await screen.findByText("Choose a verified order first")).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Create delivery note" })).not.toBeInTheDocument()
   })
 
   it("fails safely for an invalid order id and does not enable create", async () => {

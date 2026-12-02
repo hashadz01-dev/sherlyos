@@ -16,6 +16,7 @@ import { useDocumentTitle } from "@/hooks/use-document-title"
 import { useAccess } from "@/lib/access/use-access"
 import {
   acknowledgeDeliveryNote,
+  deliveryNoteIdempotencyKey,
   generateDeliveryNote,
   getCompanyPrintIdentity,
   getDeliveryNote,
@@ -121,7 +122,11 @@ export function DeliveryNoteDetailPage() {
   const generate = useMutation({
     mutationFn: () => {
       if (!note) throw new Error("Delivery note is not loaded.")
-      return generateDeliveryNote(note.id, note.version, `dn-generate-${crypto.randomUUID()}`)
+      return generateDeliveryNote(
+        note.id,
+        note.version,
+        deliveryNoteIdempotencyKey("dn-generate"),
+      )
     },
     onSuccess: async () => {
       setActionError(null)
@@ -137,7 +142,7 @@ export function DeliveryNoteDetailPage() {
   const send = useMutation({
     mutationFn: () => {
       if (!note) throw new Error("Delivery note is not loaded.")
-      return sendDeliveryNote(note.id, note.version, `dn-send-${crypto.randomUUID()}`)
+      return sendDeliveryNote(note.id, note.version, deliveryNoteIdempotencyKey("dn-send"))
     },
     onSuccess: async () => {
       setActionError(null)
@@ -157,7 +162,7 @@ export function DeliveryNoteDetailPage() {
       return acknowledgeDeliveryNote(
         note.id,
         note.version,
-        `dn-ack-${crypto.randomUUID()}`,
+        deliveryNoteIdempotencyKey("dn-ack"),
       )
     },
     onMutate: () => {

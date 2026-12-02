@@ -149,7 +149,11 @@ export function describeDeliveryNoteFormBlock(input: {
   return "This order is not eligible for a new delivery note."
 }
 
-/** Keep the deep-linked order visible in the selector even if the queue omitted it. */
+/**
+ * Keep the deep-linked order visible in the selector even if the queue omitted it.
+ * Fulfilment godown may be null until DN create resolves stock — still merge by id
+ * so the native select value matches an option (otherwise browsers show "Select order").
+ */
 export function mergeHandoverOrderOptions(
   queue: VerifiedOrderWithoutDn[],
   selected?: {
@@ -165,13 +169,14 @@ export function mergeHandoverOrderOptions(
 ) {
   const rows = [...queue]
   // Do not require branch_id — verified orders often have null until DN create,
-  // and a missing <option> makes the control show "Select order" despite URL orderId.
-  if (selected && !rows.some((row) => row.id === selected.id)) {
+  // and a missing option makes the control show "Select order" despite URL orderId.
+  // Keep null as null; an empty string is not a godown id.
+  if (selected?.id && !rows.some((row) => row.id === selected.id)) {
     rows.unshift({
       id: selected.id,
       order_number: selected.order_number,
       shop_id: selected.shop_id,
-      branch_id: selected.branch_id ?? "",
+      branch_id: selected.branch_id,
       status: selected.status,
       verified_at: selected.verified_at,
       created_at: selected.created_at,

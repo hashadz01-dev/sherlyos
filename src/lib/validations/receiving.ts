@@ -8,7 +8,11 @@ const wholeCases = z
   .regex(/^(0|[1-9]\d{0,6})$/, "Enter a whole number of carton cases.")
   .refine((value) => Number(value) <= 1_000_000, "Quantity is too large.")
 
-/** Positive INR per carton case; up to 2 decimal places. */
+/**
+ * Positive INR per carton case; up to 2 decimal places.
+ * Commas (Western or Indian grouping) are stripped before validation so
+ * inputs like "6,500" and "1,50,000.50" reach the API as plain numbers.
+ */
 const pricePerCase = z
   .string()
   .trim()

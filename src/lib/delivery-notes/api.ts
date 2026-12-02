@@ -106,10 +106,20 @@ export type VerifiedOrderWithoutDn = {
   id: string
   order_number: string
   shop_id: string
-  branch_id: string
+  /** Null when fulfilment godown is resolved later from stock at DN create. */
+  branch_id: string | null
   status: string
   verified_at: string | null
   created_at: string
+}
+
+/**
+ * Keys must match app_private.clean_idempotency_key: 8–80 of [A-Za-z0-9_-].
+ * Colons and other punctuation fail closed on the server.
+ */
+export function deliveryNoteIdempotencyKey(prefix: string) {
+  const cleaned = `${prefix}-${crypto.randomUUID()}`.replace(/[^A-Za-z0-9_-]/g, "-")
+  return cleaned.slice(0, 80)
 }
 
 function client() {
@@ -163,6 +173,7 @@ export function getDeliveryNotePrint(noteId: string) {
 /**
  * One-step create from verification: insert the note, then generate so Accounts
  * lands on a usable document (not a separate draft → Generate step).
+ * Generate key must stay in the clean_idempotency_key alphabet (no colon).
  */
 export async function createDeliveryNote(orderId: string, idempotencyKey: string) {
   const created = await callDnRpc<DeliveryNoteDetail>("create_delivery_note", {
@@ -172,10 +183,12 @@ export async function createDeliveryNote(orderId: string, idempotencyKey: string
   if (created.delivery_note.status !== "draft") {
     return created
   }
+  // Hyphen only — `${key}:generate` was rejected by clean_idempotency_key.
+  const generateKey = `${idempotencyKey}-generate`.slice(0, 80)
   return generateDeliveryNote(
     created.delivery_note.id,
     created.delivery_note.version,
-    `${idempotencyKey}:generate`,
+    generateKey,
   )
 }
 

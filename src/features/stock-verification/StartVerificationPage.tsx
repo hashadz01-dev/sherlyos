@@ -242,9 +242,10 @@ export function StartVerificationPage() {
               <div className="rounded-2xl bg-sky-50 px-4 py-3 text-sm leading-6 text-sky-950 ring-1 ring-sky-200">
                 <p className="font-medium">Full godown scope</p>
                 <p>
-                  All {zones.length} zone{zones.length === 1 ? "" : "s"} and {crates.length} crate
-                  {crates.length === 1 ? "" : "s"} will be included. No zone or crate ticking is
-                  required for daily checkup.
+                  All {zones.length} {zones.length === 1 ? "zone" : "zones"} and {crates.length}{" "}
+                  {crates.length === 1 ? "crate" : "crates"} will be included. No zone or crate
+                  ticking is required for daily checkup. Quarantine crates are counted with the
+                  godown. Freezing the snapshot does not post or move that stock.
                 </p>
               </div>
 

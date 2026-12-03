@@ -6,6 +6,7 @@ import {
   formatFileSize,
   formatFullDate,
   formatMailDate,
+  formatRecipients,
   parseSender,
 } from "@/lib/emails/format"
 
@@ -20,6 +21,14 @@ describe("mail formatting", () => {
       name: "plain@example.com",
       address: "plain@example.com",
     })
+  })
+
+  it("shows recipients as bare addresses", () => {
+    expect(formatRecipients('"jeffin@hashadz.com" <jeffin@hashadz.com>')).toBe("jeffin@hashadz.com")
+    expect(formatRecipients('"Ops, Team" <ops@x.com>, plain@y.org')).toBe("ops@x.com, plain@y.org")
+    // Repeats are listed once, and an empty header gives nothing to show.
+    expect(formatRecipients("a@x.com, A <a@x.com>")).toBe("a@x.com")
+    expect(formatRecipients("")).toBe("")
   })
 
   it("shows a time for today and a date for older mail", () => {

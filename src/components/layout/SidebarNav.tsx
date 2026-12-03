@@ -8,6 +8,7 @@ import {
   Package,
   Search,
   ChartColumn,
+  Wallet,
   type LucideIcon,
 } from "lucide-react"
 import { cn } from "cn"
@@ -23,6 +24,7 @@ import type { NavGroup } from "@/types/navigation"
 /** One icon per section so the collapsed rail stays short enough to scan. */
 const groupIcons: Record<NavGroup, LucideIcon> = {
   Operations: LayoutDashboard,
+  "Purchasing & Cost": Wallet,
   Stock: Package,
   "Master data": Library,
   Reports: ChartColumn,
@@ -49,6 +51,8 @@ export function SidebarNav({
   const { can, loading } = useAccess()
   const activeRef = useRef<HTMLAnchorElement>(null)
   const visible = navigationItems.filter((item) => {
+    // Items flagged hideInSidebar keep their page but are not listed in the menu.
+    if (item.hideInSidebar) return false
     if (loading) {
       return !item.permission && !item.anyPermissions
     }

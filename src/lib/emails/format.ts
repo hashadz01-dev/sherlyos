@@ -11,6 +11,34 @@ export function parseSender(value: string) {
   return { name: address, address }
 }
 
+/**
+ * Turn a To or Cc header into bare addresses, joined with commas.
+ * `"jeffin@hashadz.com" <jeffin@hashadz.com>` becomes `jeffin@hashadz.com`. Commas inside a quoted
+ * name or an angle-bracket address do not split recipients. Repeats are listed once.
+ */
+export function formatRecipients(header: string) {
+  const parts: string[] = []
+  let current = ""
+  let inQuotes = false
+  let inAngle = false
+  for (const char of header) {
+    if (char === '"' && !inAngle) inQuotes = !inQuotes
+    else if (char === "<" && !inQuotes) inAngle = true
+    else if (char === ">" && !inQuotes) inAngle = false
+    if (char === "," && !inQuotes && !inAngle) {
+      parts.push(current)
+      current = ""
+    } else {
+      current += char
+    }
+  }
+  parts.push(current)
+  const addresses = parts
+    .map((part) => parseSender(part.trim()).address)
+    .filter((address) => address.length > 0)
+  return [...new Set(addresses)].join(", ")
+}
+
 /** Show a time for today's mail and a short date for older mail. */
 export function formatMailDate(iso: string | null, now = new Date()) {
   if (!iso) return "—"
@@ -56,6 +84,35 @@ export function formatFileSize(bytes: number) {
   if (bytes < 1024) return `${bytes} B`
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
+/** Same rules as the Edge Function's recipient check, so mistakes show before the mail is sent. */
+const ADDRESS_PATTERN = /^[^\s@<>(),;:"[\]\\]+@[^\s@<>(),;:"[\]\\]+\.[^\s@<>(),;:"[\]\\]+$/
+
+/** Split a typed recipient list (commas, semicolons, new lines) into valid and invalid entries. */
+export function parseRecipients(raw: string) {
+  const valid: string[] = []
+  const invalid: string[] = []
+  for (const part of raw.split(/[,;\n]+/)) {
+    const address = part.trim()
+    if (!address) continue
+    if (ADDRESS_PATTERN.test(address)) valid.push(address)
+    else invalid.push(address)
+  }
+  return { valid, invalid }
+}
+
+/** Read a chosen file as standard base64 (the part after the data: URL comma). */
+export function fileToBase64(file: File) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onerror = () => reject(new Error(`Could not read ${file.name}.`))
+    reader.onload = () => {
+      const result = typeof reader.result === "string" ? reader.result : ""
+      resolve(result.slice(result.indexOf(",") + 1))
+    }
+    reader.readAsDataURL(file)
+  })
 }
 
 /** Gmail returns attachment bytes as base64url. */

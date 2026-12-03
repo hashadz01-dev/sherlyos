@@ -1,8 +1,13 @@
 # Gmail inbox in SherlysOS
 
-The **Email inbox** screen (Operations) shows the mail received at `jeffin@hashadz.com`, read live from Gmail. You can search it, open a message, read the text or formatted body, download attachments, and see which mail is an order (Yes/No column).
+The **Email inbox** screen (Operations) shows the mail received at `jeffin@hashadz.com`, read live from Gmail. You can search it, open a message, read the text or formatted body, download attachments, and see which mail is an order (Yes/No column). It has four views, chosen with the filter box at the top, in this order:
 
-It is read-only. SherlysOS cannot send, delete, label, or mark mail as read through this connection. Nothing is copied into the database.
+- **Order** (opens first): only the messages the order check marked **Yes**, received on or after 1 December 2026. Older mail is not read for this view (the Gmail search is limited with `after:2026/11/30`, and the exact date is checked in the browser).
+- **Restock**: one tile per active supplier, with a search box that filters the tiles. Choosing a supplier opens a compose window with the supplier's email already in **To**. If the supplier has no email saved, **To** stays empty. Supplier tiles need `suppliers.read`.
+- **Send**: the mail the company sent (Gmail's Sent label), in the same table layout as All inbox (To, Subject, Sent), grouped by conversation so a sent mail and its replies are one row. Opening a row goes to the message page. Every message page (Order, Send or All inbox) loads the whole thread (the `thread` action of `gmail-inbox`) and shows every message with its body, stacked one below the other, oldest first, including replies.
+- **All inbox**: every message in the Gmail inbox.
+
+**Compose** (top right) opens the same window with an empty **To**. You can add Cc, type a subject and message, attach files, and send. Mail is sent through Gmail from `jeffin@hashadz.com`, so it appears in that mailbox's Sent folder. SherlysOS cannot delete, label, or mark mail as read through this connection. Nothing is copied into the database.
 
 Anyone with `emails.inbox.read` (Admin, Accounts, Office Manager) can read the **whole inbox**, including non-order mail.
 
@@ -21,7 +26,7 @@ Sign in as `jeffin@hashadz.com` for every Google step.
 3. **Consent screen.** Google Auth Platform → set it up.
    - If `hashadz.com` is Google Workspace, choose **Internal**. Tokens do not expire.
    - Otherwise choose **External**, add `jeffin@hashadz.com` as a test user, and click **Publish app**. In Testing mode the token expires after 7 days.
-   - Add the scope `https://www.googleapis.com/auth/gmail.readonly`.
+   - Add the scopes `https://www.googleapis.com/auth/gmail.readonly` (read) and `https://www.googleapis.com/auth/gmail.send` (send).
 4. **OAuth client.** Credentials → Create credentials → OAuth client ID → **Desktop app**. Copy the client id and secret.
 5. **Authorize.** In PowerShell, from the project folder:
 
@@ -61,7 +66,13 @@ npx supabase secrets unset GMAIL_CLIENT_ID GMAIL_CLIENT_SECRET GMAIL_REFRESH_TOK
 
 ## Sending
 
-SherlysOS does not send mail from this screen. Send from Gmail. Shop invoice and debit note emails still go out through Resend from `send-shop-document`.
+The compose window calls the `send` action of `gmail-inbox`. It needs the `gmail.send` scope on the stored refresh token.
+
+**If the token was created before sending was added**, sending shows "Sending is not enabled yet". Fix it once: add the `gmail.send` scope on the Google consent screen (step 3), then repeat steps 5 to 7 (authorize, store the secrets, deploy). Reading keeps working in the meantime.
+
+Rules the server enforces: at least one valid recipient in **To**, at most 20 recipients, a subject or a message, up to 10 attachments and 10 MB in total. The message is plain text. Anyone with `emails.inbox.read` can send, the same people who can read the inbox. The server never logs addresses or message text, only counts.
+
+Shop invoice and debit note emails still go out through Resend from `send-shop-document`.
 
 ## Order column
 

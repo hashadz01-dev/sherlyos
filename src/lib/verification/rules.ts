@@ -167,6 +167,11 @@ export function canCloseVerification(input: {
   canVerify: boolean
   status: VerificationStatus
   blockers: string[]
+  /**
+   * Lines the manager has ticked in "Return for recount" but not yet returned.
+   * Closing while any are ticked would skip the recount the manager just asked for.
+   */
+  recountLineCount?: number
 }) {
   return verificationActions({
     canVerify: input.canVerify,
@@ -175,7 +180,9 @@ export function canCloseVerification(input: {
     canSubmit: false,
     canReport: false,
     status: input.status,
-  }).canClose && input.blockers.length === 0
+  }).canClose &&
+    input.blockers.length === 0 &&
+    (input.recountLineCount ?? 0) === 0
 }
 
 export function suggestedClosureResult(varianceCount: number): ClosureResult {
@@ -271,6 +278,9 @@ export function verificationErrorMessage(error: unknown) {
     const message = error.message.trim()
     if (/open verification already exists/i.test(message)) {
       return "An open verification already exists for this godown. Open it and close it before starting another."
+    }
+    if (/quarantine locations cannot be used for ordinary stock posting/i.test(message)) {
+      return "This godown includes a quarantine crate. Refresh the page and start the count again. The snapshot records the physical count and does not post that stock."
     }
     return message
   }

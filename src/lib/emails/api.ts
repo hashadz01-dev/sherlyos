@@ -1,7 +1,7 @@
 /**
  * Gmail inbox client for the Operations email screen.
- * Reads jeffin@hashadz.com through the gmail-inbox Edge Function. It is read-only,
- * and the Google credentials stay on the server.
+ * Reads and sends as jeffin@hashadz.com through the gmail-inbox Edge Function.
+ * The Google credentials stay on the server.
  */
 import { getSupabaseBrowserClient } from "@/lib/supabase/client"
 import { base64UrlToBytes } from "@/lib/emails/format"
@@ -110,12 +110,20 @@ async function invokeGmail<T>(body: Record<string, unknown>): Promise<T> {
   return payload
 }
 
-/** One page of the inbox, newest first. `query` uses Gmail search syntax. */
-export function listGmailInbox(input: { query?: string; pageToken?: string }) {
+/**
+ * One page of a mailbox label, newest first. `query` uses Gmail search syntax.
+ * `label` is INBOX (default) for received mail or SENT for mail the company sent.
+ */
+export function listGmailInbox(input: {
+  query?: string
+  pageToken?: string
+  label?: "INBOX" | "SENT"
+}) {
   return invokeGmail<GmailInboxPage>({
     action: "list",
     query: input.query?.trim() || "",
     pageToken: input.pageToken || "",
+    label: input.label ?? "INBOX",
   })
 }
 
@@ -130,8 +138,48 @@ export function classifyGmailMessages(messageIds: string[]) {
   })
 }
 
+/** Every message in a conversation, sent and received, oldest first. Metadata only. */
+export function getGmailThread(threadId: string) {
+  return invokeGmail<{ messages: Array<Omit<GmailInboxItem, "orderCheck">> }>({
+    action: "thread",
+    threadId,
+  })
+}
+
 export function getGmailMessage(messageId: string) {
   return invokeGmail<GmailMessageDetail>({ action: "message", messageId })
+}
+
+/** A file chosen in the compose window, already encoded for the Edge Function. */
+export type ComposeAttachmentPayload = {
+  filename: string
+  mimeType: string
+  /** Standard base64 of the file bytes. */
+  data: string
+}
+
+export type SendGmailInput = {
+  /** Comma, semicolon or new-line separated addresses; the server validates them again. */
+  to: string
+  cc?: string
+  subject: string
+  text: string
+  attachments?: ComposeAttachmentPayload[]
+}
+
+/**
+ * Send a plain-text mail from the company mailbox through Gmail.
+ * Rejects with GmailInboxError; code "reauthorize_send" means sending was never approved on the token.
+ */
+export function sendGmailMessage(input: SendGmailInput) {
+  return invokeGmail<{ sent: boolean; id: string; threadId: string }>({
+    action: "send",
+    to: input.to,
+    cc: input.cc ?? "",
+    subject: input.subject,
+    text: input.text,
+    attachments: input.attachments ?? [],
+  })
 }
 
 /** Fetch an attachment and hand it to the browser as a file download. */

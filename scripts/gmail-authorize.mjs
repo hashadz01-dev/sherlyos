@@ -1,7 +1,7 @@
 /**
  * One-time Gmail authorization for the SherlysOS email inbox.
  *
- * Signs in as jeffin@hashadz.com with the read-only Gmail scope and writes the three
+ * Signs in as jeffin@hashadz.com with the Gmail read and send scopes and writes the three
  * Edge Function secrets to .env.gmail (git-ignored). Nothing is printed except the
  * sign-in URL, and the secrets are never logged.
  *
@@ -13,7 +13,11 @@ import { createHash, randomBytes } from "node:crypto"
 import { writeFileSync } from "node:fs"
 import { createServer } from "node:http"
 
-const SCOPE = "https://www.googleapis.com/auth/gmail.readonly"
+// Read the inbox, and send mail from the Email inbox compose window. Nothing broader (no delete/modify).
+const SCOPE = [
+  "https://www.googleapis.com/auth/gmail.readonly",
+  "https://www.googleapis.com/auth/gmail.send",
+].join(" ")
 const MAILBOX = "jeffin@hashadz.com"
 const OUTPUT_FILE = ".env.gmail"
 const TIMEOUT_MS = 5 * 60 * 1000

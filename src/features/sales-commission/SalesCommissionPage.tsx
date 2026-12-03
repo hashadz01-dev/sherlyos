@@ -361,16 +361,16 @@ function PlanFormFields({
       <div className="grid min-w-0 gap-3 sm:col-span-2">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h3 className="text-sm font-semibold">Product targets</h3>
+            <h3 className="text-sm font-semibold">Company targets</h3>
             <p className="text-xs text-muted-foreground">
-              Each product has its own INR target, commission %, and revised %.
+              Each company has its own INR target, commission %, and revised %.
             </p>
           </div>
           <Button
             type="button"
             variant="outline"
             size="sm"
-            aria-label="Add product target"
+            aria-label="Add company target"
             onClick={() =>
               setForm((current) => ({
                 ...current,
@@ -390,7 +390,7 @@ function PlanFormFields({
               className="grid min-w-0 gap-3 rounded-xl bg-slate-50 p-3 sm:grid-cols-2"
             >
               <Label className="grid gap-1.5 text-sm sm:col-span-2">
-                Product {index + 1}
+                Company {index + 1}
                 <select
                   className="h-10 w-full min-w-0 max-w-full rounded-lg border border-input bg-transparent px-2.5 text-sm font-normal"
                   value={row.productId}
@@ -399,7 +399,7 @@ function PlanFormFields({
                     patchProduct(row.key, { productId: event.target.value })
                   }
                 >
-                  <option value="">Select product</option>
+                  <option value="">Select company</option>
                   {productOptions.map((product) => (
                     <option
                       key={product.id}
@@ -456,7 +456,7 @@ function PlanFormFields({
                   variant="outline"
                   size="sm"
                   disabled={form.products.length <= 1}
-                  aria-label={`Remove product ${index + 1}`}
+                  aria-label={`Remove company ${index + 1}`}
                   onClick={() => removeProduct(row.key)}
                 >
                   <Trash2 className="size-4" aria-hidden />
@@ -788,7 +788,7 @@ export function SalesCommissionPage() {
           if (!open) setFormError(null)
         }}
         title={form.planId ? "Edit commission plan" : "New commission plan"}
-        description="Add each product with its INR sales target. Commission stays at that product’s base % until its own target is attained, then uses the revised %."
+        description="Add each company with its INR sales target. Commission stays at that company’s base % until its own target is attained, then uses the revised %."
         contentClassName="max-h-[85vh] max-w-xl overflow-y-auto"
         footer={
           <>
@@ -811,12 +811,12 @@ export function SalesCommissionPage() {
       >
         <div className="mb-3 grid gap-1.5">
           <Label className="text-sm font-medium" htmlFor="commission-product-search">
-            Search products
+            Search companies
           </Label>
           <Input
             id="commission-product-search"
             value={productQuery}
-            placeholder="Type SKU or name to filter the product lists"
+            placeholder="Type SKU or name to filter the company lists"
             onChange={(event) => setProductQuery(event.target.value)}
           />
         </div>

@@ -26,7 +26,12 @@ import {
   UserRound,
   Users,
   Receipt,
+  Route as RouteIcon,
   Mail,
+  Wallet,
+  Banknote,
+  CalendarClock,
+  Ticket,
 } from "lucide-react"
 import {
   creditAdjustmentNavPermissions,
@@ -40,6 +45,13 @@ import { operationsReportPermissions } from "@/lib/reports/access"
 import { salesIntelligencePermissions } from "@/lib/sales-intelligence/access"
 import { salesCommissionPermissions } from "@/lib/sales-commission/access"
 import { emailInboxNavPermissions } from "@/lib/emails/rules"
+import {
+  PURCHASING_GROUP,
+  pettyCashNavPermissions,
+  purchasingApprovalPermissions,
+  purchasingNavPermissions,
+  recurringNavPermissions,
+} from "@/lib/purchasing/rules"
 import type { AppNavItem, NavGroup } from "@/types/navigation"
 
 export const navigationItems: AppNavItem[] = [
@@ -254,6 +266,56 @@ export const navigationItems: AppNavItem[] = [
     icon: RefreshCw,
     anyPermissions: ["refill.request", "refill.approve"],
   },
+  // Purchasing & Cost: exactly five entries. Categories are an inline Admin action on Tickets,
+  // so there is deliberately no Settings, Vendors, Budgets or Reports entry here.
+  {
+    to: "/purchasing",
+    label: "Overview",
+    title: "Purchasing & Cost",
+    description:
+      "Requests for goods and services, approvals and spending, kept traceable.",
+    group: PURCHASING_GROUP,
+    icon: Wallet,
+    end: true,
+    anyPermissions: [...purchasingNavPermissions],
+  },
+  {
+    to: "/purchasing/tickets",
+    label: "Tickets",
+    title: "Tickets",
+    description:
+      "Requests raised by godowns and the office for Admin review. Raising a ticket does not approve or pay anything.",
+    group: PURCHASING_GROUP,
+    icon: Ticket,
+    anyPermissions: [...purchasingNavPermissions],
+  },
+  {
+    to: "/purchasing/approvals",
+    label: "Approvals",
+    title: "Approvals",
+    description: "Admin decisions on submitted requests.",
+    group: PURCHASING_GROUP,
+    icon: ClipboardCheck,
+    anyPermissions: [...purchasingApprovalPermissions],
+  },
+  {
+    to: "/purchasing/petty-cash",
+    label: "Petty Cash",
+    title: "Petty Cash",
+    description: "Cash held for small day-to-day spending.",
+    group: PURCHASING_GROUP,
+    icon: Banknote,
+    anyPermissions: [...pettyCashNavPermissions],
+  },
+  {
+    to: "/purchasing/recurring",
+    label: "Recurring Costs",
+    title: "Recurring Costs",
+    description: "Rent, utilities and other costs that repeat.",
+    group: PURCHASING_GROUP,
+    icon: CalendarClock,
+    anyPermissions: [...recurringNavPermissions],
+  },
   {
     to: "/inventory",
     label: "Inventory",
@@ -338,6 +400,16 @@ export const navigationItems: AppNavItem[] = [
     permission: "shops.read",
   },
   {
+    to: "/masters/routes",
+    label: "Routes",
+    title: "Routes",
+    description:
+      "Sales-visit routes by route list (Tom, Liji, Mahin Manoj, Arun), with each route's shops in visit order.",
+    group: "Master data",
+    icon: RouteIcon,
+    permission: "shops.read",
+  },
+  {
     to: "/masters/locations",
     label: "Locations",
     title: "Godown locations",
@@ -372,6 +444,8 @@ export const navigationItems: AppNavItem[] = [
     group: "Master data",
     icon: Library,
     end: true,
+    // The Master data section already lists each master, so the overview link is not shown.
+    hideInSidebar: true,
     anyPermissions: [
       "products.read",
       "suppliers.read",
@@ -471,6 +545,7 @@ export const navigationItems: AppNavItem[] = [
 
 export const navigationGroups: NavGroup[] = [
   "Operations",
+  PURCHASING_GROUP,
   "Stock",
   "Master data",
   "Reports",

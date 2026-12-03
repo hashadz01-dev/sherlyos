@@ -92,6 +92,7 @@ import {
   SalesShopSkuReportPage,
   SalesSkuReportPage,
   SettingsPage,
+  RoutesPage,
   ShopDetailPage,
   ShopsPage,
   StatutoryConfigPage,
@@ -102,6 +103,14 @@ import {
   UsersRolesPage,
   VehiclesPage,
   VerificationDetailPage,
+  PurchasingOverviewPage,
+  TicketsPage,
+  NewTicketPage,
+  EditTicketPage,
+  TicketDetailPage,
+  PurchasingApprovalsPage,
+  PettyCashPage,
+  RecurringCostsPage,
 } from "@/app/lazy-pages"
 import { RequireAnyPermission } from "@/lib/access/RequireAnyPermission"
 import { RequirePermission } from "@/lib/access/RequirePermission"
@@ -133,6 +142,13 @@ import {
 import { salesIntelligencePermissions } from "@/lib/sales-intelligence/access"
 import { salesCommissionPermissions } from "@/lib/sales-commission/access"
 import { emailInboxNavPermissions } from "@/lib/emails/rules"
+import {
+  pettyCashNavPermissions,
+  purchasingApprovalPermissions,
+  purchasingNavPermissions,
+  purchasingPermissions,
+  recurringNavPermissions,
+} from "@/lib/purchasing/rules"
 import { RequireAuth } from "@/lib/auth/RequireAuth"
 import { LoginPage } from "@/pages/auth/LoginPage"
 import { RouteErrorPage } from "@/pages/errors/RouteErrorPage"
@@ -726,6 +742,71 @@ export const appRouteObjects: RouteObject[] = [
               </RequireAnyPermission>
             ),
           },
+          // Purchasing & Cost. Each route repeats the permission the database checks again.
+          {
+            path: "purchasing",
+            element: (
+              <RequireAnyPermission permissions={[...purchasingNavPermissions]}>
+                <PurchasingOverviewPage />
+              </RequireAnyPermission>
+            ),
+          },
+          {
+            path: "purchasing/tickets",
+            element: (
+              <RequireAnyPermission permissions={[...purchasingNavPermissions]}>
+                <TicketsPage />
+              </RequireAnyPermission>
+            ),
+          },
+          {
+            path: "purchasing/tickets/new",
+            element: (
+              <RequirePermission permission={purchasingPermissions.ticketCreate}>
+                <NewTicketPage />
+              </RequirePermission>
+            ),
+          },
+          {
+            path: "purchasing/tickets/:ticketId/edit",
+            element: (
+              <RequirePermission permission={purchasingPermissions.ticketCreate}>
+                <EditTicketPage />
+              </RequirePermission>
+            ),
+          },
+          {
+            path: "purchasing/tickets/:ticketId",
+            element: (
+              <RequireAnyPermission permissions={[...purchasingNavPermissions]}>
+                <TicketDetailPage />
+              </RequireAnyPermission>
+            ),
+          },
+          {
+            path: "purchasing/approvals",
+            element: (
+              <RequireAnyPermission permissions={[...purchasingApprovalPermissions]}>
+                <PurchasingApprovalsPage />
+              </RequireAnyPermission>
+            ),
+          },
+          {
+            path: "purchasing/petty-cash",
+            element: (
+              <RequireAnyPermission permissions={[...pettyCashNavPermissions]}>
+                <PettyCashPage />
+              </RequireAnyPermission>
+            ),
+          },
+          {
+            path: "purchasing/recurring",
+            element: (
+              <RequireAnyPermission permissions={[...recurringNavPermissions]}>
+                <RecurringCostsPage />
+              </RequireAnyPermission>
+            ),
+          },
           {
             path: "inventory",
             element: (
@@ -812,6 +893,14 @@ export const appRouteObjects: RouteObject[] = [
             element: (
               <RequirePermission permission="shops.read">
                 <ShopsPage />
+              </RequirePermission>
+            ),
+          },
+          {
+            path: "masters/routes",
+            element: (
+              <RequirePermission permission="shops.read">
+                <RoutesPage />
               </RequirePermission>
             ),
           },

@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useRef, useState, type Dispatch, type SetStateAction } from "react"
 import { Link, useParams } from "react-router"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { AppModal } from "@/components/shared/AppModal"
@@ -84,6 +84,9 @@ export function VerificationDetailPage() {
     queryFn: () => getStockVerification(verificationId),
   })
   useDocumentTitle(detail.data?.verification.verification_number ?? "Stock verification")
+  // Lines ticked for recount are shared with the closure panel so Close stays disabled
+  // while a recount is being requested.
+  const [recountLineIds, setRecountLineIds] = useState<string[]>([])
 
   async function refresh() {
     await queryClient.invalidateQueries({ queryKey: ["stock-verification", verificationId] })
@@ -124,8 +127,19 @@ export function VerificationDetailPage() {
           <Lines detail={detail.data} actions={actions} onSaved={refresh} />
           <FoundProduct detail={detail.data} actions={actions} onSaved={refresh} />
           <Evidence detail={detail.data} actions={actions} onSaved={refresh} />
-          <ManagerReturnPanel detail={detail.data} actions={actions} onSaved={refresh} />
-          <ClosurePanel detail={detail.data} actions={actions} onSaved={refresh} />
+          <ManagerReturnPanel
+            detail={detail.data}
+            actions={actions}
+            onSaved={refresh}
+            lineIds={recountLineIds}
+            setLineIds={setRecountLineIds}
+          />
+          <ClosurePanel
+            detail={detail.data}
+            actions={actions}
+            onSaved={refresh}
+            recountLineCount={recountLineIds.length}
+          />
         </div>
       ) : null}
     </section>
@@ -722,18 +736,41 @@ function ManagerReturnPanel({
   detail,
   actions,
   onSaved,
+  lineIds,
+  setLineIds,
 }: {
   detail: VerificationDetail
   actions: ReturnType<typeof verificationActions>
   onSaved: () => Promise<void>
+  /** Ticked lines live in the page so the closure panel can react to them. */
+  lineIds: string[]
+  setLineIds: Dispatch<SetStateAction<string[]>>
 }) {
   const [note, setNote] = useState("")
-  const [lineIds, setLineIds] = useState<string[]>([])
   const [error, setError] = useState<string | null>(null)
+  // Set when the manager clicks Return without remarks, so the field can be flagged.
+  const [remarksMissing, setRemarksMissing] = useState(false)
+  const remarksRef = useRef<HTMLTextAreaElement>(null)
+
+  /** Remarks are validated on click (not by disabling) so the button lights up as soon as a line is ticked. */
+  function handleReturn() {
+    if (note.trim().length === 0) {
+      setRemarksMissing(true)
+      setError("You should fill in the manager remarks before returning to the Store Keeper.")
+      remarksRef.current?.focus()
+      return
+    }
+    setError(null)
+    run.mutate()
+  }
   const run = useMutation({
     mutationFn: () => returnStockVerification(detail.verification.id, note, lineIds),
     onSuccess: async () => {
       notify.success("Verification returned for recount.")
+      // Selection is consumed by the return; clear it so the panel starts fresh.
+      setLineIds([])
+      setNote("")
+      setRemarksMissing(false)
       await onSaved()
     },
     onError: (caught) => setError(verificationErrorMessage(caught)),
@@ -746,10 +783,21 @@ function ManagerReturnPanel({
       <label className="grid min-w-0 gap-1">
         Manager remarks
         <textarea
+          ref={remarksRef}
           aria-label="Manager return remarks"
-          className="min-h-24 w-full min-w-0 rounded-lg border border-input px-2.5 py-2"
+          aria-invalid={remarksMissing}
+          className={`min-h-24 w-full min-w-0 rounded-lg border px-2.5 py-2 ${
+            remarksMissing ? "border-destructive" : "border-input"
+          }`}
           value={note}
-          onChange={(event) => setNote(event.target.value)}
+          onChange={(event) => {
+            setNote(event.target.value)
+            // Typing remarks clears the "missing remarks" warning.
+            if (remarksMissing && event.target.value.trim()) {
+              setRemarksMissing(false)
+              setError(null)
+            }
+          }}
         />
       </label>
       <fieldset className="grid min-w-0 gap-2">
@@ -781,10 +829,11 @@ function ManagerReturnPanel({
       ) : null}
       <Button
         type="button"
-        variant="outline"
+        // Highlighted as soon as at least one line is ticked; remarks are checked on click.
+        variant={lineIds.length > 0 ? "default" : "outline"}
         className="w-full sm:w-auto"
-        disabled={run.isPending || note.trim().length === 0 || lineIds.length === 0}
-        onClick={() => run.mutate()}
+        disabled={run.isPending || lineIds.length === 0}
+        onClick={handleReturn}
       >
         Return to Store Keeper
       </Button>
@@ -796,10 +845,13 @@ function ClosurePanel({
   detail,
   actions,
   onSaved,
+  recountLineCount,
 }: {
   detail: VerificationDetail
   actions: ReturnType<typeof verificationActions>
   onSaved: () => Promise<void>
+  /** Lines currently ticked for recount; any value above zero blocks closing. */
+  recountLineCount: number
 }) {
   const [open, setOpen] = useState(false)
   const [note, setNote] = useState("")
@@ -811,6 +863,7 @@ function ClosurePanel({
     canVerify: actions.canClose,
     status: detail.verification.status,
     blockers: detail.closure.blockers,
+    recountLineCount,
   })
   const close = useMutation({
     mutationFn: () => closeStockVerification(detail.verification.id, result, note),
@@ -846,6 +899,12 @@ function ClosurePanel({
             <li key={blocker}>{blocker}</li>
           ))}
         </ul>
+      ) : null}
+      {actions.canClose && recountLineCount > 0 ? (
+        <p role="status" className="text-amber-800">
+          {recountLineCount} line{recountLineCount === 1 ? " is" : "s are"} selected for recount. Return
+          them to the Store Keeper, or untick them, before closing.
+        </p>
       ) : null}
       {actions.canClose ? (
         <Button type="button" className="w-full sm:w-auto" disabled={!allowed} onClick={() => setOpen(true)}>

@@ -152,6 +152,27 @@ describe("verification rules", () => {
     ).toBe(true)
   })
 
+  it("blocks closure while lines are ticked for recount", () => {
+    // Ticked-but-not-returned lines must keep Close disabled.
+    expect(
+      canCloseVerification({
+        canVerify: true,
+        status: "submitted",
+        blockers: [],
+        recountLineCount: 1,
+      }),
+    ).toBe(false)
+    // Unticking every line re-enables Close.
+    expect(
+      canCloseVerification({
+        canVerify: true,
+        status: "submitted",
+        blockers: [],
+        recountLineCount: 0,
+      }),
+    ).toBe(true)
+  })
+
   it("suggests a closure result from the remaining variance", () => {
     expect(suggestedClosureResult(0)).toBe("matched")
     expect(suggestedClosureResult(1)).toBe("variance_recorded")
@@ -214,6 +235,11 @@ describe("verification rules", () => {
     expect(
       verificationErrorMessage(new Error("an open verification already exists for this godown")),
     ).toMatch(/Open it and close it/i)
+    expect(
+      verificationErrorMessage(
+        new Error("quarantine locations cannot be used for ordinary stock posting"),
+      ),
+    ).toMatch(/does not post that stock/i)
   })
 
   it("finds the open verification id for a selected godown", () => {

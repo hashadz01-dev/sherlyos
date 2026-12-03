@@ -1,6 +1,10 @@
 /**
- * Operations email inbox: a read-only view of the jeffin@hashadz.com Gmail inbox.
+ * Operations email inbox for jeffin@hashadz.com, with three views:
+ *  - All inbox: every message in the Gmail inbox.
+ *  - Order: only the messages the server's order check marked as orders.
+ *  - Restock: one tile per supplier; choosing one opens a compose window addressed to that supplier.
  * Messages load live through the gmail-inbox Edge Function and are not copied into the database.
+ * Mail is sent through the same function (Gmail send), from the compose window.
  */
 import { useEffect, useMemo, useState, type FormEvent } from "react"
 import { Link } from "react-router"
@@ -10,12 +14,15 @@ import {
   useQueryClient,
   type InfiniteData,
 } from "@tanstack/react-query"
-import { Paperclip, RefreshCw } from "lucide-react"
+import { Paperclip, RefreshCw, SquarePen } from "lucide-react"
 import { PageHeader } from "@/components/shared/PageHeader"
 import { StatusBadge } from "@/components/shared/StatusBadge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { FilterSelect, FilterToolbar } from "@/features/masters/MasterControls"
+import { ComposeMailDialog } from "@/features/emails/ComposeMailDialog"
+import { RestockSuppliers } from "@/features/emails/RestockSuppliers"
+import { SentThreads } from "@/features/emails/SentThreads"
+import { FilterToolbar } from "@/features/masters/MasterControls"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import {
   classifyGmailMessages,
@@ -25,17 +32,59 @@ import {
   type GmailInboxPage,
   type OrderCheck,
 } from "@/lib/emails/api"
+import {
+  draftForSupplier,
+  EMPTY_DRAFT,
+  type ComposeDraft,
+  type RestockSupplier,
+} from "@/lib/emails/compose"
 import { formatMailDate, parseSender } from "@/lib/emails/format"
 
-/** Quick filters expressed in Gmail search syntax. */
-const SHOW_FILTERS: Record<string, { label: string; query: string }> = {
-  all: { label: "All inbox mail", query: "" },
-  unread: { label: "Unread", query: "is:unread" },
-  attachments: { label: "With attachments", query: "has:attachment" },
+/**
+ * The views, shown as a segmented filter box in this order: Order, Restock, Send, All inbox.
+ * Send lists the mail the company sent (Gmail's SENT label).
+ */
+type InboxView = "order" | "restock" | "sent" | "all"
+const VIEWS: Array<{ value: InboxView; label: string }> = [
+  { value: "order", label: "Order" },
+  { value: "restock", label: "Restock" },
+  { value: "sent", label: "Send" },
+  { value: "all", label: "All inbox" },
+]
+
+/** Gmail label each mail view reads. Order is a filter over the received mail. */
+const VIEW_LABEL: Record<Exclude<InboxView, "restock">, "INBOX" | "SENT"> = {
+  all: "INBOX",
+  order: "INBOX",
+  sent: "SENT",
+}
+
+/**
+ * The Order view only looks at mail from 1 December 2026 onwards. Gmail is asked for mail from the
+ * day before, so the server sends nothing older. The exact cut-off is then applied to each message's
+ * date in the browser's time zone, which covers any time-zone difference at midnight.
+ */
+const ORDER_VIEW_SERVER_FILTER = "after:2026/11/30"
+const ORDER_VIEW_START = new Date(2026, 11, 1)
+
+/** True when a message was received on or after ORDER_VIEW_START. Messages with no date are left out. */
+function isInOrderWindow(date: string | null) {
+  if (!date) return false
+  return new Date(date).getTime() >= ORDER_VIEW_START.getTime()
 }
 
 /** Messages checked per request. The server accepts up to 12. */
 const CHECK_CHUNK = 10
+
+/**
+ * The Order view filters loaded mail, so it keeps loading older pages until it has this many
+ * order emails or reaches the page cap. After the cap, "Load older mail" continues by hand.
+ */
+const ORDER_VIEW_TARGET = 10
+const ORDER_VIEW_MAX_PAGES = 8
+
+/** What the compose window opens with. `id` makes a fresh window (and fresh state) for each opening. */
+type ComposeSession = { id: number; title: string; draft: ComposeDraft }
 
 /** How often the open inbox looks for new mail. Gmail is read live, so there is nothing to sync on a schedule. */
 const NEW_MAIL_POLL_MS = 30_000
@@ -44,18 +93,42 @@ export function EmailInboxPage() {
   useDocumentTitle("Email inbox")
   const [searchInput, setSearchInput] = useState("")
   const [appliedSearch, setAppliedSearch] = useState("")
-  const [show, setShow] = useState("all")
+  // Restock has its own search text: it filters the supplier tiles as you type, and never reaches Gmail.
+  const [supplierSearch, setSupplierSearch] = useState("")
+  // Opens on Order, the first view in the filter box.
+  const [view, setView] = useState<InboxView>("order")
+  const [compose, setCompose] = useState<ComposeSession | null>(null)
+  const [composeOpen, setComposeOpen] = useState(false)
 
-  // Gmail does the searching, so the filter and the typed search are joined into one query.
-  const gmailQuery = useMemo(
-    () => [SHOW_FILTERS[show]?.query, appliedSearch].filter(Boolean).join(" "),
-    [show, appliedSearch],
-  )
+  // Restock shows suppliers, not mail, so nothing is read from Gmail while it is open.
+  const mailActive = view !== "restock"
+
+  // Gmail does the searching. Order is a view over the same mail, so it shares the Inbox query.
+  const gmailQuery = appliedSearch
+  // Only mail views read Gmail; Restock never does, so it has no label.
+  const mailLabel = view === "restock" ? "INBOX" : VIEW_LABEL[view]
+  // The Order view adds the date limit to the Gmail search, so older mail is never fetched.
+  const viewQuery =
+    view === "order"
+      ? [gmailQuery, ORDER_VIEW_SERVER_FILTER].filter(Boolean).join(" ")
+      : gmailQuery
+
+  /** Open a fresh compose window. A new id remounts it, so an earlier draft never leaks into the next. */
+  function openCompose(title: string, draft: ComposeDraft) {
+    setCompose((current) => ({ id: (current?.id ?? 0) + 1, title, draft }))
+    setComposeOpen(true)
+  }
+
+  function composeToSupplier(supplier: RestockSupplier) {
+    openCompose(`Message to ${supplier.name}`, draftForSupplier(supplier))
+  }
 
   const inbox = useInfiniteQuery({
-    queryKey: ["gmail-inbox", gmailQuery],
+    // The label is part of the key, so Send and Inbox never share cached pages.
+    queryKey: ["gmail-inbox", mailLabel, viewQuery],
     queryFn: ({ pageParam }) =>
-      listGmailInbox({ query: gmailQuery, pageToken: pageParam }),
+      listGmailInbox({ query: viewQuery, pageToken: pageParam, label: mailLabel }),
+    enabled: mailActive,
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextPageToken ?? undefined,
     staleTime: 60_000,
@@ -67,21 +140,25 @@ export function EmailInboxPage() {
     retry: (count, error) => !(error instanceof GmailInboxError) && count < 2,
   })
 
+  // Empty in Restock, so no order checks are requested for mail that is not on screen.
   const rows = useMemo(
-    () => (inbox.data?.pages ?? []).flatMap((page) => page.messages),
-    [inbox.data],
+    () =>
+      mailActive ? (inbox.data?.pages ?? []).flatMap((page) => page.messages) : [],
+    [inbox.data, mailActive],
   )
 
   // The list shows first. Rows the server has not checked for orders yet are checked afterwards, in groups,
   // and the server caches each answer so the next load shows it straight away.
   const pendingGroups = useMemo(() => {
-    const ids = rows.filter((row) => !row.orderCheck).map((row) => row.id)
+    // The Send view never shows the order column, so its mail is not checked.
+    const ids =
+      view === "sent" ? [] : rows.filter((row) => !row.orderCheck).map((row) => row.id)
     const groups: string[][] = []
     for (let start = 0; start < ids.length; start += CHECK_CHUNK) {
       groups.push(ids.slice(start, start + CHECK_CHUNK))
     }
     return groups
-  }, [rows])
+  }, [rows, view])
 
   const checked = useQueries({
     queries: pendingGroups.map((ids) => ({
@@ -102,6 +179,42 @@ export function EmailInboxPage() {
     },
   })
 
+  // Order view: only messages the check marked Yes (the list's cached answer, or the one just checked).
+  // All inbox: everything loaded.
+  // Order view: orders received since 1 Dec 2026 only. All inbox and Send: everything loaded.
+  const visibleRows = useMemo(
+    () =>
+      view === "order"
+        ? rows.filter(
+            (row) =>
+              isInOrderWindow(row.date) &&
+              (row.orderCheck ?? checked.checks[row.id])?.isOrder,
+          )
+        : rows,
+    [view, rows, checked.checks],
+  )
+  // Rows still waiting on their check could turn out to be orders.
+  const checksPending = rows.some(
+    (row) => !(row.orderCheck ?? checked.checks[row.id]) && !checked.failed[row.id],
+  )
+  const loadedPages = inbox.data?.pages.length ?? 0
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = inbox
+  // True while the Order view can still turn up order emails by itself (checks running or pages left to read).
+  const searchingOrders =
+    view === "order" &&
+    (checksPending || isFetchingNextPage || (hasNextPage && loadedPages < ORDER_VIEW_MAX_PAGES))
+
+  /**
+   * Order view keeps reading older mail until it has enough order emails to fill the screen.
+   * It waits for each page's checks first, so it never races ahead of the filter, and stops at the page cap.
+   */
+  useEffect(() => {
+    if (view !== "order") return
+    if (!hasNextPage || isFetchingNextPage || checksPending) return
+    if (visibleRows.length >= ORDER_VIEW_TARGET || loadedPages >= ORDER_VIEW_MAX_PAGES) return
+    void fetchNextPage()
+  }, [view, hasNextPage, isFetchingNextPage, fetchNextPage, checksPending, visibleRows.length, loadedPages])
+
   const queryClient = useQueryClient()
 
   /**
@@ -110,8 +223,8 @@ export function EmailInboxPage() {
    * It pauses while the tab is hidden and checks straight away when the tab comes back.
    */
   useEffect(() => {
-    if (!inbox.isSuccess) return
-    const key = ["gmail-inbox", gmailQuery]
+    if (!inbox.isSuccess || !mailActive) return
+    const key = ["gmail-inbox", mailLabel, viewQuery]
     let running = false
     let cancelled = false
 
@@ -119,7 +232,7 @@ export function EmailInboxPage() {
       if (document.hidden || running) return
       running = true
       try {
-        const head = await listGmailInbox({ query: gmailQuery })
+        const head = await listGmailInbox({ query: viewQuery, label: mailLabel })
         if (cancelled) return
         let needsFullRefresh = false
         queryClient.setQueryData<InfiniteData<GmailInboxPage, string | undefined>>(key, (old) => {
@@ -153,7 +266,7 @@ export function EmailInboxPage() {
       window.clearInterval(timer)
       document.removeEventListener("visibilitychange", onVisible)
     }
-  }, [inbox.isSuccess, gmailQuery, queryClient])
+  }, [inbox.isSuccess, mailActive, mailLabel, viewQuery, queryClient])
 
   /**
    * Start loading a message as soon as the pointer or keyboard reaches its row.
@@ -179,54 +292,101 @@ export function EmailInboxPage() {
     <div className="space-y-6">
       <PageHeader
         title="Email inbox"
-        description="Mail received at jeffin@hashadz.com, read live from Gmail. Open a message to read it and check it for order enquiries. Creating the shop order stays a manual step."
+        description="Mail received at jeffin@hashadz.com, read live from Gmail. Open a message to read it and check it for order enquiries, or use Restock to write to a supplier. Creating the shop order stays a manual step."
         action={
-          <Button
-            type="button"
-            variant="outline"
-            disabled={inbox.isFetching}
-            onClick={() => void inbox.refetch()}
-          >
-            <RefreshCw
-              className={inbox.isFetching ? "animate-spin" : undefined}
-              aria-hidden="true"
-            />
-            Refresh
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Blank compose: To is empty, for writing to any address. */}
+            <Button type="button" onClick={() => openCompose("New message", EMPTY_DRAFT)}>
+              <SquarePen aria-hidden="true" />
+              Compose
+            </Button>
+            {mailActive ? (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={inbox.isFetching}
+                onClick={() => void inbox.refetch()}
+              >
+                <RefreshCw
+                  className={inbox.isFetching ? "animate-spin" : undefined}
+                  aria-hidden="true"
+                />
+                Refresh
+              </Button>
+            ) : null}
+          </div>
         }
       />
 
       <FilterToolbar>
-        <form
-          onSubmit={submitSearch}
-          className="grid min-w-[16rem] max-w-xl flex-[1_1_16rem] gap-1.5 text-sm font-medium"
-        >
-          <label htmlFor="inbox-search" className="leading-none">
-            Search mail
-          </label>
-          <div className="flex gap-2">
+        {/* Mail views search Gmail on submit. Restock filters the supplier tiles live. */}
+        {mailActive ? (
+          <form
+            onSubmit={submitSearch}
+            className="grid min-w-[16rem] max-w-xl flex-[1_1_16rem] gap-1.5 text-sm font-medium"
+          >
+            <label htmlFor="inbox-search" className="leading-none">
+              Search mail
+            </label>
+            <div className="flex gap-2">
+              <Input
+                id="inbox-search"
+                value={searchInput}
+                onChange={(event) => setSearchInput(event.target.value)}
+                placeholder="Sender, subject, words — or from:name subject:order"
+                className="h-10"
+              />
+              <Button type="submit" variant="outline" className="h-10">
+                Search
+              </Button>
+            </div>
+          </form>
+        ) : (
+          <div className="grid min-w-[16rem] max-w-xl flex-[1_1_16rem] gap-1.5 text-sm font-medium">
+            <label htmlFor="supplier-search" className="leading-none">
+              Search suppliers
+            </label>
             <Input
-              id="inbox-search"
-              value={searchInput}
-              onChange={(event) => setSearchInput(event.target.value)}
-              placeholder="Sender, subject, words — or from:name subject:order"
+              id="supplier-search"
+              value={supplierSearch}
+              onChange={(event) => setSupplierSearch(event.target.value)}
+              placeholder="Supplier name or email"
               className="h-10"
             />
-            <Button type="submit" variant="outline" className="h-10">
-              Search
-            </Button>
           </div>
-        </form>
-        <FilterSelect label="Show" value={show} onChange={setShow}>
-          {Object.entries(SHOW_FILTERS).map(([value, filter]) => (
-            <option key={value} value={value}>
-              {filter.label}
-            </option>
-          ))}
-        </FilterSelect>
+        )}
+        {/* Segmented filter box: one rounded rectangle, the chosen view filled in. */}
+        <div className="grid gap-1.5 text-sm font-medium">
+          <span id="inbox-view-label" className="leading-none">
+            Show
+          </span>
+          <div
+            role="group"
+            aria-labelledby="inbox-view-label"
+            className="inline-flex h-10 rounded-xl border border-input bg-muted/30 p-0.5"
+          >
+            {VIEWS.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                aria-pressed={view === option.value}
+                onClick={() => setView(option.value)}
+                className={`rounded-[0.65rem] px-4 text-sm transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none ${
+                  view === option.value
+                    ? "bg-brand font-medium text-white shadow-sm"
+                    : "font-normal text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+        </div>
       </FilterToolbar>
 
-      {inbox.isLoading ? (
+      {view === "restock" ? (
+        <RestockSuppliers onCompose={composeToSupplier} search={supplierSearch} />
+      ) : inbox.isLoading ? (
         // Placeholder rows keep the layout steady while Gmail answers.
         <div aria-busy="true" className="space-y-3">
           <p className="sr-only">Loading inbox…</p>
@@ -255,14 +415,46 @@ export function EmailInboxPage() {
         <p className="text-sm text-destructive">
           {inbox.error.message || "Could not load the inbox."}
         </p>
-      ) : rows.length === 0 ? (
+      ) : view === "sent" ? (
+        // Send: one row per conversation, opened to show its messages stacked one above the other.
+        <SentThreads
+          rows={rows}
+          hasNextPage={Boolean(hasNextPage)}
+          isFetchingNextPage={isFetchingNextPage}
+          onLoadOlder={() => void fetchNextPage()}
+          onPrefetch={prefetchMessage}
+        />
+      ) : visibleRows.length === 0 ? (
         <div className="rounded-lg border border-dashed border-border px-6 py-12 text-center">
-          <p className="text-sm font-medium text-foreground">No messages found</p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {gmailQuery
-              ? "Nothing in the inbox matches this search."
-              : "The inbox is empty."}
-          </p>
+          {view === "order" && rows.length > 0 ? (
+            // Mail is loaded but none is an order (yet): the check or the next page may still find some.
+            searchingOrders ? (
+              <p className="text-sm font-medium text-foreground">Looking for order emails…</p>
+            ) : (
+              <>
+                <p className="text-sm font-medium text-foreground">No order emails found</p>
+                {hasNextPage ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="mt-4"
+                    disabled={isFetchingNextPage}
+                    onClick={() => void fetchNextPage()}
+                  >
+                    {isFetchingNextPage ? "Loading…" : "Load older mail"}
+                  </Button>
+                ) : null}
+              </>
+            )
+          ) : (
+            <>
+              <p className="text-sm font-medium text-foreground">No messages found</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {/* The Send view has its own empty state in SentThreads, so this is Order or All inbox. */}
+                {gmailQuery ? "Nothing in this view matches this search." : "The inbox is empty."}
+              </p>
+            </>
+          )}
         </div>
       ) : (
         <div className="space-y-3">
@@ -277,7 +469,7 @@ export function EmailInboxPage() {
                 </tr>
               </thead>
               <tbody>
-                {rows.map((row) => {
+                {visibleRows.map((row) => {
                   const sender = parseSender(row.from)
                   // The server's answer: Yes when the mail names a catalogue product with a quantity.
                   const check = row.orderCheck ?? checked.checks[row.id] ?? null
@@ -343,20 +535,35 @@ export function EmailInboxPage() {
             </table>
           </div>
           <div className="flex items-center justify-between gap-3 text-sm text-muted-foreground">
-            <span>Showing {rows.length} messages</span>
-            {inbox.hasNextPage ? (
+            <span>
+              {view === "order"
+                ? `Showing ${visibleRows.length} order emails from ${rows.length} messages`
+                : `Showing ${rows.length} messages`}
+            </span>
+            {hasNextPage ? (
               <Button
                 type="button"
                 variant="outline"
-                disabled={inbox.isFetchingNextPage}
-                onClick={() => void inbox.fetchNextPage()}
+                disabled={isFetchingNextPage}
+                onClick={() => void fetchNextPage()}
               >
-                {inbox.isFetchingNextPage ? "Loading…" : "Load older mail"}
+                {isFetchingNextPage ? "Loading…" : "Load older mail"}
               </Button>
             ) : null}
           </div>
         </div>
       )}
+
+      {/* Keyed by session so every opening starts from its own draft (blank, or a supplier's address). */}
+      {compose ? (
+        <ComposeMailDialog
+          key={compose.id}
+          open={composeOpen}
+          onOpenChange={setComposeOpen}
+          title={compose.title}
+          initialDraft={compose.draft}
+        />
+      ) : null}
     </div>
   )
 }

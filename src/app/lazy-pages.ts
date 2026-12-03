@@ -300,6 +300,11 @@ export const ShopsPage = lazy(() =>
     default: m.ShopsPage,
   })),
 )
+export const RoutesPage = lazy(() =>
+  import("@/features/masters/routes/RoutesPage").then((m) => ({
+    default: m.RoutesPage,
+  })),
+)
 export const ShopDetailPage = lazy(() =>
   import("@/features/masters/shops/ShopDetailPage").then((m) => ({
     default: m.ShopDetailPage,
@@ -498,6 +503,46 @@ export const AuditPage = lazy(() =>
 export const StatutoryConfigPage = lazy(() =>
   import("@/features/administration/statutory/StatutoryConfigPage").then((m) => ({
     default: m.StatutoryConfigPage,
+  })),
+)
+export const PurchasingOverviewPage = lazy(() =>
+  import("@/features/purchasing/PurchasingOverviewPage").then((m) => ({
+    default: m.PurchasingOverviewPage,
+  })),
+)
+export const TicketsPage = lazy(() =>
+  import("@/features/purchasing/TicketsPage").then((m) => ({
+    default: m.TicketsPage,
+  })),
+)
+export const NewTicketPage = lazy(() =>
+  import("@/features/purchasing/TicketEditorPage").then((m) => ({
+    default: m.NewTicketPage,
+  })),
+)
+export const EditTicketPage = lazy(() =>
+  import("@/features/purchasing/TicketEditorPage").then((m) => ({
+    default: m.EditTicketPage,
+  })),
+)
+export const TicketDetailPage = lazy(() =>
+  import("@/features/purchasing/TicketDetailPage").then((m) => ({
+    default: m.TicketDetailPage,
+  })),
+)
+export const PurchasingApprovalsPage = lazy(() =>
+  import("@/features/purchasing/PurchasingPlaceholderPages").then((m) => ({
+    default: m.ApprovalsPage,
+  })),
+)
+export const PettyCashPage = lazy(() =>
+  import("@/features/purchasing/PurchasingPlaceholderPages").then((m) => ({
+    default: m.PettyCashPage,
+  })),
+)
+export const RecurringCostsPage = lazy(() =>
+  import("@/features/purchasing/PurchasingPlaceholderPages").then((m) => ({
+    default: m.RecurringCostsPage,
   })),
 )
 export const EmailInboxPage = lazy(() =>

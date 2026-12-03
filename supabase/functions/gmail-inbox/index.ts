@@ -1,16 +1,30 @@
 /**
- * Read-only Gmail inbox for the Operations email screen (jeffin@hashadz.com).
- * Secrets: GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET, GMAIL_REFRESH_TOKEN (scope gmail.readonly).
- * Caller must hold emails.inbox.read (checked by assert_email_inbox_read).
- * Nothing is written to Gmail or to the database, and the Google credentials never reach the browser.
+ * Gmail inbox and compose for the Operations email screen (jeffin@hashadz.com).
+ * Secrets: GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET, GMAIL_REFRESH_TOKEN
+ * (scopes gmail.readonly to read, gmail.send to send; re-run `npm run gmail:authorize` to add send).
+ * Caller must hold emails.inbox.read (checked by assert_email_inbox_read) for every action, sending included.
+ * Reading writes nothing to Gmail or the database. Sending only creates the outgoing message,
+ * which Gmail keeps in the mailbox's Sent folder. The Google credentials never reach the browser.
  *
  * POST body:
  *   { action: "list", query?, pageToken?, pageSize? }   -> inbox page of message summaries
  *   { action: "message", messageId }                     -> one full message (text, html, attachments, order check)
  *   { action: "classify", messageIds }                   -> order check (Yes/No) for up to 12 messages, cached
  *   { action: "attachment", messageId, attachmentId }    -> attachment bytes as base64url
+ *   { action: "thread", threadId }                        -> every message in a conversation, oldest first (metadata)
+ *   { action: "send", to, cc?, subject, text, attachments? } -> sends a plain-text mail through Gmail
  */
 import { createClient } from "jsr:@supabase/supabase-js@2"
+import {
+  base64ByteLength,
+  buildMimeMessage,
+  isBase64,
+  MAX_COMPOSE_ATTACHMENT_BYTES,
+  MAX_COMPOSE_ATTACHMENTS,
+  MAX_COMPOSE_RECIPIENTS,
+  parseAddressList,
+  type ComposeAttachment,
+} from "../_shared/compose-mime.ts"
 import {
   checkOrderEmail,
   htmlToPlainText,
@@ -371,7 +385,10 @@ async function listInbox(body: Record<string, unknown>, userClient: UserClient) 
     : 25
 
   const params = new URLSearchParams({ maxResults: String(pageSize) })
-  params.append("labelIds", "INBOX")
+  // Only the two mailbox labels the screen offers. Anything else falls back to the Inbox, so the
+  // request cannot be used to read other labels.
+  const label = text(body.label) === "SENT" ? "SENT" : "INBOX"
+  params.append("labelIds", label)
   if (query) params.set("q", query)
   if (pageToken) params.set("pageToken", pageToken)
 
@@ -425,6 +442,7 @@ async function listInbox(body: Record<string, unknown>, userClient: UserClient) 
     batched: batched.size,
     fetchedSingly: missing.length,
     orderChecksCached: Object.keys(cachedChecks).length,
+    label,
     hasQuery: Boolean(query),
   })
   return {
@@ -733,6 +751,30 @@ async function readMessage(body: Record<string, unknown>, userClient: UserClient
   }
 }
 
+/**
+ * Every message in one conversation, sent and received, oldest first. The Send view uses it to stack
+ * the replies under the company's own mail. Gmail returns the whole thread here, including replies
+ * that sit in the Inbox label. Metadata only, like the list; bodies come from the `message` action.
+ */
+async function readThread(body: Record<string, unknown>) {
+  const threadId = text(body.threadId)
+  if (!MESSAGE_ID_PATTERN.test(threadId)) {
+    throw new GmailError("That thread id is not valid.", 400, "bad_request")
+  }
+  const params = new URLSearchParams({
+    format: "metadata",
+    fields: `messages(${SUMMARY_FIELDS})`,
+  })
+  for (const name of ["From", "To", "Subject", "Date"]) params.append("metadataHeaders", name)
+  const thread = await gmailGet<{ messages?: GmailMessage[] }>(`threads/${threadId}`, params)
+  // ISO dates sort correctly as text; a message without a date sorts first.
+  const messages = (thread.messages ?? [])
+    .map(summarize)
+    .sort((a, b) => (a.date ?? "").localeCompare(b.date ?? ""))
+  console.info("gmail_thread_read", { messages: messages.length })
+  return { messages }
+}
+
 async function readAttachment(body: Record<string, unknown>) {
   const messageId = text(body.messageId)
   const attachmentId = text(body.attachmentId)
@@ -753,6 +795,110 @@ async function readAttachment(body: Record<string, unknown>) {
   }
   console.info("gmail_attachment_read", { size: attachment.size ?? null })
   return { size: attachment.size ?? 0, data: attachment.data }
+}
+
+// ---------------------------------------------------------------------------
+// Compose: send a plain-text mail (with optional attachments) through Gmail
+// ---------------------------------------------------------------------------
+
+const GMAIL_SEND_UPLOAD_URL =
+  "https://www.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=media"
+const MAX_SUBJECT_CHARS = 300
+const MAX_BODY_CHARS = 100_000
+
+/** Validate the request and return a clean message, or throw a 400 the screen can show as-is. */
+function parseComposeRequest(body: Record<string, unknown>) {
+  const to = parseAddressList(text(body.to))
+  const cc = parseAddressList(text(body.cc))
+  if (to.invalid.length > 0 || cc.invalid.length > 0) {
+    const bad = [...to.invalid, ...cc.invalid].slice(0, 3).join(", ")
+    throw new GmailError(`These addresses are not valid: ${bad}`, 400, "bad_request")
+  }
+  if (to.valid.length === 0) {
+    throw new GmailError("Add at least one recipient in To.", 400, "bad_request")
+  }
+  if (to.valid.length + cc.valid.length > MAX_COMPOSE_RECIPIENTS) {
+    throw new GmailError(`A message can have at most ${MAX_COMPOSE_RECIPIENTS} recipients.`, 400, "bad_request")
+  }
+
+  const subject = text(body.subject).slice(0, MAX_SUBJECT_CHARS)
+  // The body keeps its own line breaks and spacing, so it is not trimmed like the short fields.
+  const content = typeof body.text === "string" ? body.text.slice(0, MAX_BODY_CHARS) : ""
+  if (!subject && !content.trim()) {
+    throw new GmailError("Write a subject or a message before sending.", 400, "bad_request")
+  }
+
+  const rawAttachments = Array.isArray(body.attachments) ? body.attachments : []
+  if (rawAttachments.length > MAX_COMPOSE_ATTACHMENTS) {
+    throw new GmailError(`Attach at most ${MAX_COMPOSE_ATTACHMENTS} files.`, 400, "bad_request")
+  }
+  let totalBytes = 0
+  const attachments: ComposeAttachment[] = rawAttachments.map((item) => {
+    const entry = (item ?? {}) as Record<string, unknown>
+    const data = typeof entry.data === "string" ? entry.data : ""
+    if (!isBase64(data)) {
+      throw new GmailError("An attachment could not be read. Attach it again.", 400, "bad_request")
+    }
+    totalBytes += base64ByteLength(data)
+    return {
+      filename: text(entry.filename) || "attachment",
+      mimeType: text(entry.mimeType) || "application/octet-stream",
+      data,
+    }
+  })
+  if (totalBytes > MAX_COMPOSE_ATTACHMENT_BYTES) {
+    throw new GmailError(
+      `Attachments are too large. Keep the total under ${Math.floor(MAX_COMPOSE_ATTACHMENT_BYTES / 1_000_000)} MB.`,
+      413,
+      "too_large",
+    )
+  }
+  return { to: to.valid, cc: cc.valid, subject, text: content, attachments, totalBytes }
+}
+
+/** POST the finished message to Gmail. Retries once with a fresh token if Google answers 401. */
+async function gmailSend(raw: string, retried = false): Promise<{ id: string; threadId: string }> {
+  const token = await getAccessToken()
+  const response = await fetch(GMAIL_SEND_UPLOAD_URL, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "message/rfc822" },
+    body: raw,
+  })
+  if (response.status === 401 && !retried) {
+    cachedToken = null
+    return gmailSend(raw, true)
+  }
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "")
+    console.error("gmail_send_failed", { status: response.status, detail: detail.slice(0, 300) })
+    // 403 is how Google reports a token that was approved for reading only.
+    if (response.status === 403) {
+      throw new GmailError(
+        "Sending is not enabled yet. Run the Gmail authorize step again and approve sending, then store the new secrets.",
+        502,
+        "reauthorize_send",
+      )
+    }
+    if (response.status === 400) {
+      throw new GmailError("Gmail did not accept this message. Check the addresses and try again.", 400, "bad_request")
+    }
+    throw new GmailError(`Gmail could not send the message (${response.status}).`, 502, "gmail_error")
+  }
+  const sent = (await response.json().catch(() => ({}))) as { id?: string; threadId?: string }
+  return { id: sent.id ?? "", threadId: sent.threadId ?? "" }
+}
+
+async function sendMessage(body: Record<string, unknown>) {
+  const message = parseComposeRequest(body)
+  const sent = await gmailSend(buildMimeMessage(message))
+  // Counts only: addresses and message text are personal data and stay out of the logs.
+  console.info("gmail_message_sent", {
+    to: message.to.length,
+    cc: message.cc.length,
+    attachments: message.attachments.length,
+    attachmentBytes: message.totalBytes,
+  })
+  return { sent: true, id: sent.id, threadId: sent.threadId }
 }
 
 // ---------------------------------------------------------------------------
@@ -807,6 +953,8 @@ Deno.serve(async (request) => {
     else if (action === "message") result = await readMessage(body, userClient)
     else if (action === "classify") result = await classifyMessages(body, userClient)
     else if (action === "attachment") result = await readAttachment(body)
+    else if (action === "thread") result = await readThread(body)
+    else if (action === "send") result = await sendMessage(body)
     if (result) {
       // Timing for the Gmail work only, so slow requests can be told apart from slow startup.
       console.info("gmail_inbox_timing", { action, gmailMs: Date.now() - startedAt })

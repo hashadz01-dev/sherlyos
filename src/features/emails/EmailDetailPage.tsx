@@ -7,12 +7,12 @@ import { useMemo } from "react"
 import { Link, useParams } from "react-router"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { ArrowLeft, Download, ExternalLink, Paperclip, Plus } from "lucide-react"
-import { StatusBadge } from "@/components/shared/StatusBadge"
 import { Button } from "@/components/ui/button"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import {
   downloadGmailAttachment,
   getGmailMessage,
+  getGmailThread,
   type GmailAttachment,
 } from "@/lib/emails/api"
 import {
@@ -20,14 +20,15 @@ import {
   escapeHtml,
   formatFileSize,
   formatFullDate,
+  formatRecipients,
   parseSender,
 } from "@/lib/emails/format"
 import { notify } from "@/lib/utilities/notify"
 import { MailFrame } from "@/features/emails/MailFrame"
+import { ConversationStack } from "@/features/emails/ConversationStack"
 
 export function EmailDetailPage() {
   const { emailId = "" } = useParams()
-
   const message = useQuery({
     queryKey: ["gmail-message", emailId],
     queryFn: () => getGmailMessage(emailId),
@@ -45,6 +46,19 @@ export function EmailDetailPage() {
   })
 
   const row = message.data
+
+  // Like Gmail, a message opens together with its whole conversation (replies included). The thread
+  // is read once the message itself has loaded; until then, and when it fails, the message shows alone.
+  const thread = useQuery({
+    queryKey: ["gmail-thread", row?.threadId ?? ""],
+    queryFn: () => getGmailThread(row?.threadId ?? ""),
+    enabled: Boolean(row?.threadId),
+    staleTime: 60_000,
+    retry: false,
+  })
+  // A conversation of one message keeps the normal single-message layout.
+  const conversation =
+    (thread.data?.messages.length ?? 0) > 1 ? thread.data!.messages : null
 
   // HTML is shown as sent. Plain text is escaped and wrapped so its line breaks survive.
   const frameDocument = useMemo(() => {
@@ -104,26 +118,28 @@ export function EmailDetailPage() {
           <h1 className="text-xl font-semibold tracking-tight text-foreground">
             {row.subject.trim() || "(no subject)"}
           </h1>
-          {/* The server's answer, the same one the inbox list shows for this message. */}
-          {row.orderCheck ? (
-            <StatusBadge tone={row.orderCheck.isOrder ? "warning" : "neutral"}>
-              Order: {row.orderCheck.isOrder ? "Yes" : "No"}
-            </StatusBadge>
-          ) : null}
         </div>
-        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm">
-          <p className="break-all text-foreground">
-            <span className="font-medium">{sender.name}</span>{" "}
-            <span className="text-muted-foreground">&lt;{sender.address}&gt;</span>
-          </p>
-          <time className="whitespace-nowrap text-muted-foreground" dateTime={row.date ?? undefined}>
-            {formatFullDate(row.date)}
-          </time>
-        </div>
-        <p className="break-all text-sm text-muted-foreground">
-          to {row.to || "—"}
-          {row.cc ? `, cc ${row.cc}` : ""}
-        </p>
+        {/* In a conversation each message card carries its own sender, recipients and date. */}
+        {conversation ? (
+          <p className="text-sm text-muted-foreground">{conversation.length} messages in this conversation</p>
+        ) : (
+          <>
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm">
+              <p className="break-all text-foreground">
+                <span className="font-medium">{sender.name}</span>{" "}
+                <span className="text-muted-foreground">&lt;{sender.address}&gt;</span>
+              </p>
+              <time className="whitespace-nowrap text-muted-foreground" dateTime={row.date ?? undefined}>
+                {formatFullDate(row.date)}
+              </time>
+            </div>
+            {/* Bare addresses only: the recipient's display name is not shown, as the sender line already is. */}
+            <p className="break-all text-sm text-muted-foreground">
+              to {formatRecipients(row.to) || "—"}
+              {row.cc ? `, cc ${formatRecipients(row.cc)}` : ""}
+            </p>
+          </>
+        )}
         {/* What the check found, so ops can see why the answer is Yes or No before creating the order. */}
         {row.orderCheck && (row.orderCheck.products.length > 0 || row.orderCheck.shop) ? (
           <div className="space-y-1 rounded-md bg-muted/40 px-3 py-2 text-sm">
@@ -175,7 +191,11 @@ export function EmailDetailPage() {
       ) : null}
 
       {/* Mail HTML runs no scripts here. Images and styles load from https, as in Gmail. */}
-      <MailFrame title={row.subject.trim() || "Message"} srcDoc={frameDocument} />
+      {conversation ? (
+        <ConversationStack messages={conversation} />
+      ) : (
+        <MailFrame title={row.subject.trim() || "Message"} srcDoc={frameDocument} />
+      )}
     </div>
   )
 }

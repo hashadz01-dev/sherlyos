@@ -49,6 +49,8 @@ export type SalesRouteRow = {
   name: string
   weekday: string | null
   sort_order: number
+  /** Route list (owner sheet) the route came from, such as Tom or Arun. A label only. */
+  route_list?: string | null
   is_active: boolean
 }
 

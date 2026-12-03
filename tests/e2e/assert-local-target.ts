@@ -67,6 +67,15 @@ export function assertLocalPlaywrightTarget(root = process.cwd()) {
   if (process.env.SHERLYOS_M82C === "1" && port === "56321") {
     throw new Error("M8.2C Playwright refused the m81c cutover API port 56321")
   }
+  if (process.env.SHERLYOS_M91 === "1") {
+    // M9.1A isolated stack only. Refuse owner (54321), m81c (56321) and m82c/DMG-03C (57321).
+    if (port === "54321" || port === "56321" || port === "57321") {
+      throw new Error("M9.1A Playwright refused the owner, m81c or m82c API ports")
+    }
+    if (port !== "58321") {
+      throw new Error("M9.1A Playwright requires isolated API port 58321")
+    }
+  }
   if (process.env.SHERLYOS_DMG03C === "1") {
     if (port === "54321" || port === "56321") {
       throw new Error("DMG-03C Playwright refused owner/m81c API ports")

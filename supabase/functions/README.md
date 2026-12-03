@@ -8,7 +8,7 @@ Private operations that cannot live entirely in PostgreSQL.
 |---|---|
 | `create-employee` / `update-employee` / `delete-employee` | Admin user lifecycle |
 | `send-shop-document` | Email a queued shop ledger document via Resend |
-| `gmail-inbox` | Read-only view of the `jeffin@hashadz.com` Gmail inbox for the Operations email screen |
+| `gmail-inbox` | Reads the `jeffin@hashadz.com` Gmail inbox and sends mail from it, for the Operations email screen |
 
 ## Shop document email secrets
 
@@ -32,7 +32,7 @@ npx supabase functions deploy send-shop-document --project-ref ypkfondrkhkydkgov
 
 ## Gmail inbox
 
-`gmail-inbox` reads mail with the Gmail API. It is read-only (`gmail.readonly`), checks `emails.inbox.read` through `assert_email_inbox_read`, and never writes to Gmail. The only thing it stores is the cached order Yes/No answer per message (`email_order_checks`, through `save_email_order_checks`). Setup steps are in `docs/gmail-inbox.md`.
+`gmail-inbox` reads mail with the Gmail API (`gmail.readonly`) and sends it with the `send` action (`gmail.send`). Every action checks `emails.inbox.read` through `assert_email_inbox_read`. It never deletes or labels mail. The only thing it stores is the cached order Yes/No answer per message (`email_order_checks`, through `save_email_order_checks`); sent mail is kept by Gmail in the mailbox's Sent folder. The MIME builder is `_shared/compose-mime.ts`. Setup steps are in `docs/gmail-inbox.md`. After this change, re-run `npm run gmail:authorize` once so the token includes the send scope.
 
 Secrets (never `VITE_*`):
 

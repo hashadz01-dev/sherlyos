@@ -50,6 +50,15 @@ describe("navigation", () => {
     expect(findNavigationItem("/receiving/abc")?.label).toBe("Receiving")
   })
 
+  it("keeps the Master data overview route but hides it from the sidebar", () => {
+    expect(findNavigationItem("/masters")?.title).toBe("Master data")
+    expect(navigationItems.find((item) => item.to === "/masters")?.hideInSidebar).toBe(true)
+    // The individual masters stay in the menu.
+    expect(
+      navigationItems.find((item) => item.to === "/masters/products")?.hideInSidebar,
+    ).toBeFalsy()
+  })
+
   it("gates the Accounts verification queue on orders.verify", () => {
     expect(
       navigationItems.find((item) => item.to === "/orders/verification")?.permission,

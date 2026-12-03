@@ -20,6 +20,7 @@ import {
   HANDOVER_QUEUE_TITLE,
   summarizeOrderLines,
 } from "@/lib/delivery-notes/handover"
+import { formatDay } from "@/lib/delivery-schedule/rules"
 import { loadOrderBranches, loadOrderLineRows, loadOrderShops } from "@/lib/orders/api"
 import { formatOrderTimestamp, readableSiteLabel } from "@/lib/orders/verification"
 import { matchesSearch } from "@/lib/masters/filters"
@@ -52,10 +53,11 @@ export function DeliveriesPage() {
   const { can, roles } = useAccess()
   const canIssue = can("delivery_notes.issue")
   const companyWideGodownAccess = hasCompanyWideGodownAccess(can, roles)
-  const canAcknowledge = can("delivery_notes.acknowledge")
-  const isGodownInbox = canAcknowledge && !canIssue
+  // Office Manager and Godown Manager only read notes here; they act on them in the delivery plan.
+  const isGodownInbox =
+    (can("delivery_notes.schedule") || can("delivery_runs.receive")) && !canIssue
   const [search, setSearch] = useState("")
-  // GM defaults to all so acknowledged history stays visible after ack.
+  // Defaults to all so accepted history stays visible after the run sheet is accepted.
   const [status, setStatus] = useState("all")
   const [shopId, setShopId] = useState("all")
   const [branchId, setBranchId] = useState("all")
@@ -127,8 +129,8 @@ export function DeliveriesPage() {
         title={isGodownInbox ? "Delivery note inbox" : "Delivery notes"}
         description={
           isGodownInbox
-            ? "Review delivery notes sent for acknowledgement. Stock does not change here."
-            : "Create delivery notes from verified orders, then send them to the warehouse for acknowledgement."
+            ? "Delivery notes sent by Accounts. Dates, delivery people and run sheets are handled in the Delivery plan. Stock does not change here."
+            : "Create delivery notes from verified orders, then send them to the Office Manager, who sets the delivery date."
         }
       />
 
@@ -210,7 +212,7 @@ export function DeliveriesPage() {
               {!isGodownInbox ? <option value="draft">Draft</option> : null}
               {!isGodownInbox ? <option value="generated">Generated</option> : null}
               <option value="sent">Sent</option>
-              <option value="acknowledged">Acknowledged</option>
+              <option value="acknowledged">Accepted</option>
               {!isGodownInbox ? <option value="voided">Voided</option> : null}
             </FilterSelect>
             {!isGodownInbox && (shops.data?.length ?? 0) > 0 ? (
@@ -243,11 +245,11 @@ export function DeliveriesPage() {
               description={
                 status === "sent"
                   ? isGodownInbox
-                    ? "When Accounts sends a delivery note, it appears here for acknowledgement."
-                    : "Sent notes will appear here for warehouse acknowledgement."
+                    ? "When Accounts sends a delivery note, it appears here until its run sheet is accepted."
+                    : "Notes sent to the Office Manager appear here until their run sheet is accepted."
                   : status === "all"
                     ? isGodownInbox
-                      ? "Sent and acknowledged notes appear here."
+                      ? "Sent and accepted notes appear here."
                       : "Delivery notes appear here after you create them from a verified order."
                     : "No delivery notes match this filter."
               }
@@ -263,6 +265,11 @@ export function DeliveriesPage() {
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="font-medium">{row.delivery_note_number}</p>
                       <StatusBadge tone={tone[row.status]}>{row.status}</StatusBadge>
+                      {row.delivery_date ? (
+                        <StatusBadge tone="info">
+                          Delivery {formatDay(row.delivery_date)}
+                        </StatusBadge>
+                      ) : null}
                     </div>
                     <p className="mt-1 text-sm text-muted-foreground">
                       {row.order_number ? `Order ${row.order_number} · ` : null}
@@ -274,14 +281,20 @@ export function DeliveriesPage() {
                         ? ` · ${row.total_cases} cases`
                         : null}
                     </p>
+                    {row.delivery_person_name ? (
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        Delivery person {row.delivery_person_name}
+                        {row.delivery_route_name ? ` · ${row.delivery_route_name}` : ""}
+                      </p>
+                    ) : null}
                     {row.sent_at ? (
                       <p className="mt-1 text-sm text-muted-foreground">
-                        Sent {formatStamp(row.sent_at)}
+                        Sent to Office Manager {formatStamp(row.sent_at)}
                       </p>
                     ) : null}
                     {row.acknowledged_at ? (
                       <p className="mt-1 text-sm text-muted-foreground">
-                        Acknowledged {formatStamp(row.acknowledged_at)}
+                        Accepted by Godown Manager {formatStamp(row.acknowledged_at)}
                       </p>
                     ) : null}
                   </Link>

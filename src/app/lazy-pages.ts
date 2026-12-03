@@ -104,6 +104,16 @@ export const DeliveryRunsPage = lazy(() =>
     default: m.DeliveryRunsPage,
   })),
 )
+export const DeliverySchedulePage = lazy(() =>
+  import("@/features/delivery-schedule/DeliverySchedulePage").then((m) => ({
+    default: m.DeliverySchedulePage,
+  })),
+)
+export const DeliveryRunDetailPage = lazy(() =>
+  import("@/features/delivery-schedule/DeliveryRunDetailPage").then((m) => ({
+    default: m.DeliveryRunDetailPage,
+  })),
+)
 export const DeliveriesPage = lazy(() =>
   import("@/features/delivery-notes/DeliveriesPage").then((m) => ({
     default: m.DeliveriesPage,

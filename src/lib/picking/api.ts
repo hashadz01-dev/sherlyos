@@ -28,14 +28,6 @@ export const pickingKeys = {
   preview: (orderId: string) => ["picking-preview", orderId] as const,
   exceptions: ["picking-exceptions"] as const,
   handoff: (id: string) => ["picking-handoff", id] as const,
-  assignees: (branchId: string) => ["packing-assignees", branchId] as const,
-}
-
-export type PackingAssignee = {
-  id: string
-  full_name: string
-  email: string | null
-  employee_code: string | null
 }
 
 export type AllocationSlice = {
@@ -235,24 +227,6 @@ export function listPickingRequests(statusFilter?: string | null) {
   }).then((rows) => asList<PickingQueueRow>(rows))
 }
 
-/** Active Store Keepers for the packing request godown. */
-export function listPackingAssignees(targetBranch: string) {
-  return pickingRpc<PackingAssignee[]>("list_packing_assignees", {
-    target_branch: targetBranch,
-  }).then((rows) => asList<PackingAssignee>(rows))
-}
-
-export function formatPackerLabel(packer: {
-  full_name?: string | null
-  email?: string | null
-  id?: string | null
-}) {
-  const name = packer.full_name?.trim()
-  if (name) return name
-  if (packer.email?.trim()) return packer.email.trim()
-  return packer.id ?? "Unknown packer"
-}
-
 export function getPickingRequest(targetRequest: string) {
   return pickingRpc<PickingDetail>("get_picking_request", {
     target_request: targetRequest,
@@ -271,15 +245,6 @@ export function reserveOrderAllocation(input: {
   idempotency_key: string
 }) {
   return pickingRpc<PickingDetail>("reserve_order_allocation", input).then(asPickingDetail)
-}
-
-export function assignPickingRequest(input: {
-  target_request: string
-  assignee: string
-  expected_version: number
-  idempotency_key: string
-}) {
-  return pickingRpc<PickingDetail>("assign_picking_request", input).then(asPickingDetail)
 }
 
 export function startPicking(input: {

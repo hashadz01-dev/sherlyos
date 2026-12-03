@@ -246,10 +246,10 @@ export function nextOrderPickingAction(input: OrderPickingNextActionInput) {
     return "Lot-aware packing is blocked until dual-write cutover."
   }
   if (!input.dnStatus) {
-    return "Create and send the delivery note. Godown Manager must acknowledge it before allocation."
+    return "Create and send the delivery note. The Office Manager schedules it, and stock is allocated when the Godown Manager accepts the run sheet."
   }
   if (input.dnStatus !== "acknowledged") {
-    return "Wait for Godown Manager acknowledgement. Allocation is blocked until the delivery note is acknowledged."
+    return "Wait for the run sheet. Allocation is blocked until the Godown Manager accepts the run sheet that carries this delivery note."
   }
   return "Allocate FEFO/FIFO reservations. A verified order does not guarantee reserved stock."
 }

@@ -34,6 +34,14 @@ export type DeliveryNoteRow = {
   /** Present when list_delivery_notes joins shops (GM may lack shops.read). */
   shop_name?: string | null
   total_cases?: number
+  /** Set by the Office Manager when scheduling; null until then. */
+  delivery_date?: string | null
+  delivery_route_id?: string | null
+  delivery_person_id?: string | null
+  scheduled_at?: string | null
+  /** Present on list_delivery_notes only. */
+  delivery_person_name?: string | null
+  delivery_route_name?: string | null
 }
 
 export type DeliveryNoteLine = {
@@ -230,14 +238,5 @@ export function sendDeliveryNote(
   })
 }
 
-export function acknowledgeDeliveryNote(
-  noteId: string,
-  expectedVersion: number,
-  idempotencyKey: string,
-) {
-  return callDnRpc<DeliveryNoteDetail>("acknowledge_delivery_note", {
-    target_note: noteId,
-    expected_version: expectedVersion,
-    idempotency_key: idempotencyKey,
-  })
-}
+// Acknowledgement is no longer done note by note: the Godown Manager accepts a whole run sheet
+// (see src/lib/delivery-schedule/api.ts), which acknowledges every note on it.

@@ -177,12 +177,29 @@ export const navigationItems: AppNavItem[] = [
     label: "Delivery notes",
     title: "Delivery notes",
     description:
-      "Create delivery notes from verified orders and send them to the warehouse for acknowledgement.",
+      "Create delivery notes from verified orders and send them to the Office Manager for scheduling.",
     group: "Operations",
     icon: ScrollText,
     anyPermissions: [
       "delivery_notes.issue",
-      "delivery_notes.acknowledge",
+      "delivery_notes.schedule",
+      "delivery_runs.receive",
+      "operations.monitor",
+    ],
+  },
+  {
+    // Office Manager schedules notes and sends run sheets; Godown Manager receives them.
+    to: "/delivery-plan",
+    label: "Delivery plan",
+    title: "Delivery plan",
+    description:
+      "Set delivery dates and delivery people, then send one run sheet per delivery person to the Godown Manager the day before delivery.",
+    group: "Operations",
+    icon: CalendarClock,
+    anyPermissions: [
+      "delivery_notes.schedule",
+      "delivery_runs.manage",
+      "delivery_runs.receive",
       "operations.monitor",
     ],
   },

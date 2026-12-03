@@ -15,7 +15,6 @@ import { Button } from "@/components/ui/button"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { useAccess } from "@/lib/access/use-access"
 import {
-  acknowledgeDeliveryNote,
   deliveryNoteIdempotencyKey,
   generateDeliveryNote,
   getCompanyPrintIdentity,
@@ -23,6 +22,7 @@ import {
   sendDeliveryNote,
   type DeliveryNoteStatus,
 } from "@/lib/delivery-notes/api"
+import { formatDay } from "@/lib/delivery-schedule/rules"
 import { getDeliveryNoteLoadWeight } from "@/lib/orders/api"
 import { loadWeightLabel } from "@/lib/products/weight"
 import {
@@ -38,14 +38,21 @@ const tone: Record<Exclude<DeliveryNoteStatus, "draft">, StatusTone> = {
   voided: "danger",
 }
 
-function statusLabel(status: Exclude<DeliveryNoteStatus, "draft">) {
+/**
+ * "sent" means the note is with the Office Manager, who gives it a delivery date; once the
+ * Godown Manager accepts the run sheet it becomes "acknowledged".
+ */
+function statusLabel(
+  status: Exclude<DeliveryNoteStatus, "draft">,
+  deliveryDate?: string | null,
+) {
   switch (status) {
     case "generated":
       return "Ready"
     case "sent":
-      return "Sent"
+      return deliveryDate ? `Scheduled ${formatDay(deliveryDate)}` : "With Office Manager"
     case "acknowledged":
-      return "Acknowledged"
+      return "Accepted by Godown Manager"
     case "voided":
       return "Voided"
   }
@@ -56,7 +63,6 @@ export function DeliveryNoteDetailPage() {
   const { can } = useAccess()
   const queryClient = useQueryClient()
   const [sendOpen, setSendOpen] = useState(false)
-  const [ackOpen, setAckOpen] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
   const [actionSuccess, setActionSuccess] = useState<string | null>(null)
 
@@ -75,7 +81,8 @@ export function DeliveryNoteDetailPage() {
     queryFn: getCompanyPrintIdentity,
     enabled:
       can("delivery_notes.issue") ||
-      can("delivery_notes.acknowledge") ||
+      can("delivery_notes.schedule") ||
+      can("delivery_runs.receive") ||
       can("operations.monitor"),
   })
   const sellers = useQuery({
@@ -105,11 +112,12 @@ export function DeliveryNoteDetailPage() {
     null
 
   const canIssue = can("delivery_notes.issue")
-  const canAcknowledge = can("delivery_notes.acknowledge")
+  const canSchedule = can("delivery_notes.schedule")
   // Legacy notes created before one-step generate may still be draft.
   const canGenerate = canIssue && note?.status === "draft"
   const canSend = canIssue && note?.status === "generated"
-  const canAck = canAcknowledge && note?.status === "sent"
+  // The Office Manager continues from here in the delivery plan.
+  const canPlan = canSchedule && note?.status === "sent"
   const canPrint = note != null && ["generated", "sent", "acknowledged"].includes(note.status)
 
   async function refresh() {
@@ -146,7 +154,7 @@ export function DeliveryNoteDetailPage() {
     },
     onSuccess: async () => {
       setActionError(null)
-      setActionSuccess("Delivery note sent.")
+      setActionSuccess("Delivery note sent to the Office Manager.")
       setSendOpen(false)
       await refresh()
     },
@@ -156,31 +164,7 @@ export function DeliveryNoteDetailPage() {
     },
   })
 
-  const acknowledge = useMutation({
-    mutationFn: () => {
-      if (!note) throw new Error("Delivery note is not loaded.")
-      return acknowledgeDeliveryNote(
-        note.id,
-        note.version,
-        deliveryNoteIdempotencyKey("dn-ack"),
-      )
-    },
-    onMutate: () => {
-      // Close the confirm dialog immediately so a second confirm cannot race refresh.
-      setAckOpen(false)
-    },
-    onSuccess: async () => {
-      setActionError(null)
-      setActionSuccess("Delivery note acknowledged.")
-      await refresh()
-    },
-    onError: (error: Error) => {
-      setActionSuccess(null)
-      setActionError(error.message)
-    },
-  })
-
-  const pending = generate.isPending || send.isPending || acknowledge.isPending
+  const pending = generate.isPending || send.isPending
 
   return (
     <section className="delivery-note min-w-0">
@@ -221,7 +205,7 @@ export function DeliveryNoteDetailPage() {
               <div className="flex flex-wrap items-center gap-3">
                 {note.status !== "draft" ? (
                   <StatusBadge tone={tone[note.status]}>
-                    {statusLabel(note.status)}
+                    {statusLabel(note.status, note.delivery_date)}
                   </StatusBadge>
                 ) : null}
               </div>
@@ -233,12 +217,14 @@ export function DeliveryNoteDetailPage() {
                 ) : null}
                 {canSend ? (
                   <Button onClick={() => setSendOpen(true)} disabled={pending}>
-                    Send to warehouse
+                    Send to Office Manager
                   </Button>
                 ) : null}
-                {canAck ? (
-                  <Button onClick={() => setAckOpen(true)} disabled={pending}>
-                    Acknowledge
+                {canPlan ? (
+                  <Button asChild>
+                    <Link to="/delivery-plan">
+                      {note.delivery_date ? "Open delivery plan" : "Set delivery date"}
+                    </Link>
                   </Button>
                 ) : null}
               </div>
@@ -257,8 +243,9 @@ export function DeliveryNoteDetailPage() {
                 stamps={[
                   { label: "Note created", at: note.created_at },
                   { label: "Note generated", at: note.generated_at },
-                  { label: "Sent to warehouse", at: note.sent_at },
-                  { label: "Warehouse acknowledged", at: note.acknowledged_at },
+                  { label: "Sent to Office Manager", at: note.sent_at },
+                  { label: "Delivery scheduled", at: note.scheduled_at ?? null },
+                  { label: "Accepted by Godown Manager", at: note.acknowledged_at },
                 ]}
               />
             </div>
@@ -288,7 +275,7 @@ export function DeliveryNoteDetailPage() {
         open={sendOpen}
         onOpenChange={setSendOpen}
         title="Send delivery note"
-        description="Send this delivery note to the warehouse for acknowledgement."
+        description="Send this delivery note to the Office Manager, who sets the delivery date and delivery person."
         footer={
           <>
             <Button variant="outline" onClick={() => setSendOpen(false)} disabled={send.isPending}>
@@ -301,32 +288,8 @@ export function DeliveryNoteDetailPage() {
         }
       >
         <p className="text-sm text-muted-foreground">
-          Stock does not change on send. Packing starts after acknowledgement.
-        </p>
-      </AppModal>
-
-      <AppModal
-        open={ackOpen}
-        onOpenChange={setAckOpen}
-        title="Acknowledge delivery note"
-        description="Confirm the warehouse has received this delivery note."
-        footer={
-          <>
-            <Button
-              variant="outline"
-              onClick={() => setAckOpen(false)}
-              disabled={acknowledge.isPending}
-            >
-              Cancel
-            </Button>
-            <Button onClick={() => acknowledge.mutate()} disabled={acknowledge.isPending}>
-              Confirm acknowledge
-            </Button>
-          </>
-        }
-      >
-        <p className="text-sm text-muted-foreground">
-          Acknowledgement unlocks packing allocation for this order.
+          Stock does not change on send. Stock is held when the Godown Manager accepts the run
+          sheet the day before delivery.
         </p>
       </AppModal>
     </section>

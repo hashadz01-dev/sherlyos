@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { render, screen, waitFor, within } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { MemoryRouter } from "react-router"
 import { beforeEach, describe, expect, it, vi } from "vitest"
@@ -269,10 +269,11 @@ describe("Compose", () => {
   it("sends the typed message with its attachment", async () => {
     const user = userEvent.setup()
     renderPage()
-    await user.click(screen.getByRole("button", { name: "Restock" }))
-    await user.click(await screen.findByRole("button", { name: /AVT/ }))
+    // The free-text window (Compose) keeps a typed Subject and Message.
+    await user.click(screen.getByRole("button", { name: "Compose" }))
 
     const dialog = await screen.findByRole("dialog")
+    await user.type(within(dialog).getByLabelText("To"), "orders@avt.in")
     await user.type(within(dialog).getByLabelText("Subject"), "Restock request")
     await user.type(within(dialog).getByLabelText("Message"), "Please send 20 cartons.")
     const file = new File(["hello"], "po.txt", { type: "text/plain" })
@@ -290,6 +291,95 @@ describe("Compose", () => {
       attachments: [{ filename: "po.txt", mimeType: "text/plain", data: "aGVsbG8=" }],
     })
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
+  })
+
+  it("opens a supplier with template fields on the left and the filled email on the right", async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(screen.getByRole("button", { name: "Restock" }))
+    await user.click(await screen.findByRole("button", { name: /AVT/ }))
+
+    const dialog = await screen.findByRole("dialog")
+    // No free-text Subject or Message: the template supplies them.
+    expect(within(dialog).queryByLabelText("Subject")).not.toBeInTheDocument()
+    expect(within(dialog).queryByLabelText("Message")).not.toBeInTheDocument()
+    for (const label of ["Product", "Quantity", "Required by", "Deliver to"]) {
+      expect(within(dialog).getByLabelText(label)).toBeInTheDocument()
+    }
+
+    // Before anything is typed, the preview greets the supplier and shows highlighted blanks.
+    const preview = within(dialog).getByRole("region", { name: "Email preview" })
+    expect(preview).toHaveTextContent("Dear AVT,")
+    expect(preview).toHaveTextContent("Subject: Restock request - __")
+    expect(preview.querySelectorAll('mark[data-blank="true"]').length).toBeGreaterThanOrEqual(5)
+
+    // Typing fills the preview live and removes that blank.
+    await user.type(within(dialog).getByLabelText("Product"), "Tea Dust 1kg")
+    expect(preview).toHaveTextContent("Subject: Restock request - Tea Dust 1kg")
+    expect(preview).toHaveTextContent("Product: Tea Dust 1kg")
+  })
+
+  it("sends the filled template with the attachment", async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(screen.getByRole("button", { name: "Restock" }))
+    await user.click(await screen.findByRole("button", { name: /AVT/ }))
+
+    const dialog = await screen.findByRole("dialog")
+    await user.type(within(dialog).getByLabelText("Product"), "Tea Dust 1kg")
+    await user.type(within(dialog).getByLabelText("Quantity"), "20 cartons")
+    fireEvent.change(within(dialog).getByLabelText("Required by"), { target: { value: "2026-12-10" } })
+    await user.type(within(dialog).getByLabelText("Deliver to"), "Godown-1")
+    const file = new File(["hello"], "po.txt", { type: "text/plain" })
+    await user.upload(dialog.querySelector('input[type="file"]') as HTMLInputElement, file)
+
+    await user.click(within(dialog).getByRole("button", { name: "Send" }))
+
+    await waitFor(() => expect(sendGmailMessage).toHaveBeenCalledTimes(1))
+    const sent = sendGmailMessage.mock.calls[0][0]
+    expect(sent.to).toBe("orders@avt.in")
+    expect(sent.subject).toBe("Restock request - Tea Dust 1kg")
+    expect(sent.text).toContain("Dear AVT,")
+    expect(sent.text).toContain("Product: Tea Dust 1kg\nQuantity: 20 cartons\nRequired by: 10 Dec 2026\nDeliver to: Godown-1")
+    // Optional notes left empty: no blank and no stray placeholder in the mail.
+    expect(sent.text).not.toContain("__")
+    expect(sent.text).not.toContain("{{")
+    expect(sent.attachments).toEqual([{ filename: "po.txt", mimeType: "text/plain", data: "aGVsbG8=" }])
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
+  })
+
+  it("does not send a template while required fields are blank", async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(screen.getByRole("button", { name: "Restock" }))
+    await user.click(await screen.findByRole("button", { name: /AVT/ }))
+
+    const dialog = await screen.findByRole("dialog")
+    await user.type(within(dialog).getByLabelText("Product"), "Tea Dust 1kg")
+    await user.click(within(dialog).getByRole("button", { name: "Send" }))
+
+    // Names exactly what is still empty, and sends nothing.
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "Fill in Quantity, Required by, Deliver to before sending.",
+    )
+    expect(sendGmailMessage).not.toHaveBeenCalled()
+  })
+
+  it("asks before discarding a half-filled template, but not an untouched one", async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(screen.getByRole("button", { name: "Restock" }))
+    await user.click(await screen.findByRole("button", { name: /AVT/ }))
+
+    let dialog = await screen.findByRole("dialog")
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }))
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
+
+    await user.click(await screen.findByRole("button", { name: /AVT/ }))
+    dialog = await screen.findByRole("dialog")
+    await user.type(within(dialog).getByLabelText("Product"), "Tea")
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }))
+    expect(within(dialog).getByText(/Discard this message\?/)).toBeInTheDocument()
   })
 
   it("does not send without a valid recipient", async () => {

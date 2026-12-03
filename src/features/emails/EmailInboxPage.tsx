@@ -39,6 +39,7 @@ import {
   type RestockSupplier,
 } from "@/lib/emails/compose"
 import { formatMailDate, parseSender } from "@/lib/emails/format"
+import { templateForSupplier, type RestockContext } from "@/lib/emails/restock-templates"
 
 /**
  * The views, shown as a segmented filter box in this order: Order, Restock, Send, All inbox.
@@ -83,8 +84,11 @@ const CHECK_CHUNK = 10
 const ORDER_VIEW_TARGET = 10
 const ORDER_VIEW_MAX_PAGES = 8
 
-/** What the compose window opens with. `id` makes a fresh window (and fresh state) for each opening. */
-type ComposeSession = { id: number; title: string; draft: ComposeDraft }
+/**
+ * What the compose window opens with. `id` makes a fresh window (and fresh state) for each opening.
+ * `restock` is set when a supplier was chosen: the message then comes from that supplier's template.
+ */
+type ComposeSession = { id: number; title: string; draft: ComposeDraft; restock?: RestockContext }
 
 /** How often the open inbox looks for new mail. Gmail is read live, so there is nothing to sync on a schedule. */
 const NEW_MAIL_POLL_MS = 30_000
@@ -114,13 +118,17 @@ export function EmailInboxPage() {
       : gmailQuery
 
   /** Open a fresh compose window. A new id remounts it, so an earlier draft never leaks into the next. */
-  function openCompose(title: string, draft: ComposeDraft) {
-    setCompose((current) => ({ id: (current?.id ?? 0) + 1, title, draft }))
+  function openCompose(title: string, draft: ComposeDraft, restock?: RestockContext) {
+    setCompose((current) => ({ id: (current?.id ?? 0) + 1, title, draft, restock }))
     setComposeOpen(true)
   }
 
+  /** A supplier tile opens the restock template for that supplier, with its email already in To. */
   function composeToSupplier(supplier: RestockSupplier) {
-    openCompose(`Message to ${supplier.name}`, draftForSupplier(supplier))
+    openCompose(`Message to ${supplier.name}`, draftForSupplier(supplier), {
+      supplierName: supplier.name,
+      template: templateForSupplier(supplier.name),
+    })
   }
 
   const inbox = useInfiniteQuery({
@@ -562,6 +570,7 @@ export function EmailInboxPage() {
           onOpenChange={setComposeOpen}
           title={compose.title}
           initialDraft={compose.draft}
+          restock={compose.restock}
         />
       ) : null}
     </div>

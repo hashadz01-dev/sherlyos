@@ -1,6 +1,7 @@
 /**
  * Restock view of the Email inbox: every active supplier as a tile.
- * Choosing one opens the compose window with that supplier's email already in To.
+ * Choosing one opens the restock compose window: that supplier's email already in To, the template's
+ * fields on the left and the filled email on the right (see ComposeMailDialog / restock-templates).
  * A supplier with no email on file still opens the window, with To left empty.
  */
 import { useQuery } from "@tanstack/react-query"
@@ -77,7 +78,7 @@ export function RestockSuppliers({
   return (
     <div className="space-y-3">
       <p className="text-sm text-muted-foreground">
-        Choose a supplier to write a restock email. Their email address is filled in when one is saved.
+        Choose a supplier to write a restock email from a template. Their email address is filled in when one is saved.
       </p>
       <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {shown.map((supplier) => (

@@ -6,6 +6,7 @@
 import { jsPDF } from "jspdf"
 import autoTable from "jspdf-autotable"
 import type { InvoiceNoteDetail } from "@/lib/invoices/api"
+import { formatIst } from "@/lib/datetime/ist"
 import {
   INVOICE_PREVIEW_WATERMARK,
   TAX_PREVIEW_WATERMARK,
@@ -55,9 +56,8 @@ export function buildInvoiceHandoverPdf(note: InvoiceNoteDetail): Uint8Array {
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" })
   const driver = isDriverHandoverCopy(asCopy(note))
   const pageWidth = doc.internal.pageSize.getWidth()
-  const generated = note.generated_at
-    ? `${String(note.generated_at).replace("T", " ").slice(0, 19)} UTC`
-    : "—"
+  // Generated time shown in IST, matching the rest of the staff-facing screens.
+  const generated = formatIst(note.generated_at)
   let tableEndY = 40
 
   const paintChrome = (page: number) => {

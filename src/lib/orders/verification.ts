@@ -1,4 +1,5 @@
 import type { AvailabilitySnapshot } from "@/lib/orders/availability"
+import { formatIst } from "@/lib/datetime/ist"
 import { matchesSearch } from "@/lib/masters/filters"
 import type { StatusTone } from "@/components/shared/StatusBadge"
 import {
@@ -136,9 +137,35 @@ export function verificationStatusTone(status: string): StatusTone {
   }
 }
 
+/**
+ * Order timestamps shown to staff, in IST. Delegates to the shared helper so
+ * the zone and suffix stay consistent across screens.
+ */
 export function formatOrderTimestamp(value: string | null | undefined) {
-  if (!value) return "—"
-  return `${value.replace("T", " ").slice(0, 16)} UTC`
+  return formatIst(value)
+}
+
+/**
+ * Reason Accounts gave when holding an order, for the order's current hold only.
+ * The reason lives on the append-only order_events trail (event_type "held"). An
+ * order can be held, corrected, resubmitted, and held again, so the newest held
+ * event wins. Returns null unless the order is held right now, so a stale reason
+ * never appears after the order moves on.
+ * @param status - Current order status
+ * @param events - Order events from get_order
+ * @returns Trimmed hold note, or null when none applies
+ */
+export function latestHoldNote(
+  status: string,
+  events: ReadonlyArray<{ event_type: string; note: string | null; created_at: string }>,
+): string | null {
+  if (status !== "held") return null
+  const held = events
+    .filter((event) => event.event_type === "held" && (event.note ?? "").trim() !== "")
+    // Sort by timestamp rather than trusting server ordering.
+    .sort((a, b) => a.created_at.localeCompare(b.created_at))
+  const latest = held[held.length - 1]
+  return latest ? (latest.note ?? "").trim() : null
 }
 
 /**

@@ -8,7 +8,8 @@ import { ReportDateField, ReportSelect } from "@/features/reports/ReportControls
 import { ReportLinks } from "@/features/reports/ReportLinks"
 import { ReportTable } from "@/features/reports/ReportTable"
 import { useReportBranchFilter } from "@/features/reports/use-report-branch-filter"
-import { formatUtc, utcDayEndExclusive, utcDayStart } from "@/lib/reports/format"
+import { utcDayEndExclusive, utcDayStart } from "@/lib/reports/format"
+import { formatIst } from "@/lib/datetime/ist"
 import { useAuth } from "@/hooks/use-auth"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { listStockMovementReport, reportKeys } from "@/lib/reports/api"
@@ -104,7 +105,7 @@ export function MovementReportPage() {
       ) : null}
       {report.data ? (
         <ReportTable
-          columns={["Reference", "Type", "Product", "Cartons", "Source", "Destination", "Actor", "Posted UTC"]}
+          columns={["Reference", "Type", "Product", "Cartons", "Source", "Destination", "Actor", "Posted (IST)"]}
           emptyTitle="No movements"
           emptyDescription="Posted stock documents in the selected UTC window will appear here."
           page={report.data.page}
@@ -124,7 +125,7 @@ export function MovementReportPage() {
               <td className="px-4 py-3">{row.source_crate_code ?? "—"}</td>
               <td className="px-4 py-3">{row.destination_crate_code ?? "—"}</td>
               <td className="px-4 py-3">{row.actor_name ?? "Unknown"}</td>
-              <td className="px-4 py-3">{formatUtc(row.posted_at)}</td>
+              <td className="px-4 py-3">{formatIst(row.posted_at)}</td>
             </tr>
           ))}
         </ReportTable>

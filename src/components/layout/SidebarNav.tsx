@@ -3,6 +3,7 @@ import { NavLink, useLocation } from "react-router"
 import {
   Building2,
   ChevronRight,
+  Fingerprint,
   LayoutDashboard,
   Library,
   Package,
@@ -24,6 +25,7 @@ import type { NavGroup } from "@/types/navigation"
 /** One icon per section so the collapsed rail stays short enough to scan. */
 const groupIcons: Record<NavGroup, LucideIcon> = {
   Operations: LayoutDashboard,
+  ALM: Fingerprint,
   "Purchasing & Cost": Wallet,
   Stock: Package,
   "Master data": Library,

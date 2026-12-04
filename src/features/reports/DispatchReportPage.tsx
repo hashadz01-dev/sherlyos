@@ -8,7 +8,7 @@ import { ReportSelect } from "@/features/reports/ReportControls"
 import { ReportLinks } from "@/features/reports/ReportLinks"
 import { ReportTable } from "@/features/reports/ReportTable"
 import { useReportBranchFilter } from "@/features/reports/use-report-branch-filter"
-import { formatUtc } from "@/lib/reports/format"
+import { formatIst } from "@/lib/datetime/ist"
 import { useAuth } from "@/hooks/use-auth"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { listDispatchDeliveryReport, reportKeys } from "@/lib/reports/api"
@@ -83,7 +83,7 @@ export function DispatchReportPage() {
             "Order",
             "Assignee",
             "Turnaround",
-            "Created UTC",
+            "Created (IST)",
           ]}
           emptyTitle="No dispatch rows"
           emptyDescription="Dispatch documents in your authorized godowns will appear here."
@@ -103,7 +103,7 @@ export function DispatchReportPage() {
               <td className="px-4 py-3">
                 {row.turnaround_seconds == null ? "—" : `${Math.round(row.turnaround_seconds / 60)} min`}
               </td>
-              <td className="px-4 py-3">{formatUtc(row.created_at)}</td>
+              <td className="px-4 py-3">{formatIst(row.created_at)}</td>
             </tr>
           ))}
         </ReportTable>

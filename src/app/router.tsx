@@ -111,7 +111,13 @@ import {
   PurchasingApprovalsPage,
   PettyCashPage,
   RecurringCostsPage,
+  AlmHubPage,
+  PunchAttendancePage,
+  DailyRegisterPage,
+  LeaveAndLopPage,
+  AttendanceCorrectionsPage,
 } from "@/app/lazy-pages"
+import { ATTENDANCE_READ } from "@/lib/attendance/rules"
 import { RequireAnyPermission } from "@/lib/access/RequireAnyPermission"
 import { RequirePermission } from "@/lib/access/RequirePermission"
 import {
@@ -1084,6 +1090,47 @@ export const appRouteObjects: RouteObject[] = [
               <RequireAnyPermission permissions={[...statutoryNavPermissions]}>
                 <StatutoryConfigPage />
               </RequireAnyPermission>
+            ),
+          },
+          // ALM: punch-based attendance; every screen needs attendance.read, and the sync and mapping need attendance.manage inside
+          {
+            path: "alm",
+            element: (
+              <RequirePermission permission={ATTENDANCE_READ}>
+                <AlmHubPage />
+              </RequirePermission>
+            ),
+          },
+          {
+            path: "alm/punch-attendance",
+            element: (
+              <RequirePermission permission={ATTENDANCE_READ}>
+                <PunchAttendancePage />
+              </RequirePermission>
+            ),
+          },
+          {
+            path: "alm/daily-register",
+            element: (
+              <RequirePermission permission={ATTENDANCE_READ}>
+                <DailyRegisterPage />
+              </RequirePermission>
+            ),
+          },
+          {
+            path: "alm/leave",
+            element: (
+              <RequirePermission permission={ATTENDANCE_READ}>
+                <LeaveAndLopPage />
+              </RequirePermission>
+            ),
+          },
+          {
+            path: "alm/corrections",
+            element: (
+              <RequirePermission permission={ATTENDANCE_READ}>
+                <AttendanceCorrectionsPage />
+              </RequirePermission>
             ),
           },
           {

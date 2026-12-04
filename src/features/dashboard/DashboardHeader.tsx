@@ -2,7 +2,7 @@ import { RefreshCw, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { ReportBranchSelect } from "@/features/reports/BranchFilterNote"
 import type { ReportBranchOption } from "@/lib/branches/operational"
-import { formatUtc } from "@/lib/reports/format"
+import { formatIst } from "@/lib/datetime/ist"
 
 /**
  * Single compact command-centre header: title, refresh, and godown filter.
@@ -37,7 +37,7 @@ export function DashboardHeader({
     roles.length > 0 ? roles.map(formatRole).join(", ") : "No assigned role"
   const refreshed =
     dataUpdatedAt && dataUpdatedAt > 0
-      ? formatUtc(new Date(dataUpdatedAt).toISOString())
+      ? formatIst(dataUpdatedAt)
       : "—"
   const filtersActive = Boolean(branchId)
 
@@ -72,8 +72,7 @@ export function DashboardHeader({
                 }
               >
                 {refreshed}
-              </time>{" "}
-              UTC
+              </time>
             </span>
           </p>
         </div>

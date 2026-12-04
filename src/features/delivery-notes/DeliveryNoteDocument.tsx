@@ -212,7 +212,7 @@ export function DeliveryNoteDocument({
 
       <div className="relative grid grid-cols-1 gap-6 px-3 py-3 text-xs sm:grid-cols-2">
         <div className="relative min-h-[56px]">
-          {/* Stamp appears only after Godown Manager acknowledges the note. */}
+          {/* Stamp appears only after the Godown Manager accepts the run sheet carrying the note. */}
           {isAcknowledged ? (
             <div
               aria-label="Received verified"

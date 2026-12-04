@@ -98,7 +98,7 @@ describe("picking rules", () => {
         hasShortage: false,
         cutoverBlocked: false,
       }),
-    ).toMatch(/acknowledgement/)
+    ).toMatch(/run sheet/)
     expect(
       nextOrderPickingAction({
         orderStatus: "verified",

@@ -103,7 +103,8 @@ export function ShopDetailPage() {
     can("orders.capture") || can("orders.verify") || can("operations.monitor")
   const canReadDeliveries =
     can("delivery_notes.issue") ||
-    can("delivery_notes.acknowledge") ||
+    can("delivery_notes.schedule") ||
+    can("delivery_runs.receive") ||
     can("operations.monitor")
   const [editing, setEditing] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)

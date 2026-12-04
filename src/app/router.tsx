@@ -25,6 +25,8 @@ import {
   EditDamageReportPage,
   NewDamageReportPage,
   DeliveriesPage,
+  DeliveryRunDetailPage,
+  DeliverySchedulePage,
   DeliveryNoteDetailPage,
   DeliveryNotePrintPage,
   DeliveryRunsPage,
@@ -439,7 +441,8 @@ export const appRouteObjects: RouteObject[] = [
               <RequireAnyPermission
                 permissions={[
                   "delivery_notes.issue",
-                  "delivery_notes.acknowledge",
+                  "delivery_notes.schedule",
+                  "delivery_runs.receive",
                   "operations.monitor",
                 ]}
               >
@@ -461,7 +464,8 @@ export const appRouteObjects: RouteObject[] = [
               <RequireAnyPermission
                 permissions={[
                   "delivery_notes.issue",
-                  "delivery_notes.acknowledge",
+                  "delivery_notes.schedule",
+                  "delivery_runs.receive",
                   "operations.monitor",
                 ]}
               >
@@ -475,11 +479,43 @@ export const appRouteObjects: RouteObject[] = [
               <RequireAnyPermission
                 permissions={[
                   "delivery_notes.issue",
-                  "delivery_notes.acknowledge",
+                  "delivery_notes.schedule",
+                  "delivery_runs.receive",
                   "operations.monitor",
                 ]}
               >
                 <DeliveryNoteDetailPage />
+              </RequireAnyPermission>
+            ),
+          },
+          {
+            // Office Manager plans deliveries; the Godown Manager receives the run sheets.
+            path: "delivery-plan",
+            element: (
+              <RequireAnyPermission
+                permissions={[
+                  "delivery_notes.schedule",
+                  "delivery_runs.manage",
+                  "delivery_runs.receive",
+                  "operations.monitor",
+                ]}
+              >
+                <DeliverySchedulePage />
+              </RequireAnyPermission>
+            ),
+          },
+          {
+            path: "delivery-plan/runs/:runId",
+            element: (
+              <RequireAnyPermission
+                permissions={[
+                  "delivery_notes.schedule",
+                  "delivery_runs.manage",
+                  "delivery_runs.receive",
+                  "operations.monitor",
+                ]}
+              >
+                <DeliveryRunDetailPage />
               </RequireAnyPermission>
             ),
           },

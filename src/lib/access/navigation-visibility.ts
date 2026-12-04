@@ -42,6 +42,8 @@ export const ACCOUNTS_ROLE_PERMISSIONS = [
  */
 export const OFFICE_MANAGER_ROLE_PERMISSIONS = [
   "deliveries.assign",
+  "delivery_notes.schedule",
+  "delivery_runs.manage",
   "dispatch.view",
   "office_manager.godowns.all",
   "operations.monitor",

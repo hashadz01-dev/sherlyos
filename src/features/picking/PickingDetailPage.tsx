@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { Link, useParams } from "react-router"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { AppModal } from "@/components/shared/AppModal"
@@ -8,17 +8,13 @@ import { StatusBadge } from "@/components/shared/StatusBadge"
 import { Button } from "@/components/ui/button"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { useAccess } from "@/lib/access/use-access"
-import { useAuth } from "@/hooks/use-auth"
 import { notify } from "@/lib/utilities/notify"
 import {
-  assignPickingRequest,
   cancelPickingRequest,
   completePicking,
   confirmPickingHandoff,
   confirmPickingQuantity,
-  formatPackerLabel,
   getPickingRequest,
-  listPackingAssignees,
   pickingKeys,
   reportPickingShortage,
   startPicking,
@@ -51,12 +47,9 @@ export function PickingDetailPage() {
   const { requestId = "" } = useParams()
   const queryClient = useQueryClient()
   const { can } = useAccess()
-  const { session } = useAuth()
-  const canManagePacking = can("picking.manage")
-  // Same gate as /orders/:orderId — GM/SK pack here and must not land on No Access.
+  // Same gate as /orders/:orderId — the GM packs here and must not land on No Access.
   const canOpenOrder =
     can("orders.capture") || can("orders.verify") || can("operations.monitor")
-  const [assignee, setAssignee] = useState("")
   const [cancelReason, setCancelReason] = useState("")
   const [confirmCancel, setConfirmCancel] = useState(false)
   const detail = useQuery({
@@ -65,22 +58,10 @@ export function PickingDetailPage() {
     enabled: requestId !== "",
   })
   const request = detail.data
-  const packers = useQuery({
-    queryKey: pickingKeys.assignees(request?.branch_id ?? ""),
-    queryFn: () => listPackingAssignees(request!.branch_id),
-    enabled: canManagePacking && Boolean(request?.branch_id),
-  })
   useDocumentTitle(request ? request.request_number : "Packing")
 
-  const isAssignedPacker = Boolean(
-    request?.assigned_to && session?.user.id && request.assigned_to === session.user.id,
-  )
-  const canPerformPacking = can("picking.execute") && isAssignedPacker
-
-  // Keep the select on the saved Store Keeper when present.
-  useEffect(() => {
-    if (request?.assigned_to) setAssignee(request.assigned_to)
-  }, [request?.assigned_to])
+  // The Godown Manager packs his own run sheets: no packer has to be assigned first.
+  const canPerformPacking = can("picking.execute")
 
   async function refresh() {
     await queryClient.invalidateQueries({ queryKey: pickingKeys.detail(requestId) })
@@ -97,21 +78,6 @@ export function PickingDetailPage() {
       })
     },
     onSuccess: refresh,
-  })
-  const assign = useMutation({
-    mutationFn: (packerId: string) => {
-      if (!request) throw new Error("Packing is not loaded.")
-      return assignPickingRequest({
-        target_request: request.id,
-        assignee: packerId,
-        expected_version: request.version,
-        idempotency_key: `pk-assign-${crypto.randomUUID()}`,
-      })
-    },
-    onSuccess: () => {
-      notify.success("Packer assigned.")
-      return refresh()
-    },
   })
   const complete = useMutation({
     mutationFn: () => {
@@ -179,7 +145,6 @@ export function PickingDetailPage() {
   })
   const actionError =
     start.error ??
-    assign.error ??
     complete.error ??
     handoff.error ??
     cancel.error ??
@@ -258,29 +223,6 @@ export function PickingDetailPage() {
                 Delivery note: {request.delivery_note_status}
               </span>
             ) : null}
-            <span className="text-sm text-slate-600">
-              Packer:{" "}
-              {request.assigned_to
-                ? formatPackerLabel({
-                    full_name: request.assigned_to_name,
-                    email: request.assigned_to_email,
-                    id: request.assigned_to,
-                  })
-                : "Not assigned"}
-            </span>
-            {request.assigned_by ? (
-              <span className="text-sm text-slate-600">
-                Assigned by{" "}
-                {formatPackerLabel({
-                  full_name: request.assigned_by_name,
-                  email: request.assigned_by_email,
-                  id: request.assigned_by,
-                })}
-                {request.assigned_at
-                  ? ` · ${new Date(request.assigned_at).toLocaleString()}`
-                  : ""}
-              </span>
-            ) : null}
           </div>
           {nextAction ? (
             <p role="status" className="text-sm text-slate-700">
@@ -341,14 +283,6 @@ export function PickingDetailPage() {
                 {start.isPending ? "Starting" : "Start packing"}
               </Button>
             ) : null}
-            {canManagePacking &&
-            !isAssignedPacker &&
-            request.status === "allocated" &&
-            !request.assigned_to ? (
-              <p className="w-full text-sm text-slate-600">
-                Assign a Store Keeper for this godown before packing can start.
-              </p>
-            ) : null}
             {canPerformPacking && request.status === "picking" ? (
               <Button type="button" onClick={() => complete.mutate()} disabled={complete.isPending}>
                 {complete.isPending ? "Completing" : "Complete packing"}
@@ -402,59 +336,6 @@ export function PickingDetailPage() {
               </Button>
             ) : null}
           </div>
-          {canManagePacking && (request.status === "allocated" || request.status === "picking") ? (
-            <form
-              className="flex flex-wrap items-end gap-2"
-              onSubmit={(event) => {
-                event.preventDefault()
-                if (!assignee) return
-                assign.mutate(assignee)
-              }}
-            >
-              <label className="grid gap-1 text-sm font-medium">
-                Assign Store Keeper
-                <select
-                  className="h-10 min-w-[16rem] rounded-lg border border-input bg-transparent px-2.5 text-sm font-normal"
-                  value={assignee}
-                  onChange={(event) => setAssignee(event.target.value)}
-                  aria-label="Assign Store Keeper"
-                  disabled={packers.isLoading || assign.isPending || (packers.data?.length ?? 0) === 0}
-                >
-                  <option value="">
-                    {(packers.data?.length ?? 0) === 0
-                      ? "No Store Keepers for this godown"
-                      : "Select Store Keeper"}
-                  </option>
-                  {(packers.data ?? []).map((packer) => (
-                    <option key={packer.id} value={packer.id}>
-                      {formatPackerLabel(packer)}
-                      {packer.email && packer.full_name?.trim() ? ` · ${packer.email}` : ""}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <Button
-                type="submit"
-                variant="outline"
-                disabled={
-                  assign.isPending || assignee === "" || (packers.data?.length ?? 0) === 0
-                }
-              >
-                {assign.isPending ? "Assigning" : "Assign"}
-              </Button>
-              {(packers.data?.length ?? 0) === 0 && !packers.isLoading ? (
-                <p role="status" className="w-full text-sm text-amber-800">
-                  No eligible Store Keeper is assigned to this godown. Add a Store Keeper site
-                  assignment before packing can be handed off.
-                </p>
-              ) : null}
-              {packers.error ? (
-                <p role="alert" className="w-full text-sm text-destructive">
-                  {packers.error.message}
-                </p>
-              ) : null}
-            </form>
-          ) : null}
           <ReservationTable
             requestId={request.id}
             version={request.version}

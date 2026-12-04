@@ -50,7 +50,7 @@ describe("M8.2C workflow alignment", () => {
         hasShortage: false,
         cutoverBlocked: false,
       }),
-    ).toMatch(/acknowledgement/)
+    ).toMatch(/run sheet/)
   })
 
   it("does not treat submitted orders as warehouse-ready", () => {

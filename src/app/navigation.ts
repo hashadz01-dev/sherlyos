@@ -32,6 +32,8 @@ import {
   Banknote,
   CalendarClock,
   Ticket,
+  Landmark,
+  FileSearch,
 } from "lucide-react"
 import {
   creditAdjustmentNavPermissions,
@@ -52,6 +54,11 @@ import {
   purchasingNavPermissions,
   recurringNavPermissions,
 } from "@/lib/purchasing/rules"
+import {
+  PAYROLL_GROUP,
+  payrollNavPermissions,
+  payrollPermissions,
+} from "@/lib/payroll/rules"
 import type { AppNavItem, NavGroup } from "@/types/navigation"
 
 export const navigationItems: AppNavItem[] = [
@@ -193,7 +200,7 @@ export const navigationItems: AppNavItem[] = [
     label: "Delivery plan",
     title: "Delivery plan",
     description:
-      "Set delivery dates and delivery people, then send one run sheet per delivery person to the Godown Manager the day before delivery.",
+      "Route-day buckets for each delivery person. Send those run sheets to the Godown Manager the working day before delivery.",
     group: "Operations",
     icon: CalendarClock,
     anyPermissions: [
@@ -473,6 +480,53 @@ export const navigationItems: AppNavItem[] = [
     ],
   },
   {
+    to: "/payroll",
+    label: "Overview",
+    title: "Payroll",
+    description:
+      "Owner oversight for pay packages, monthly runs, statements, queries, and audit.",
+    group: PAYROLL_GROUP,
+    icon: Landmark,
+    end: true,
+    anyPermissions: [...payrollNavPermissions],
+  },
+  {
+    to: "/payroll/runs",
+    label: "Runs",
+    title: "Payroll runs",
+    description: "Monthly payroll run queue and control chain.",
+    group: PAYROLL_GROUP,
+    icon: Banknote,
+    anyPermissions: [...payrollNavPermissions],
+  },
+  {
+    to: "/payroll/employees",
+    label: "Pay packages",
+    title: "Payroll employees",
+    description: "Basic, DA, HRA, travel and food packages for active staff.",
+    group: PAYROLL_GROUP,
+    icon: Users,
+    anyPermissions: [...payrollNavPermissions],
+  },
+  {
+    to: "/payroll/queries",
+    label: "Queries",
+    title: "Payroll queries",
+    description: "Exception flags raised during payroll compute.",
+    group: PAYROLL_GROUP,
+    icon: FileSearch,
+    anyPermissions: [...payrollNavPermissions],
+  },
+  {
+    to: "/payroll/audit",
+    label: "Audit",
+    title: "Payroll audit",
+    description: "Who locked, computed, reviewed, approved, or disbursed each run.",
+    group: PAYROLL_GROUP,
+    icon: ScrollText,
+    permission: payrollPermissions.audit,
+  },
+  {
     to: "/reports",
     label: "Reports",
     title: "Reports",
@@ -563,11 +617,15 @@ export const navigationItems: AppNavItem[] = [
 export const navigationGroups: NavGroup[] = [
   "Operations",
   PURCHASING_GROUP,
+  PAYROLL_GROUP,
   "Stock",
   "Master data",
   "Reports",
   "Administration",
 ]
+
+/** Detail routes kept out of the sidebar but known to the shell. */
+// /payroll/employees/:id and /payroll/runs/:id are covered by prefix matching.
 
 /** Routes that exist but are not sidebar entries. */
 const EXTRA_APP_PREFIXES = ["/branches"]

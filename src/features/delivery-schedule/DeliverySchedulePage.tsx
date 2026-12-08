@@ -34,6 +34,7 @@ import {
   businessToday,
   formatDay,
   groupByDeliveryDay,
+  groupByDeliveryPerson,
   notesWaitingForRunSheet,
   runStatusLabel,
   runStatusTone,
@@ -79,7 +80,7 @@ export function DeliverySchedulePage() {
         description={
           godownInbox
             ? "Run sheets from the Office Manager, one per delivery person. Check and pack them the day before, then hand the goods over when the delivery person arrives."
-            : "Set each delivery note's date and delivery person, then send one run sheet per delivery person to the Godown Manager the day before delivery."
+            : "Accounts notes drop into each delivery person's route-day bucket from the shop's route. Send those run sheets to the Godown Manager the working day before delivery."
         }
       />
 
@@ -163,12 +164,17 @@ function SchedulePanel({
     <div className="grid gap-8">
       <section aria-labelledby="waiting-heading" className="grid gap-3">
         <h2 id="waiting-heading" className="text-sm font-medium">
-          Waiting for a delivery date
+          Needs a route decision
         </h2>
+        <p className="text-sm text-muted-foreground">
+          Notes land here when the shop has no route, several routes with different delivery
+          people, or its route list has no delivery person yet. Map route lists first, or set the
+          date by hand.
+        </p>
         {waiting.length === 0 ? (
           <EmptyState
             title="Nothing waiting"
-            description="Delivery notes sent by Accounts appear here until you give them a delivery date."
+            description="Notes with a clear shop route are bucketed automatically when Accounts sends them."
           />
         ) : (
           <ul className="grid gap-2">
@@ -187,71 +193,98 @@ function SchedulePanel({
 
       <section aria-labelledby="scheduled-heading" className="grid gap-4">
         <h2 id="scheduled-heading" className="text-sm font-medium">
-          Scheduled
+          Route-day buckets
         </h2>
         {days.length === 0 ? (
           <EmptyState
-            title="Nothing scheduled"
-            description="Once a delivery note has a date, it is listed here under its delivery day."
+            title="No buckets yet"
+            description="When Accounts sends a note for a shop on a route, it appears here under that delivery day and delivery person."
           />
         ) : (
           days.map((day) => {
             const unbuilt = notesWaitingForRunSheet(day.rows)
             const sendDay = sendDayFor(day.date)
+            const buckets = groupByDeliveryPerson(day.rows)
             return (
-              <div key={day.date} className="grid gap-2">
+              <div key={day.date} className="grid gap-3">
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                   <div>
                     <h3 className="font-medium">{formatDay(day.date)}</h3>
                     <p className="text-sm text-muted-foreground">
-                      {day.rows.length} {day.rows.length === 1 ? "delivery note" : "delivery notes"}
+                      {buckets.length}{" "}
+                      {buckets.length === 1 ? "delivery person" : "delivery people"} ·{" "}
+                      {day.rows.length}{" "}
+                      {day.rows.length === 1 ? "delivery note" : "delivery notes"}
                       {" · "}
                       {sendDay < today
                         ? "send run sheets today"
                         : `send run sheets ${formatDay(sendDay)}`}
                     </p>
                   </div>
-                  {canManage && day.date >= today ? (
+                  {/* Auto-bucket already creates draft sheets; Build only catches anything left off. */}
+                  {canManage && day.date >= today && unbuilt > 0 ? (
                     <Button
-                      variant={unbuilt > 0 ? "default" : "outline"}
-                      disabled={build.isPending || unbuilt === 0}
+                      disabled={build.isPending}
                       onClick={() => build.mutate(day.date)}
                     >
-                      {unbuilt > 0
-                        ? `Build run sheets (${unbuilt} to add)`
-                        : "Run sheets built"}
+                      Add {unbuilt} to run sheets
                     </Button>
                   ) : null}
                 </div>
-                <ul className="grid gap-2">
-                  {day.rows.map((row) => (
-                    <NoteCard key={row.delivery_note_id} row={row}>
-                      <div className="flex flex-wrap items-center gap-2">
-                        {row.run_id ? (
-                          <Link
-                            to={`/delivery-plan/runs/${row.run_id}`}
-                            className="text-sm font-medium underline-offset-2 hover:underline"
-                          >
-                            {row.run_number}
-                          </Link>
-                        ) : (
-                          <StatusBadge tone="neutral">No run sheet yet</StatusBadge>
-                        )}
-                        {row.run_status ? (
-                          <StatusBadge tone={runStatusTone(row.run_status)}>
-                            {runStatusLabel(row.run_status)}
-                          </StatusBadge>
-                        ) : null}
-                        {/* Once the sheet is with the Godown Manager the note can no longer move. */}
-                        {canSchedule && (!row.run_status || row.run_status === "draft") ? (
-                          <Button variant="outline" onClick={() => setEditing(row)}>
-                            Change
-                          </Button>
-                        ) : null}
+                <div className="grid gap-3">
+                  {buckets.map((bucket) => {
+                    const runLink = bucket.rows.find((row) => row.run_id)
+                    return (
+                      <div
+                        key={`${day.date}-${bucket.personId ?? "none"}`}
+                        className="grid gap-2 rounded-2xl bg-muted/40 p-3 ring-1 ring-border"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <p className="font-medium">{bucket.personName}</p>
+                            <p className="text-sm text-muted-foreground">
+                              {bucket.rows.length}{" "}
+                              {bucket.rows.length === 1 ? "stop" : "stops"} ·{" "}
+                              {bucket.rows.reduce((sum, row) => sum + (row.total_cases ?? 0), 0)}{" "}
+                              cases
+                            </p>
+                          </div>
+                          {runLink?.run_id ? (
+                            <div className="flex flex-wrap items-center gap-2">
+                              <Link
+                                to={`/delivery-plan/runs/${runLink.run_id}`}
+                                className="text-sm font-medium underline-offset-2 hover:underline"
+                              >
+                                {runLink.run_number}
+                              </Link>
+                              {runLink.run_status ? (
+                                <StatusBadge tone={runStatusTone(runLink.run_status)}>
+                                  {runStatusLabel(runLink.run_status)}
+                                </StatusBadge>
+                              ) : null}
+                            </div>
+                          ) : (
+                            <StatusBadge tone="neutral">No run sheet yet</StatusBadge>
+                          )}
+                        </div>
+                        <ul className="grid gap-2">
+                          {bucket.rows.map((row) => (
+                            <NoteCard key={row.delivery_note_id} row={row}>
+                              <div className="flex flex-wrap items-center gap-2">
+                                {canSchedule &&
+                                (!row.run_status || row.run_status === "draft") ? (
+                                  <Button variant="outline" onClick={() => setEditing(row)}>
+                                    Change
+                                  </Button>
+                                ) : null}
+                              </div>
+                            </NoteCard>
+                          ))}
+                        </ul>
                       </div>
-                    </NoteCard>
-                  ))}
-                </ul>
+                    )
+                  })}
+                </div>
               </div>
             )
           })

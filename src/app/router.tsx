@@ -113,6 +113,13 @@ import {
   PurchasingApprovalsPage,
   PettyCashPage,
   RecurringCostsPage,
+  PayrollHomePage,
+  PayrollRunsPage,
+  PayrollRunDetailPage,
+  PayrollEmployeesPage,
+  PayrollEmployeePayPage,
+  PayrollQueriesPage,
+  PayrollAuditPage,
 } from "@/app/lazy-pages"
 import { RequireAnyPermission } from "@/lib/access/RequireAnyPermission"
 import { RequirePermission } from "@/lib/access/RequirePermission"
@@ -151,6 +158,10 @@ import {
   purchasingPermissions,
   recurringNavPermissions,
 } from "@/lib/purchasing/rules"
+import {
+  payrollNavPermissions,
+  payrollPermissions,
+} from "@/lib/payroll/rules"
 import { RequireAuth } from "@/lib/auth/RequireAuth"
 import { LoginPage } from "@/pages/auth/LoginPage"
 import { RouteErrorPage } from "@/pages/errors/RouteErrorPage"
@@ -841,6 +852,62 @@ export const appRouteObjects: RouteObject[] = [
               <RequireAnyPermission permissions={[...recurringNavPermissions]}>
                 <RecurringCostsPage />
               </RequireAnyPermission>
+            ),
+          },
+          {
+            path: "payroll",
+            element: (
+              <RequireAnyPermission permissions={[...payrollNavPermissions]}>
+                <PayrollHomePage />
+              </RequireAnyPermission>
+            ),
+          },
+          {
+            path: "payroll/runs",
+            element: (
+              <RequireAnyPermission permissions={[...payrollNavPermissions]}>
+                <PayrollRunsPage />
+              </RequireAnyPermission>
+            ),
+          },
+          {
+            path: "payroll/runs/:runId",
+            element: (
+              <RequireAnyPermission permissions={[...payrollNavPermissions]}>
+                <PayrollRunDetailPage />
+              </RequireAnyPermission>
+            ),
+          },
+          {
+            path: "payroll/employees",
+            element: (
+              <RequireAnyPermission permissions={[...payrollNavPermissions]}>
+                <PayrollEmployeesPage />
+              </RequireAnyPermission>
+            ),
+          },
+          {
+            path: "payroll/employees/:employeeId",
+            element: (
+              <RequireAnyPermission permissions={[...payrollNavPermissions]}>
+                <PayrollEmployeePayPage />
+              </RequireAnyPermission>
+            ),
+          },
+          {
+            path: "payroll/queries",
+            element: (
+              <RequireAnyPermission permissions={[...payrollNavPermissions]}>
+                <PayrollQueriesPage />
+              </RequireAnyPermission>
+            ),
+          },
+          {
+            path: "payroll/audit",
+            element: (
+              <RequirePermission permission={payrollPermissions.audit}>
+                <PayrollAuditPage />
+              </RequirePermission>
             ),
           },
           {

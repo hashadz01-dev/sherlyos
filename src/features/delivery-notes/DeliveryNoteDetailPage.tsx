@@ -154,7 +154,9 @@ export function DeliveryNoteDetailPage() {
     },
     onSuccess: async () => {
       setActionError(null)
-      setActionSuccess("Delivery note sent to the Office Manager.")
+      setActionSuccess(
+        "Delivery note sent to the Office Manager. It is bucketed onto the shop's route day when the route is clear.",
+      )
       setSendOpen(false)
       await refresh()
     },

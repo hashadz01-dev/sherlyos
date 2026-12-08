@@ -11,6 +11,7 @@ import {
   earliestDeliveryDay,
   formatDay,
   groupByDeliveryDay,
+  groupByDeliveryPerson,
   isIsoDay,
   isSunday,
   notesWaitingForRunSheet,
@@ -109,6 +110,30 @@ describe("grouping", () => {
 
   it("counts notes that are not on a run sheet yet", () => {
     expect(notesWaitingForRunSheet(rows)).toBe(1)
+  })
+
+  it("splits a day into delivery-person buckets", () => {
+    const buckets = groupByDeliveryPerson([
+      {
+        delivery_date: "2026-12-09",
+        delivery_person_id: "p1",
+        delivery_person_name: "Liji",
+      },
+      {
+        delivery_date: "2026-12-09",
+        delivery_person_id: "p2",
+        delivery_person_name: "Tom",
+      },
+      {
+        delivery_date: "2026-12-09",
+        delivery_person_id: "p1",
+        delivery_person_name: "Liji",
+      },
+    ])
+    expect(buckets.map((bucket) => [bucket.personName, bucket.rows.length])).toEqual([
+      ["Liji", 2],
+      ["Tom", 1],
+    ])
   })
 })
 

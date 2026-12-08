@@ -183,6 +183,37 @@ export type ScheduleDayGroup<T extends ScheduleRowLike> = {
   rows: T[]
 }
 
+/** One delivery person's bucket within a day. */
+export type SchedulePersonBucket<T extends ScheduleRowLike> = {
+  personId: string | null
+  personName: string
+  rows: T[]
+}
+
+/** Split a day's notes into the four (or fewer) delivery-person buckets. */
+export function groupByDeliveryPerson<
+  T extends ScheduleRowLike & {
+    delivery_person_name?: string | null
+  },
+>(rows: readonly T[]): SchedulePersonBucket<T>[] {
+  const byPerson = new Map<string, SchedulePersonBucket<T>>()
+  for (const row of rows) {
+    const key = row.delivery_person_id ?? ""
+    const existing = byPerson.get(key)
+    if (existing) existing.rows.push(row)
+    else {
+      byPerson.set(key, {
+        personId: row.delivery_person_id,
+        personName: row.delivery_person_name?.trim() || "Unassigned",
+        rows: [row],
+      })
+    }
+  }
+  return [...byPerson.values()].sort((left, right) =>
+    left.personName.localeCompare(right.personName),
+  )
+}
+
 /** Notes still waiting for a date. */
 export function unscheduledRows<T extends ScheduleRowLike>(rows: readonly T[]): T[] {
   return rows.filter((row) => !row.delivery_date)

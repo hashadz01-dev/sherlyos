@@ -565,3 +565,38 @@ export const EmailDetailPage = lazy(() =>
     default: m.EmailDetailPage,
   })),
 )
+export const PayrollHomePage = lazy(() =>
+  import("@/features/payroll/PayrollHomePage").then((m) => ({
+    default: m.PayrollHomePage,
+  })),
+)
+export const PayrollRunsPage = lazy(() =>
+  import("@/features/payroll/PayrollRunsPage").then((m) => ({
+    default: m.PayrollRunsPage,
+  })),
+)
+export const PayrollRunDetailPage = lazy(() =>
+  import("@/features/payroll/PayrollRunDetailPage").then((m) => ({
+    default: m.PayrollRunDetailPage,
+  })),
+)
+export const PayrollEmployeesPage = lazy(() =>
+  import("@/features/payroll/PayrollEmployeesPage").then((m) => ({
+    default: m.PayrollEmployeesPage,
+  })),
+)
+export const PayrollEmployeePayPage = lazy(() =>
+  import("@/features/payroll/PayrollEmployeePayPage").then((m) => ({
+    default: m.PayrollEmployeePayPage,
+  })),
+)
+export const PayrollQueriesPage = lazy(() =>
+  import("@/features/payroll/PayrollQueriesPage").then((m) => ({
+    default: m.PayrollQueriesPage,
+  })),
+)
+export const PayrollAuditPage = lazy(() =>
+  import("@/features/payroll/PayrollAuditPage").then((m) => ({
+    default: m.PayrollAuditPage,
+  })),
+)

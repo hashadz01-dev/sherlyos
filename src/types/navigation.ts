@@ -3,6 +3,7 @@ import type { LucideIcon } from "lucide-react"
 export type NavGroup =
   | "Operations"
   | "Purchasing & Cost"
+  | "Payroll"
   | "Stock"
   | "Master data"
   | "Reports"

@@ -172,7 +172,8 @@ main .overflow-x-auto {
 }
 
 /* Logo blues: light sky at the top, deep Sherly's blue at the sign-out edge. */
-.sidebar-shell {
+.sidebar-shell,
+.brand-board {
   --sidebar-accent-bar: #9ad8ff;
   background: linear-gradient(
     180deg,
@@ -186,25 +187,46 @@ main .overflow-x-auto {
   );
 }
 
-.sidebar-shell input {
+/* Soft wash of the sidebar blues — same family, much lower opacity for content boards. */
+.brand-board-pale {
+  --sidebar-accent-bar: #7eb8e8;
+  background:
+    linear-gradient(
+      180deg,
+      rgba(58, 164, 234, 0.18) 0%,
+      rgba(29, 134, 214, 0.14) 28%,
+      rgba(14, 111, 196, 0.12) 58%,
+      rgba(10, 92, 176, 0.1) 100%
+    ),
+    #f7fbff;
+}
+
+.sidebar-shell input,
+.brand-board input,
+.brand-board select {
   color-scheme: dark;
 }
 
 /* Thin thumb so a long menu can scroll without a heavy scrollbar. */
-.sidebar-scroll {
+.sidebar-scroll,
+.brand-board-scroll {
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.35) transparent;
 }
 
-.sidebar-scroll::-webkit-scrollbar {
+.sidebar-scroll::-webkit-scrollbar,
+.brand-board-scroll::-webkit-scrollbar {
   width: 8px;
+  height: 8px;
 }
 
-.sidebar-scroll::-webkit-scrollbar-track {
+.sidebar-scroll::-webkit-scrollbar-track,
+.brand-board-scroll::-webkit-scrollbar-track {
   background: transparent;
 }
 
-.sidebar-scroll::-webkit-scrollbar-thumb {
+.sidebar-scroll::-webkit-scrollbar-thumb,
+.brand-board-scroll::-webkit-scrollbar-thumb {
   border: 2px solid transparent;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.28);

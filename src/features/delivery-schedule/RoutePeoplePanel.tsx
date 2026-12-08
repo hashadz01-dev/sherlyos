@@ -61,8 +61,10 @@ export function RoutePeoplePanel({ canEdit }: { canEdit: boolean }) {
   return (
     <div className="grid gap-3">
       <p className="text-sm text-muted-foreground">
-        The delivery person set here is filled in when you schedule a delivery note on one of
-        these route lists. You can still change it on each note.
+        Set who carries each route list (Tom, Liji, Mahin Manoj, Arun). When Accounts sends a
+        delivery note, that person and the shop's next route day fill in automatically and the
+        note joins that day's draft run sheet. Waiting notes for this list are filled when you
+        save. You can still change the person on any note.
       </p>
       {people.error ? (
         <p role="alert" className="text-sm text-destructive">

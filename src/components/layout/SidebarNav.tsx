@@ -3,6 +3,7 @@ import { NavLink, useLocation } from "react-router"
 import {
   Building2,
   ChevronRight,
+  Landmark,
   LayoutDashboard,
   Library,
   Package,
@@ -25,6 +26,7 @@ import type { NavGroup } from "@/types/navigation"
 const groupIcons: Record<NavGroup, LucideIcon> = {
   Operations: LayoutDashboard,
   "Purchasing & Cost": Wallet,
+  Payroll: Landmark,
   Stock: Package,
   "Master data": Library,
   Reports: ChartColumn,

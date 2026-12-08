@@ -210,11 +210,13 @@ beforeEach(() => {
 describe("Office Manager delivery plan", () => {
   it("lists notes waiting for a date apart from scheduled ones", async () => {
     renderAt("/delivery-plan")
-    expect(await screen.findByText("Waiting for a delivery date")).toBeInTheDocument()
+    expect(await screen.findByText("Needs a route decision")).toBeInTheDocument()
     expect(screen.getByText("DN-1")).toBeInTheDocument()
     expect(screen.getByText("DN-2")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Set delivery date" })).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: /Build run sheets \(1 to add\)/ })).toBeInTheDocument()
+    // DN-2 is already scheduled; its person bucket should show under Route-day buckets.
+    expect(screen.getByText("Route-day buckets")).toBeInTheDocument()
+    expect(screen.getByText("Liji")).toBeInTheDocument()
   })
 
   it("pre-fills the delivery date and person from the shop's route and saves them", async () => {
@@ -263,7 +265,7 @@ describe("Office Manager delivery plan", () => {
     api.buildDeliveryRuns.mockResolvedValue({ run_ids: ["run-1"], added: 1 })
     renderAt("/delivery-plan")
     const user = userEvent.setup()
-    await user.click(await screen.findByRole("button", { name: /Build run sheets/ }))
+    await user.click(await screen.findByRole("button", { name: /Add 1 to run sheets/ }))
     await waitFor(() => expect(api.buildDeliveryRuns).toHaveBeenCalledWith(DAY))
   })
 

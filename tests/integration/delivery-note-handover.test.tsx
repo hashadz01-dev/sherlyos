@@ -42,6 +42,8 @@ vi.mock("@/lib/delivery-notes/api", () => ({
   listDeliveryNotes: (...args: unknown[]) => dnApi.listDeliveryNotes(...args),
   listVerifiedOrdersWithoutDn: () => dnApi.listVerifiedOrdersWithoutDn(),
   createDeliveryNote: (...args: unknown[]) => dnApi.createDeliveryNote(...args),
+  // The one-click create button builds its idempotency key while rendering.
+  deliveryNoteIdempotencyKey: (prefix: string) => `${prefix}-test-key`,
 }))
 
 vi.mock("@/lib/orders/api", () => ({
@@ -157,10 +159,36 @@ describe("DN waiting queue states", () => {
     expect(screen.getAllByText(/Haritha Thevara/).length).toBeGreaterThan(0)
     expect(screen.getAllByText(/Godown 1/).length).toBeGreaterThan(0)
     expect(await screen.findByText("2")).toBeInTheDocument()
-    expect(screen.getByRole("link", { name: "Create Delivery Note" })).toHaveAttribute(
-      "href",
-      "/deliveries/new?orderId=ord-1",
-    )
+    // One-click action: a button, not a link to an intermediate confirm page.
+    expect(screen.getByRole("button", { name: "Create Delivery Note" })).toBeEnabled()
+    expect(screen.queryByRole("link", { name: "Create Delivery Note" })).not.toBeInTheDocument()
+  })
+
+  it("creates the note in one click and opens it without an intermediate page", async () => {
+    const user = userEvent.setup()
+    dnApi.listVerifiedOrdersWithoutDn.mockResolvedValue([verifiedOrder])
+    dnApi.createDeliveryNote.mockResolvedValue({ delivery_note: { id: "note-1" } })
+    const router = renderPath("/deliveries")
+
+    await user.click(await screen.findByRole("button", { name: "Create Delivery Note" }))
+
+    // Created once for this order, using the stable idempotency key.
+    expect(dnApi.createDeliveryNote).toHaveBeenCalledTimes(1)
+    expect(dnApi.createDeliveryNote).toHaveBeenCalledWith("ord-1", "dn-create-test-key")
+    expect(await screen.findByText("Delivery note detail")).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe("/deliveries/note-1")
+  })
+
+  it("shows the server message and stays put when creation is refused", async () => {
+    const user = userEvent.setup()
+    dnApi.listVerifiedOrdersWithoutDn.mockResolvedValue([verifiedOrder])
+    dnApi.createDeliveryNote.mockRejectedValue(new Error("order already has an active delivery note"))
+    const router = renderPath("/deliveries")
+
+    await user.click(await screen.findByRole("button", { name: "Create Delivery Note" }))
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("already has an active delivery note")
+    expect(router.state.location.pathname).toBe("/deliveries")
   })
 
   it("treats an empty queue as empty when Accounts has company-wide godown access", async () => {

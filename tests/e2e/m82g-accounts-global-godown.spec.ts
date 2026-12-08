@@ -169,11 +169,10 @@ test("ACC-06/17 unassigned Accounts sees the verified delivery-note queue", asyn
   await expect(page.getByText("No godown assignment")).toHaveCount(0)
   await expect(page.getByText(fixture.orderNumber, { exact: true })).toBeVisible({ timeout: 20_000 })
   await page.goto(`/orders/verification/${fixture.orderId}`)
-  await expect(page.getByRole("link", { name: "Create delivery note" })).toBeVisible({
+  // One-click action: the verified order offers a Create button directly, no confirm page.
+  await expect(page.getByRole("button", { name: "Create delivery note" })).toBeVisible({
     timeout: 20_000,
   })
-  await page.getByRole("link", { name: "Create delivery note" }).click()
-  await expect(page.getByLabel("Verified order")).toHaveValue(fixture.orderId, { timeout: 20_000 })
   await expect(page.getByRole("button", { name: "Create delivery note" })).toBeEnabled()
   await logout(page)
 })

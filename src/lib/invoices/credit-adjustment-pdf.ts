@@ -6,6 +6,7 @@
 import { jsPDF } from "jspdf"
 import autoTable from "jspdf-autotable"
 import type { CreditAdjustmentDetail } from "@/lib/invoices/api"
+import { formatIst } from "@/lib/datetime/ist"
 import {
   CREDIT_ADJUSTMENT_WATERMARK,
   creditAdjustmentStatusLabel,
@@ -47,9 +48,8 @@ export function creditAdjustmentPdfFilename(row: CreditAdjustmentDetail) {
 export function buildCreditAdjustmentPdf(row: CreditAdjustmentDetail): Uint8Array {
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" })
   const pageWidth = doc.internal.pageSize.getWidth()
-  const generated = row.generated_at
-    ? `${String(row.generated_at).replace("T", " ").slice(0, 19)} UTC`
-    : "—"
+  // Generated time shown in IST, matching the rest of the staff-facing screens.
+  const generated = formatIst(row.generated_at)
   let tableEndY = 40
 
   const paintChrome = (page: number) => {

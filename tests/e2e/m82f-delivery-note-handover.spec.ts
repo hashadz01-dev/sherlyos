@@ -236,7 +236,8 @@ test("DN-01 verified order appears in the waiting queue", async ({ page }) => {
   })
   await expect(page.getByText(fixture.openOrderNumber, { exact: true })).toBeVisible()
   await expect(page.getByText(fixture.godownName).first()).toBeVisible()
-  await expect(page.getByRole("link", { name: "Create Delivery Note" }).first()).toBeVisible()
+  // One-click action: a button that creates the note and opens it.
+  await expect(page.getByRole("button", { name: "Create Delivery Note" }).first()).toBeVisible()
   await logout(page)
 })
 
@@ -310,14 +311,12 @@ test("DN-07 salesperson and store keeper cannot create", async ({ page }) => {
 test("DN-08 valid creation links the draft to the selected order", async ({ page }) => {
   await login(page, fixture.emails.accounts)
   await page.goto(`/orders/verification/${fixture.openOrderId}`)
-  await expect(page.getByRole("link", { name: "Create delivery note" })).toBeVisible({ timeout: 20_000 })
-  await page.getByRole("link", { name: "Create delivery note" }).click()
-  await expect(page).toHaveURL(new RegExp(`/deliveries/new\\?orderId=${fixture.openOrderId}`))
-  await expect(page.getByLabel("Verified order")).toHaveValue(fixture.openOrderId)
+  await expect(page.getByRole("button", { name: "Create delivery note" })).toBeVisible({ timeout: 20_000 })
+  // One click creates and generates the note, then opens it with no confirm page between.
   await page.getByRole("button", { name: "Create delivery note" }).click()
   await expect(page).toHaveURL(/\/deliveries\/[0-9a-f-]{36}/i, { timeout: 20_000 })
   await expect(page.getByText(fixture.openOrderNumber).first()).toBeVisible()
-  await expect(page.getByText("draft", { exact: true }).first()).toBeVisible()
+  await expect(page.getByText("Ready", { exact: true }).first()).toBeVisible()
   await logout(page)
 })
 
@@ -342,7 +341,7 @@ test("DN-12 unassigned Accounts sees company-wide verified orders", async ({ pag
     timeout: 20_000,
   })
   await page.goto(`/orders/verification/${fixture.altOrderId}`)
-  await expect(page.getByRole("link", { name: "Create delivery note" })).toBeVisible({
+  await expect(page.getByRole("button", { name: "Create delivery note" })).toBeVisible({
     timeout: 20_000,
   })
   await logout(page)

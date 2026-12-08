@@ -8,7 +8,7 @@ import { ReportSelect } from "@/features/reports/ReportControls"
 import { ReportLinks } from "@/features/reports/ReportLinks"
 import { ReportTable } from "@/features/reports/ReportTable"
 import { useReportBranchFilter } from "@/features/reports/use-report-branch-filter"
-import { formatUtc } from "@/lib/reports/format"
+import { formatIst } from "@/lib/datetime/ist"
 import { useAuth } from "@/hooks/use-auth"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { listOrderPickingReport, reportKeys } from "@/lib/reports/api"
@@ -123,7 +123,7 @@ export function OrderPickingReportPage() {
         </ReportTable>
       ) : null}
       {report.data?.rows[0] ? (
-        <p className="mt-2 text-xs text-muted-foreground">Created {formatUtc(report.data.rows[0].created_at)} UTC.</p>
+        <p className="mt-2 text-xs text-muted-foreground">Created {formatIst(report.data.rows[0].created_at)}.</p>
       ) : null}
     </section>
   )

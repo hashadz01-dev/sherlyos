@@ -1,0 +1,4 @@
+.env
+node_modules/
+# Raw device responses and logs contain employee attendance data
+logs/

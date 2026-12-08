@@ -31,6 +31,8 @@ import {
   Wallet,
   Banknote,
   CalendarClock,
+  CalendarDays,
+  Fingerprint,
   Ticket,
   Landmark,
   FileSearch,
@@ -71,6 +73,55 @@ export const navigationItems: AppNavItem[] = [
     group: "Operations",
     icon: LayoutDashboard,
     end: true,
+  },
+  // ALM: punch-based attendance. Leave and corrections stay empty until their data exists.
+  {
+    to: "/alm",
+    label: "ALM overview",
+    title: "ALM",
+    description:
+      "Attendance and leave management. Punch attendance and the daily register are live.",
+    group: "ALM",
+    icon: Fingerprint,
+    end: true,
+    permission: "attendance.read",
+  },
+  {
+    to: "/alm/punch-attendance",
+    label: "Punch attendance",
+    title: "Punch attendance",
+    description:
+      "Sync punches from the eTimeTrack devices and map device user IDs to employees.",
+    group: "ALM",
+    icon: Fingerprint,
+    permission: "attendance.read",
+  },
+  {
+    to: "/alm/daily-register",
+    label: "Daily register",
+    title: "Daily register",
+    description: "In and out punches for mapped employees on one IST day.",
+    group: "ALM",
+    icon: CalendarDays,
+    permission: "attendance.read",
+  },
+  {
+    to: "/alm/leave",
+    label: "Leave and LOP",
+    title: "Leave and LOP",
+    description: "Leave balances and loss-of-pay days. Not built yet.",
+    group: "ALM",
+    icon: CalendarClock,
+    permission: "attendance.read",
+  },
+  {
+    to: "/alm/corrections",
+    label: "Attendance corrections",
+    title: "Attendance corrections",
+    description: "Audit trail of manual attendance changes. Not built yet.",
+    group: "ALM",
+    icon: ScrollText,
+    permission: "attendance.read",
   },
   {
     to: "/emails",
@@ -616,6 +667,7 @@ export const navigationItems: AppNavItem[] = [
 
 export const navigationGroups: NavGroup[] = [
   "Operations",
+  "ALM",
   PURCHASING_GROUP,
   PAYROLL_GROUP,
   "Stock",

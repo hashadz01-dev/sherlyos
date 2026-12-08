@@ -5,6 +5,8 @@ import { LoadingBlock } from "@/components/shared/LoadingState"
 import { PageHeader } from "@/components/shared/PageHeader"
 import { loadWeightLabel } from "@/lib/products/weight"
 import { StatusBadge } from "@/components/shared/StatusBadge"
+import { CreateDeliveryNoteButton } from "@/features/delivery-notes/CreateDeliveryNoteButton"
+import { HoldReasonCallout } from "@/features/orders/HoldReasonCallout"
 import { Button } from "@/components/ui/button"
 import { OrderVoiceNoteField } from "@/features/orders/components/OrderVoiceNoteField"
 import { OrderVoiceNotePlayer } from "@/features/orders/components/OrderVoiceNotePlayer"
@@ -398,7 +400,6 @@ function OrderRecordPage({ mode }: { mode: OrderWorkflowMode }) {
                 {order.fulfilment_status.replace("_", " ")}
               </StatusBadge>
             ) : null}
-            <p className="text-sm text-muted-foreground">Version {order.version}</p>
           </div>
           {/* Durable status callout from server status — survives Back and reopen. */}
           {order.status === "submitted" ? (
@@ -411,6 +412,8 @@ function OrderRecordPage({ mode }: { mode: OrderWorkflowMode }) {
               Accounts will review packing-eligible ATP next. Stock is not reserved yet.
             </p>
           ) : null}
+          {/* Why Accounts held the order. Shown to Accounts and to the salesperson who must fix it. */}
+          <HoldReasonCallout order={order} events={detail.data?.events ?? []} />
           {verificationGate && verificationGate.kind === "not_authorized" ? (
             <p
               role="status"
@@ -699,11 +702,8 @@ function OrderRecordPage({ mode }: { mode: OrderWorkflowMode }) {
               </p>
             ) : null}
 
-            {canCreateDeliveryNote ? (
-              <Button asChild className="w-full sm:w-auto">
-                <Link to={`/deliveries/new?orderId=${order.id}`}>Create delivery note</Link>
-              </Button>
-            ) : null}
+            {/* One click: creates the note and opens it, no intermediate confirm page. */}
+            {canCreateDeliveryNote ? <CreateDeliveryNoteButton orderId={order.id} /> : null}
 
             {canSubmit ? (
               <Button onClick={() => submit.mutate()} disabled={pending}>

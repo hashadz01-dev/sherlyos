@@ -11,11 +11,7 @@ export function utcDayEndExclusive(date: string) {
   return next.toISOString()
 }
 
-export function formatUtc(value: string | null | undefined) {
-  if (!value) return "—"
-  return new Intl.DateTimeFormat("en-GB", {
-    timeZone: "UTC",
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date(value))
-}
+/**
+ * Timestamp display moved to IST. Use formatIst from lib/datetime/ist.ts.
+ * Date filter helpers above stay on UTC day boundaries.
+ */

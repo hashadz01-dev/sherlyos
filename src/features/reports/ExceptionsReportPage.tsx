@@ -8,7 +8,7 @@ import { BranchFilterNote, ReportBranchSelect } from "@/features/reports/BranchF
 import { ReportLinks } from "@/features/reports/ReportLinks"
 import { ReportTable } from "@/features/reports/ReportTable"
 import { useReportBranchFilter } from "@/features/reports/use-report-branch-filter"
-import { formatUtc } from "@/lib/reports/format"
+import { formatIst } from "@/lib/datetime/ist"
 import { useAuth } from "@/hooks/use-auth"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { listOperationsExceptions, reportKeys } from "@/lib/reports/api"
@@ -81,7 +81,7 @@ export function ExceptionsReportPage() {
                 </Link>
               </td>
               <td className="px-4 py-3">{row.detail ?? "—"}</td>
-              <td className="px-4 py-3">{formatUtc(row.occurred_at)}</td>
+              <td className="px-4 py-3">{formatIst(row.occurred_at)}</td>
             </tr>
           ))}
         </ReportTable>

@@ -600,3 +600,29 @@ export const PayrollAuditPage = lazy(() =>
     default: m.PayrollAuditPage,
   })),
 )
+// ALM: punch-based attendance screens
+export const AlmHubPage = lazy(() =>
+  import("@/features/alm/AlmHubPage").then((m) => ({
+    default: m.AlmHubPage,
+  })),
+)
+export const PunchAttendancePage = lazy(() =>
+  import("@/features/alm/PunchAttendancePage").then((m) => ({
+    default: m.PunchAttendancePage,
+  })),
+)
+export const DailyRegisterPage = lazy(() =>
+  import("@/features/alm/DailyRegisterPage").then((m) => ({
+    default: m.DailyRegisterPage,
+  })),
+)
+export const LeaveAndLopPage = lazy(() =>
+  import("@/features/alm/AlmPlaceholderPages").then((m) => ({
+    default: m.LeaveAndLopPage,
+  })),
+)
+export const AttendanceCorrectionsPage = lazy(() =>
+  import("@/features/alm/AlmPlaceholderPages").then((m) => ({
+    default: m.AttendanceCorrectionsPage,
+  })),
+)

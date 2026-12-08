@@ -5,7 +5,7 @@ import { EmptyState } from "@/components/shared/EmptyState"
 import { LoadingBlock } from "@/components/shared/LoadingState"
 import { PageHeader } from "@/components/shared/PageHeader"
 import { StatusBadge, type StatusTone } from "@/components/shared/StatusBadge"
-import { Button } from "@/components/ui/button"
+import { CreateDeliveryNoteButton } from "@/features/delivery-notes/CreateDeliveryNoteButton"
 import { FilterSelect, FilterToolbar, SearchField } from "@/features/masters/MasterControls"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { useAccess } from "@/lib/access/use-access"
@@ -189,9 +189,8 @@ export function DeliveriesPage() {
                         </div>
                       </dl>
                     </div>
-                    <Button asChild className="w-full sm:w-auto">
-                      <Link to={`/deliveries/new?orderId=${order.id}`}>Create Delivery Note</Link>
-                    </Button>
+                    {/* One click: creates the note and opens it, no intermediate confirm page. */}
+                    <CreateDeliveryNoteButton orderId={order.id} label="Create Delivery Note" />
                   </li>
                 )
               })}

@@ -33,6 +33,7 @@ import {
   verificationStatusTone,
   type OrderWorkflowMode,
 } from "@/lib/orders/verification"
+import { formatIstDate } from "@/lib/datetime/ist"
 
 function OrdersQueue({ mode }: { mode: OrderWorkflowMode }) {
   const isVerification = mode === "verification"
@@ -196,7 +197,7 @@ function OrdersQueue({ mode }: { mode: OrderWorkflowMode }) {
                           </dl>
                         ) : (
                           <p className="mt-3 text-sm text-muted-foreground">
-                            {orderSourcePersonLabel(row)} · {row.created_at.slice(0, 10)}
+                            {orderSourcePersonLabel(row)} · {formatIstDate(row.created_at)}
                             {cases != null ? ` · ${cases} cases` : null}
                             {actorLine ? (
                               <>

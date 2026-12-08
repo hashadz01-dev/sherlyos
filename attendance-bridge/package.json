@@ -1,0 +1,19 @@
+{
+  "name": "sherlyos-attendance-bridge",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "description": "Pulls punch logs from eTimeTrack Lite (eSSL) through its Web API and writes them to Supabase.",
+  "engines": {
+    "node": ">=18.17"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "sync-once": "node src/index.js --once"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.117.3",
+    "dotenv": "^16.4.5",
+    "winston": "^3.17.0"
+  }
+}

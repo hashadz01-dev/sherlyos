@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router"
 import { LoadingBlock } from "@/components/shared/LoadingState"
 import { PageHeader } from "@/components/shared/PageHeader"
 import { Button } from "@/components/ui/button"
+import { HoldReasonCallout } from "@/features/orders/HoldReasonCallout"
 import { OrderForm, type OrderFormValues } from "@/features/orders/OrderForm"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { useAccess } from "@/lib/access/use-access"
@@ -175,6 +176,10 @@ export function EditOrderPage() {
         <p role="alert" className="text-sm text-destructive">
           Only the creator can edit a draft or held order.
         </p>
+      ) : null}
+      {/* Show the hold reason while the creator corrects a held order. */}
+      {editable && detail.data ? (
+        <HoldReasonCallout order={detail.data.order} events={detail.data.events} className="mb-4" />
       ) : null}
       {editable && detail.data && shops.data ? (
         <OrderForm

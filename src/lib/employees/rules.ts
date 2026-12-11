@@ -48,7 +48,35 @@ const DESIGNATION_ALIASES: Record<string, string> = {
   packer: "Packing",
   admin: "Admin",
   accounts: "Accounts",
+  // Non-punching principal; linked for leave apply only, excluded from ALM punch KPIs
+  owner: "Owner",
 }
+
+/** Designations that do not punch and are excluded from attendance headcount. */
+export const ATTENDANCE_EXEMPT_DESIGNATIONS = new Set(["Owner"])
+
+/** True when this designation is Owner (or another non-punching principal). */
+export function isAttendanceExemptDesignation(
+  designation: string | null | undefined,
+): boolean {
+  if (!designation) return false
+  return ATTENDANCE_EXEMPT_DESIGNATIONS.has(designation.trim())
+}
+
+/** Suggested designations for the employee form (includes Owner). */
+export const SUGGESTED_DESIGNATIONS = [
+  "Owner",
+  "Assist. Manager",
+  "Senior Accountant",
+  "Accountant",
+  "Accounts Assistant",
+  "Sales Executive",
+  "Store Keeper",
+  "Godown Manager",
+  "Driver",
+  "Helper",
+  "Office staff",
+] as const
 
 export function normalizeDesignation(raw: string | null | undefined): {
   designation: string
@@ -108,6 +136,24 @@ export function parseTimeToMinutes(value: string): number | null {
   const minutes = Number(match[2])
   if (hours > 23 || minutes > 59) return null
   return hours * 60 + minutes
+}
+
+/**
+ * Display a DB/time-input value as 12-hour clock text (e.g. "9 AM", "5:30 PM").
+ * Minutes are omitted when they are zero so Standard shifts read as "9 AM – 5 PM".
+ * @param value - HH:MM or HH:MM:SS
+ * @returns Formatted label, or the original string when parsing fails
+ */
+export function formatShiftClockTime(value: string): string {
+  const match = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(value.trim())
+  if (!match) return value
+  const hours24 = Number(match[1])
+  const minutes = Number(match[2])
+  if (hours24 > 23 || minutes > 59) return value
+  const suffix = hours24 >= 12 ? "PM" : "AM"
+  const hours12 = hours24 % 12 === 0 ? 12 : hours24 % 12
+  if (minutes === 0) return `${hours12} ${suffix}`
+  return `${hours12}:${String(minutes).padStart(2, "0")} ${suffix}`
 }
 
 /** True when another employee already owns this code (case-insensitive). */

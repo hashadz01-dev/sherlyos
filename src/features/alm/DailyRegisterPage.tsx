@@ -1,6 +1,6 @@
 /**
  * ALM daily register: one row per mapped employee for a chosen IST day, with the first (in)
- * and last (out) punch. Only mapped device users appear; the rest are listed on Punch attendance.
+ * and last (out) punch. Only mapped device users appear; the rest are listed on Attendance mapping.
  */
 import { useMemo, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
@@ -91,7 +91,7 @@ export function DailyRegisterPage() {
           <EmptyState
             icon={CalendarDays}
             title="No mapped punches on this day"
-            description="Punches show here once their device user ID is mapped to an employee on the Punch attendance screen."
+            description="Punches show here once their device user ID is mapped to an employee on the Attendance mapping screen."
           />
         </div>
       ) : (

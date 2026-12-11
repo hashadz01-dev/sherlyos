@@ -69,7 +69,6 @@ export function PayrollEmployeePayPage() {
   const [hra, setHra] = useState("")
   const [travel, setTravel] = useState("")
   const [food, setFood] = useState("")
-  const [effectiveFrom, setEffectiveFrom] = useState(todayIso())
   const [advanceAmount, setAdvanceAmount] = useState("")
   const [advanceNote, setAdvanceNote] = useState("")
 
@@ -89,10 +88,11 @@ export function PayrollEmployeePayPage() {
   )
 
   const savePay = useMutation({
+    // effective_from is required by the RPC — use today; no date picker in the UI
     mutationFn: () =>
       upsertEmployeePay({
         employeeId,
-        effectiveFrom,
+        effectiveFrom: todayIso(),
         basic: Number(basic || 0),
         da: Number(da || 0),
         hra: Number(hra || 0),
@@ -168,10 +168,9 @@ export function PayrollEmployeePayPage() {
         <div className="rounded-2xl bg-white p-4 ring-1 ring-slate-200/80">
           <h2 className="font-semibold text-navy">Pay package</h2>
           <p className="mt-1 text-sm text-slate-500">
-            Effective-dated basic components. Manual run variables stay on the open run.
+            Basic pay components. Manual run variables stay on the open run.
           </p>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            <Field label="Effective from" value={effectiveFrom} onChange={setEffectiveFrom} type="date" disabled={!canManage} />
             <Field label="Basic" value={basic} onChange={setBasic} disabled={!canManage} />
             <Field label="DA" value={da} onChange={setDa} disabled={!canManage} />
             <Field label="HRA" value={hra} onChange={setHra} disabled={!canManage} />

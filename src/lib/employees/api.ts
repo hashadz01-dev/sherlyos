@@ -29,7 +29,6 @@ export type EmployeeDirectoryRow = {
   full_name: string
   designation: string
   designation_source: string | null
-  department: string | null
   employment_type: EmploymentType | string
   status: EmployeeStatus | string
   phone: string | null
@@ -61,7 +60,6 @@ export type EmployeeRecord = {
   full_name: string
   designation: string
   designation_source: string | null
-  department: string | null
   employment_type: string
   status: string
   date_of_birth: string | null
@@ -163,9 +161,10 @@ export async function listEmployeeDirectory(): Promise<EmployeeDirectoryRow[]> {
       supabase
         .from("employees")
         .select(
-          "id, employee_code, full_name, designation, designation_source, department, employment_type, status, phone, email, branch_id, auth_user_id, date_of_joining, branches(id, code, name)",
+          "id, employee_code, full_name, designation, designation_source, employment_type, status, phone, email, branch_id, auth_user_id, date_of_joining, branches(id, code, name)",
         )
-        .order("full_name")
+        // Directory shows EMP-0001… in code order (not A–Z by name)
+        .order("employee_code")
         .order("id")
         .range(from, to),
     )
@@ -183,7 +182,6 @@ export async function listEmployeeDirectory(): Promise<EmployeeDirectoryRow[]> {
         full_name: String(safe.full_name),
         designation: String(safe.designation),
         designation_source: (safe.designation_source as string | null) ?? null,
-        department: (safe.department as string | null) ?? null,
         employment_type: String(safe.employment_type ?? "permanent"),
         status: String(safe.status ?? "active"),
         phone: (safe.phone as string | null) ?? null,
@@ -209,7 +207,7 @@ export async function getEmployeeProfile(
   const { data, error } = await supabase
     .from("employees")
     .select(
-      "id, employee_code, full_name, designation, designation_source, department, employment_type, status, date_of_birth, gender, phone, email, address, emergency_contact_name, emergency_contact_phone, branch_id, work_location, reporting_manager_employee_id, date_of_joining, date_of_exit, employment_notes, photo_path, auth_user_id, created_at, updated_at, branches(id, code, name)",
+      "id, employee_code, full_name, designation, designation_source, employment_type, status, date_of_birth, gender, phone, email, address, emergency_contact_name, emergency_contact_phone, branch_id, work_location, reporting_manager_employee_id, date_of_joining, date_of_exit, employment_notes, photo_path, auth_user_id, created_at, updated_at, branches(id, code, name)",
     )
     .eq("id", employeeId)
     .maybeSingle()
@@ -272,7 +270,6 @@ export async function getEmployeeProfile(
       full_name: employee.full_name,
       designation: employee.designation,
       designation_source: employee.designation_source,
-      department: employee.department,
       employment_type: employee.employment_type,
       status: employee.status,
       date_of_birth: employee.date_of_birth,
@@ -304,7 +301,6 @@ export type CreateEmployeeInput = {
   full_name: string
   designation: string
   designation_source?: string | null
-  department?: string | null
   employment_type?: string
   phone?: string | null
   email?: string | null
@@ -331,7 +327,8 @@ export async function createEmployeeRecord(input: CreateEmployeeInput) {
     p_full_name: input.full_name,
     p_designation: input.designation,
     p_designation_source: input.designation_source ?? null,
-    p_department: input.department ?? null,
+    // Department was college-only; godown HR does not collect it.
+    p_department: null,
     p_employment_type: input.employment_type ?? "permanent",
     p_phone: input.phone ?? null,
     p_email: input.email ?? null,
@@ -357,7 +354,6 @@ export type UpdateEmployeeInput = {
   employee_id: string
   full_name: string
   designation: string
-  department?: string | null
   employment_type?: string
   phone?: string | null
   email?: string | null
@@ -379,7 +375,8 @@ export async function updateEmployeeRecord(input: UpdateEmployeeInput) {
     p_employee_id: input.employee_id,
     p_full_name: input.full_name,
     p_designation: input.designation,
-    p_department: input.department ?? null,
+    // Department was college-only; godown HR does not collect it.
+    p_department: null,
     p_employment_type: input.employment_type ?? "permanent",
     p_phone: input.phone ?? null,
     p_email: input.email ?? null,

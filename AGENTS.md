@@ -13,3 +13,7 @@ SherlysOS is an internal operations application: Vite, React, TypeScript, and Su
 ## Layout
 
 Feature screens live under `src/features`. Shared UI lives under `src/components`. Supabase access lives under `src/lib/supabase`. Schema changes live under `supabase/migrations`.
+
+## ALM leave
+
+Casual leave is 12 days/year (`leave_balances`). UI shows `12/12` until approvals exist. **Leave & Applications** is `/alm/leave` (tabs: approvals + apply). Holiday calendar is `/alm/holidays`. **Owner** designation is leave-only (no punch KPIs); Admin can be linked to an Owner HR profile for Apply leave. See `docs/alm-leave.md`.

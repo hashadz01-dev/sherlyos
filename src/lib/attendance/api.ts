@@ -6,6 +6,7 @@
 
 import { FunctionsHttpError } from "@supabase/supabase-js"
 import { callRpc } from "@/lib/masters/api"
+import { fetchAllRows } from "@/lib/supabase/fetch-all"
 import { getSupabaseBrowserClient } from "@/lib/supabase/client"
 
 export const attendanceKeys = {
@@ -13,6 +14,17 @@ export const attendanceKeys = {
   devices: ["attendance", "devices"] as const,
   deviceUsers: (serial: string, workDate: string) =>
     ["attendance", "device-users", serial, workDate] as const,
+  /** Distinct device users on one device over a lookback window (mapping screen). */
+  deviceUserRoster: (serial: string, lookbackDays: number) =>
+    ["attendance", "device-user-roster", serial, lookbackDays] as const,
+  /** Saved device-user → employee links. */
+  mappings: ["attendance", "mappings"] as const,
+  /** All devices for one IST day — ALM overview KPIs and lists. */
+  deviceUsersDay: (workDate: string) =>
+    ["attendance", "device-users-day", workDate] as const,
+  /** Multi-day device-user rows for overview trend charts. */
+  deviceUsersRange: (from: string, to: string) =>
+    ["attendance", "device-users-range", from, to] as const,
   daily: (workDate: string) => ["attendance", "daily", workDate] as const,
 }
 
@@ -39,6 +51,25 @@ export type DeviceUserDaily = {
   first_punch_at: string
   last_punch_at: string
   employee_id: string | null
+}
+
+/**
+ * One device user ID seen on a device in the mapping lookback window.
+ * employee_id comes from attendance_device_users when a mapping exists.
+ */
+export type DeviceUserRosterRow = {
+  device_serial: string
+  device_user_id: string
+  punch_count: number
+  first_punch_at: string
+  last_punch_at: string
+  employee_id: string | null
+}
+
+/** Saved link from an eTimeTrack device user ID to a CRM employee. */
+export type DeviceUserMapping = {
+  device_user_id: string
+  employee_id: string
 }
 
 /** Row from attendance_daily_summary: one mapped employee on one IST day. */
@@ -102,6 +133,126 @@ export async function listDeviceUserDaily(
     .eq("device_serial", serial)
     .eq("work_date", workDate)
     .order("device_user_id")
+  if (error) throw new Error(error.message)
+  return (data ?? []) as DeviceUserDaily[]
+}
+
+/**
+ * Lists distinct device user IDs that punched on one device in the last N days.
+ * Used by Attendance mapping so the screen is not tied to a single work date.
+ * Mapping is read from attendance_device_users (authoritative), not punch backfill alone.
+ * @param serial - Device serial number
+ * @param lookbackDays - Inclusive window length in days (matches deep sync)
+ * @returns Roster rows sorted by device user ID
+ */
+export async function listDeviceUserRoster(
+  serial: string,
+  lookbackDays: number,
+): Promise<DeviceUserRosterRow[]> {
+  const since = new Date(Date.now() - lookbackDays * 24 * 60 * 60 * 1000).toISOString()
+  const client = requireClient()
+
+  // Page past PostgREST's 1000-row cap so deep-sync windows stay complete
+  const [punches, mappings] = await Promise.all([
+    fetchAllRows<{ device_serial: string; device_user_id: string; punched_at: string }>(
+      (from, to) =>
+        client
+          .from("attendance_punches")
+          .select("device_serial, device_user_id, punched_at")
+          .eq("device_serial", serial)
+          .gte("punched_at", since)
+          .order("device_user_id")
+          .order("punched_at")
+          .range(from, to),
+    ),
+    client.from("attendance_device_users").select("device_user_id, employee_id"),
+  ])
+
+  if (mappings.error) throw new Error(mappings.error.message)
+
+  const mappingByUser = new Map(
+    ((mappings.data ?? []) as DeviceUserMapping[]).map((row) => [
+      row.device_user_id,
+      row.employee_id,
+    ]),
+  )
+
+  // Collapse raw punches into one roster row per device user ID
+  const byUser = new Map<string, DeviceUserRosterRow>()
+  for (const punch of punches) {
+    const deviceUserId = String(punch.device_user_id)
+    const punchedAt = String(punch.punched_at)
+    const existing = byUser.get(deviceUserId)
+    if (!existing) {
+      byUser.set(deviceUserId, {
+        device_serial: serial,
+        device_user_id: deviceUserId,
+        punch_count: 1,
+        first_punch_at: punchedAt,
+        last_punch_at: punchedAt,
+        employee_id: mappingByUser.get(deviceUserId) ?? null,
+      })
+      continue
+    }
+    existing.punch_count += 1
+    if (punchedAt < existing.first_punch_at) existing.first_punch_at = punchedAt
+    if (punchedAt > existing.last_punch_at) existing.last_punch_at = punchedAt
+  }
+
+  return Array.from(byUser.values()).sort((a, b) =>
+    a.device_user_id.localeCompare(b.device_user_id, undefined, { numeric: true }),
+  )
+}
+
+/**
+ * Lists every saved device-user → employee mapping.
+ * @returns Mapping rows
+ */
+export async function listDeviceUserMappings(): Promise<DeviceUserMapping[]> {
+  const { data, error } = await requireClient()
+    .from("attendance_device_users")
+    .select("device_user_id, employee_id")
+    .order("device_user_id")
+  if (error) throw new Error(error.message)
+  return (data ?? []) as DeviceUserMapping[]
+}
+
+/**
+ * Lists every device-user day across all devices for one IST date.
+ * Used by the ALM overview when godown/campus filters are applied client-side.
+ * @param workDate - Date key yyyy-mm-dd in IST
+ */
+export async function listDeviceUserDailyForDate(
+  workDate: string,
+): Promise<DeviceUserDaily[]> {
+  const { data, error } = await requireClient()
+    .from("attendance_device_user_daily")
+    .select(
+      "device_serial, device_user_id, work_date, punch_count, first_punch_at, last_punch_at, employee_id",
+    )
+    .eq("work_date", workDate)
+    .order("last_punch_at", { ascending: false })
+  if (error) throw new Error(error.message)
+  return (data ?? []) as DeviceUserDaily[]
+}
+
+/**
+ * Lists device-user day rows for an inclusive IST date window (trend charts).
+ * @param fromDate - Start yyyy-mm-dd IST
+ * @param toDate - End yyyy-mm-dd IST
+ */
+export async function listDeviceUserDailyRange(
+  fromDate: string,
+  toDate: string,
+): Promise<DeviceUserDaily[]> {
+  const { data, error } = await requireClient()
+    .from("attendance_device_user_daily")
+    .select(
+      "device_serial, device_user_id, work_date, punch_count, first_punch_at, last_punch_at, employee_id",
+    )
+    .gte("work_date", fromDate)
+    .lte("work_date", toDate)
+    .order("work_date")
   if (error) throw new Error(error.message)
   return (data ?? []) as DeviceUserDaily[]
 }

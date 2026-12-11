@@ -3,7 +3,7 @@
  * They stay empty on purpose: no sample rows, no counts, and no buttons that do nothing.
  */
 import type { LucideIcon } from "lucide-react"
-import { CalendarClock, ScrollText } from "lucide-react"
+import { ScrollText } from "lucide-react"
 import { EmptyState } from "@/components/shared/EmptyState"
 import { PageHeader } from "@/components/shared/PageHeader"
 import { useDocumentTitle } from "@/hooks/use-document-title"
@@ -34,18 +34,6 @@ function AlmPlaceholderPage({
         <EmptyState icon={icon} title={emptyTitle} description={emptyDescription} />
       </div>
     </section>
-  )
-}
-
-export function LeaveAndLopPage() {
-  return (
-    <AlmPlaceholderPage
-      title="Leave and LOP"
-      description="Leave balances and loss-of-pay days, worked out from punches and approved leave."
-      emptyTitle="Leave and LOP are not available yet"
-      emptyDescription="Leave types, balances and the loss-of-pay rules arrive in a later milestone."
-      icon={CalendarClock}
-    />
   )
 }
 

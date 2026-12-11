@@ -10,6 +10,12 @@ export const ATTENDANCE_MANAGE = "attendance.manage"
 /** Deep sync window. Matches DEEP_SYNC_MAX_DAYS in the attendance-sync function. */
 export const DEEP_SYNC_DAYS = 60
 
+/**
+ * Earliest punch date retained in SherlysOS (IST calendar day).
+ * The attendance-sync Edge Function clamps pull windows and drops older rows.
+ */
+export const ATTENDANCE_DATA_FROM_IST = "2026-12-01"
+
 export const IST_TIME_ZONE = "Asia/Kolkata"
 
 /**

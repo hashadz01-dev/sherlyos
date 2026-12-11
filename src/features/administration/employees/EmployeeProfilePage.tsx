@@ -27,9 +27,12 @@ import {
   EMPLOYEE_STATUTORY_READ,
   WEEKDAY_LABELS,
   employeeInitials,
+  formatShiftClockTime,
   formatWorkingDays,
   shiftDurationMinutes,
 } from "@/lib/employees/rules"
+import { getLeaveBalance, leaveKeys } from "@/lib/leave/api"
+import { LEAVE_READ, formatLeaveBalance, leaveIstYear } from "@/lib/leave/rules"
 import { formatGodownLabel } from "@/lib/warehouse/labels"
 import { notify } from "@/lib/utilities/notify"
 
@@ -116,6 +119,8 @@ export function EmployeeProfilePage() {
   const canManage = access.can(EMPLOYEE_MANAGE)
   const canReadStatutory = access.can(EMPLOYEE_STATUTORY_READ)
   const canManageStatutory = access.can(EMPLOYEE_STATUTORY_MANAGE)
+  const canReadLeave = access.can(LEAVE_READ)
+  const leaveYear = leaveIstYear()
 
   const [statForm, setStatForm] = useState<Partial<EmployeeStatutory> | null>(null)
 
@@ -141,11 +146,22 @@ export function EmployeeProfilePage() {
     enabled: Boolean(profile.data?.employee),
   })
 
+  // Casual leave chip stays entitled/entitled until approvals mutate used
+  const leaveBalance = useQuery({
+    queryKey: leaveKeys.balance(employeeId || null, leaveYear),
+    queryFn: () => getLeaveBalance({ employeeId, year: leaveYear }),
+    enabled: Boolean(employeeId) && canReadLeave,
+  })
+
   const shiftInfo = useMemo(() => {
     const s = profile.data?.shift
     if (!s) return null
     return shiftDurationMinutes(s.start_time, s.end_time, s.break_minutes)
   }, [profile.data?.shift])
+
+  const casualLeaveLabel = canReadLeave
+    ? formatLeaveBalance(leaveBalance.data?.entitled)
+    : null
 
   const toggleActive = useMutation({
     mutationFn: (active: boolean) => setHrEmployeeActive(employeeId, active),
@@ -214,7 +230,7 @@ export function EmployeeProfilePage() {
     ? formatGodownLabel({ code: branch.code, name: branch.name })
     : null
   const shiftHours = shift
-    ? `${String(shift.start_time).slice(0, 5)} – ${String(shift.end_time).slice(0, 5)}${
+    ? `${formatShiftClockTime(String(shift.start_time))} – ${formatShiftClockTime(String(shift.end_time))}${
         shiftInfo?.overnight ? " (overnight)" : ""
       }`
     : null
@@ -341,13 +357,21 @@ export function EmployeeProfilePage() {
             </div>
           </div>
 
-          <dl className="mt-6 grid grid-cols-2 overflow-hidden rounded-xl bg-slate-50 ring-1 ring-slate-200/60 sm:grid-cols-4 sm:divide-x sm:divide-slate-200/80">
+          <dl className="mt-6 grid grid-cols-2 overflow-hidden rounded-xl bg-slate-50 ring-1 ring-slate-200/60 sm:grid-cols-5 sm:divide-x sm:divide-slate-200/80">
             <StatCell label="Designation" value={employee.designation} />
             <StatCell label="Shift" value={shiftHours} />
             <StatCell label="Weekly off" value={weeklyOff} />
             <StatCell
               label="Effective from"
               value={formatDateLabel(shift?.effective_from)}
+            />
+            <StatCell
+              label="Casual leave"
+              value={
+                leaveBalance.isLoading
+                  ? "…"
+                  : casualLeaveLabel
+              }
             />
           </dl>
         </div>
@@ -357,7 +381,6 @@ export function EmployeeProfilePage() {
       <div className="grid items-stretch gap-5 lg:grid-cols-2">
         <ProfileCard title="Profile" subtitle="Contact and work details">
           <FieldGrid>
-            <Field label="Department" value={employee.department} />
             <Field label="Godown" value={godownLabel} />
             <Field label="Phone" value={employee.phone} />
             <Field label="Email" value={employee.email} />
@@ -365,6 +388,14 @@ export function EmployeeProfilePage() {
             <Field label="Employment type" value={employmentTypeLabel} />
             <Field label="Joined" value={formatDateLabel(employee.date_of_joining)} />
             <Field label="Shift" value={shiftHours} />
+            <Field
+              label="Casual leave balance"
+              value={
+                leaveBalance.isLoading
+                  ? "…"
+                  : casualLeaveLabel
+              }
+            />
           </FieldGrid>
         </ProfileCard>
 

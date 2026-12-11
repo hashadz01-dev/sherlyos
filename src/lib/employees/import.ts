@@ -11,7 +11,6 @@ export type EmployeeImportRawRow = {
   employee_code: string
   full_name: string
   designation_raw: string
-  department: string
   employment_type: string
   phone: string
   email: string
@@ -60,8 +59,6 @@ const HEADER_ALIASES: Record<string, keyof Omit<EmployeeImportRawRow, "rowNumber
   designation: "designation_raw",
   role: "designation_raw",
   job_title: "designation_raw",
-  department: "department",
-  dept: "department",
   employment_type: "employment_type",
   type: "employment_type",
   phone: "phone",
@@ -153,7 +150,6 @@ export function parseEmployeeWorkbook(
       employee_code: "",
       full_name: "",
       designation_raw: "",
-      department: "",
       employment_type: "",
       phone: "",
       email: "",
@@ -311,7 +307,6 @@ export function previewRowsToBatchPayload(rows: EmployeeImportPreviewRow[]) {
       designation: row.designation,
       designation_source: row.designation_source,
       // Absent workbook fields stay unset; RPC defaults employment_type to permanent.
-      department: row.department || undefined,
       employment_type: row.employment_type || undefined,
       phone: row.phone || undefined,
       email: row.email || undefined,

@@ -616,9 +616,19 @@ export const DailyRegisterPage = lazy(() =>
     default: m.DailyRegisterPage,
   })),
 )
-export const LeaveAndLopPage = lazy(() =>
-  import("@/features/alm/AlmPlaceholderPages").then((m) => ({
-    default: m.LeaveAndLopPage,
+export const ApplyLeavePage = lazy(() =>
+  import("@/features/alm/LeaveApplicationsPage").then((m) => ({
+    default: m.LeaveApplicationsPage,
+  })),
+)
+export const LeaveApprovalsPage = lazy(() =>
+  import("@/features/alm/LeaveApprovalsPage").then((m) => ({
+    default: m.LeaveApprovalsPage,
+  })),
+)
+export const HolidayCalendarPage = lazy(() =>
+  import("@/features/alm/HolidayCalendarPage").then((m) => ({
+    default: m.HolidayCalendarPage,
   })),
 )
 export const AttendanceCorrectionsPage = lazy(() =>

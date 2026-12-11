@@ -78,9 +78,9 @@ export const navigationItems: AppNavItem[] = [
   {
     to: "/alm",
     label: "ALM overview",
-    title: "ALM",
+    title: "ALM Overview",
     description:
-      "Attendance and leave management. Punch attendance and the daily register are live.",
+      "Attendance and leave management. Attendance mapping and the daily register are live.",
     group: "ALM",
     icon: Fingerprint,
     end: true,
@@ -88,8 +88,8 @@ export const navigationItems: AppNavItem[] = [
   },
   {
     to: "/alm/punch-attendance",
-    label: "Punch attendance",
-    title: "Punch attendance",
+    label: "Attendance mapping",
+    title: "Attendance mapping",
     description:
       "Sync punches from the eTimeTrack devices and map device user IDs to employees.",
     group: "ALM",
@@ -104,15 +104,37 @@ export const navigationItems: AppNavItem[] = [
     group: "ALM",
     icon: CalendarDays,
     permission: "attendance.read",
+    // Covered by ALM Overview KPIs, recent punches, and Register actions — keep the route.
+    hideInSidebar: true,
   },
   {
     to: "/alm/leave",
-    label: "Leave and LOP",
-    title: "Leave and LOP",
-    description: "Leave balances and loss-of-pay days. Not built yet.",
+    label: "Leave & Applications",
+    title: "Leave & Applications",
+    description: "Apply for leave and (Admin) review approvals in one module.",
     group: "ALM",
-    icon: CalendarClock,
-    permission: "attendance.read",
+    icon: ClipboardCheck,
+    anyPermissions: ["leave.apply", "leave.approve"],
+  },
+  {
+    // Legacy URL kept for bookmarks; redirects into Leave & Applications.
+    to: "/alm/leave-approvals",
+    label: "Leave approvals",
+    title: "Leave approvals",
+    description: "Admin review of pending leave.",
+    group: "ALM",
+    icon: ClipboardCheck,
+    permission: "leave.approve",
+    hideInSidebar: true,
+  },
+  {
+    to: "/alm/holidays",
+    label: "Holiday calendar",
+    title: "Holiday calendar",
+    description: "Mark and monitor company holidays by year.",
+    group: "ALM",
+    icon: CalendarDays,
+    permission: "leave.read",
   },
   {
     to: "/alm/corrections",

@@ -3,7 +3,7 @@
  * Role/godown assignment lives on Users & Role — not here.
  */
 import { useMemo, useRef, useState } from "react"
-import { Link, useNavigate } from "react-router"
+import { Link, useNavigate, useSearchParams } from "react-router"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { MoreHorizontal, Upload, UserPlus, Users } from "lucide-react"
 import { AppModal } from "@/components/shared/AppModal"
@@ -45,10 +45,14 @@ export function EmployeesPage() {
   const canManage = access.can(EMPLOYEE_MANAGE)
   const fileRef = useRef<HTMLInputElement>(null)
 
+  const [searchParams] = useSearchParams()
+  // ALM Active staff KPI links here with ?status=active
+  const initialStatus = searchParams.get("status")
   const [search, setSearch] = useState("")
   const [designationFilter, setDesignationFilter] = useState("all")
-  const [departmentFilter, setDepartmentFilter] = useState("all")
-  const [statusFilter, setStatusFilter] = useState("all")
+  const [statusFilter, setStatusFilter] = useState(
+    initialStatus === "active" || initialStatus === "inactive" ? initialStatus : "all",
+  )
   const [menuId, setMenuId] = useState<string | null>(null)
   const [importPreview, setImportPreview] = useState<EmployeeImportPreview | null>(
     null,
@@ -69,37 +73,32 @@ export function EmployeesPage() {
       ),
     [rows],
   )
-  const departments = useMemo(
-    () =>
-      [...new Set(rows.map((r) => r.department).filter(Boolean) as string[])].sort(
-        (a, b) => a.localeCompare(b),
-      ),
-    [rows],
-  )
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
-    return rows.filter((row) => {
-      if (designationFilter !== "all" && row.designation !== designationFilter) {
-        return false
-      }
-      if (departmentFilter !== "all" && row.department !== departmentFilter) {
-        return false
-      }
-      if (statusFilter !== "all" && row.status !== statusFilter) return false
-      if (!q) return true
-      const hay = [
-        row.full_name,
-        row.employee_code,
-        row.designation,
-        row.department ?? "",
-        row.email ?? "",
-        row.phone ?? "",
-      ]
-        .join(" ")
-        .toLowerCase()
-      return hay.includes(q)
-    })
-  }, [rows, search, designationFilter, departmentFilter, statusFilter])
+    return rows
+      .filter((row) => {
+        if (designationFilter !== "all" && row.designation !== designationFilter) {
+          return false
+        }
+        if (statusFilter !== "all" && row.status !== statusFilter) return false
+        if (!q) return true
+        const hay = [
+          row.full_name,
+          row.employee_code,
+          row.designation,
+          row.email ?? "",
+          row.phone ?? "",
+        ]
+          .join(" ")
+          .toLowerCase()
+        return hay.includes(q)
+      })
+      // Keep EMP-0001, EMP-0002… order even after filters
+      .slice()
+      .sort((a, b) =>
+        a.employee_code.localeCompare(b.employee_code, undefined, { numeric: true }),
+      )
+  }, [rows, search, designationFilter, statusFilter])
 
   const toggleActive = useMutation({
     mutationFn: ({ id, active }: { id: string; active: boolean }) =>
@@ -209,18 +208,6 @@ export function EmployeesPage() {
             </option>
           ))}
         </FilterSelect>
-        <FilterSelect
-          label="Department"
-          value={departmentFilter}
-          onChange={setDepartmentFilter}
-        >
-          <option value="all">All departments</option>
-          {departments.map((d) => (
-            <option key={d} value={d}>
-              {d}
-            </option>
-          ))}
-        </FilterSelect>
         <FilterSelect label="Status" value={statusFilter} onChange={setStatusFilter}>
           <option value="all">All statuses</option>
           <option value="active">Active</option>
@@ -274,12 +261,6 @@ export function EmployeesPage() {
                     </p>
                   </div>
                 </div>
-                <dl className="grid gap-1 text-xs text-muted-foreground">
-                  <div className="flex justify-between gap-2">
-                    <dt>Department</dt>
-                    <dd className="truncate text-foreground">{row.department || "—"}</dd>
-                  </div>
-                </dl>
                 <div className="flex flex-wrap items-center gap-2">
                   <StatusBadge tone={row.status === "active" ? "success" : "neutral"}>
                     {row.status === "active" ? "Active" : "Inactive"}

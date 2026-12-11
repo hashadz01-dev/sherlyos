@@ -28,6 +28,7 @@ import {
 } from "@/lib/employees/api"
 import {
   EMPLOYEE_MANAGE,
+  SUGGESTED_DESIGNATIONS,
   WEEKDAY_LABELS,
   employmentTypes,
   isEmployeeCodeTaken,
@@ -42,7 +43,6 @@ type FormState = {
   employee_code: string
   full_name: string
   designation: string
-  department: string
   employment_type: string
   phone: string
   email: string
@@ -68,7 +68,6 @@ const emptyForm: FormState = {
   employee_code: "",
   full_name: "",
   designation: "",
-  department: "",
   employment_type: "permanent",
   phone: "",
   email: "",
@@ -193,7 +192,6 @@ export function EmployeeFormPage({ mode }: { mode: "create" | "edit" }) {
       employee_code: e.employee_code,
       full_name: e.full_name,
       designation: e.designation,
-      department: e.department ?? "",
       employment_type: e.employment_type || "permanent",
       phone: e.phone ?? "",
       email: e.email ?? "",
@@ -297,7 +295,6 @@ export function EmployeeFormPage({ mode }: { mode: "create" | "edit" }) {
           employee_code: code,
           full_name: name,
           designation,
-          department: form.department || null,
           employment_type: form.employment_type,
           phone: form.phone || null,
           email: form.email || null,
@@ -334,7 +331,6 @@ export function EmployeeFormPage({ mode }: { mode: "create" | "edit" }) {
         full_name: name,
         designation,
         designation_source: designationSource,
-        department: form.department || null,
         employment_type: form.employment_type,
         phone: form.phone || null,
         email: form.email || null,
@@ -547,16 +543,18 @@ export function EmployeeFormPage({ mode }: { mode: "create" | "edit" }) {
             </Field>
             <Field label="Designation">
               <Input
+                list="employee-designation-suggestions"
                 value={form.designation}
                 onChange={(e) => patch("designation", e.target.value)}
                 required
+                placeholder="e.g. Owner, Helper, Driver"
               />
-            </Field>
-            <Field label="Department">
-              <Input
-                value={form.department}
-                onChange={(e) => patch("department", e.target.value)}
-              />
+              {/* Owner is leave-only (no punch); other titles are operational staff */}
+              <datalist id="employee-designation-suggestions">
+                {SUGGESTED_DESIGNATIONS.map((label) => (
+                  <option key={label} value={label} />
+                ))}
+              </datalist>
             </Field>
             <Field label="Employment type">
               <select

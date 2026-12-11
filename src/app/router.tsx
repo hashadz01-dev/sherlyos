@@ -123,10 +123,17 @@ import {
   AlmHubPage,
   PunchAttendancePage,
   DailyRegisterPage,
-  LeaveAndLopPage,
+  ApplyLeavePage,
+  LeaveApprovalsPage,
+  HolidayCalendarPage,
   AttendanceCorrectionsPage,
 } from "@/app/lazy-pages"
 import { ATTENDANCE_READ } from "@/lib/attendance/rules"
+import {
+  LEAVE_APPLY,
+  LEAVE_APPROVE,
+  LEAVE_READ,
+} from "@/lib/leave/rules"
 import { RequireAnyPermission } from "@/lib/access/RequireAnyPermission"
 import { RequirePermission } from "@/lib/access/RequirePermission"
 import {
@@ -1223,8 +1230,24 @@ export const appRouteObjects: RouteObject[] = [
           {
             path: "alm/leave",
             element: (
-              <RequirePermission permission={ATTENDANCE_READ}>
-                <LeaveAndLopPage />
+              <RequireAnyPermission permissions={[LEAVE_APPLY, LEAVE_APPROVE]}>
+                <ApplyLeavePage />
+              </RequireAnyPermission>
+            ),
+          },
+          {
+            path: "alm/leave-approvals",
+            element: (
+              <RequirePermission permission={LEAVE_APPROVE}>
+                <LeaveApprovalsPage />
+              </RequirePermission>
+            ),
+          },
+          {
+            path: "alm/holidays",
+            element: (
+              <RequirePermission permission={LEAVE_READ}>
+                <HolidayCalendarPage />
               </RequirePermission>
             ),
           },

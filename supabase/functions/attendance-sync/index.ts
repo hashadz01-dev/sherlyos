@@ -1,7 +1,8 @@
 /**
  * Attendance sync Edge Function.
  * Two callers, both checked here (the function is deployed with verify_jwt = false):
- *   1. pg_cron, which sends x-cron-secret and syncs every active device on the cursor.
+ *   1. pg_cron, which sends x-cron-secret and syncs every active device. Incremental
+ *      windows always include the start of the current IST day so first/last punch stay correct.
  *   2. The ALM screen ("Sync now"), which sends the signed-in user's token. Only users with
  *      attendance.manage get through (attendance_manage_allowed). It can sync one device,
  *      and a deep sync looks back up to DEEP_SYNC_MAX_DAYS instead of using the cursor.
@@ -45,6 +46,51 @@ const MS_PER_MINUTE = 60_000;
 const MS_PER_DAY = 86_400_000;
 // Upper bound for a deep sync; the device keeps history, but a wide window is slow to pull
 const DEEP_SYNC_MAX_DAYS = 60;
+/**
+ * Hard floor for punch history in SherlysOS.
+ * Never pull or store punches before 1 Dec 2026 00:00 IST (2026-11-30T18:30:00Z).
+ * Override with ATTENDANCE_SYNC_FLOOR_ISO if needed (ISO timestamptz).
+ */
+const DEFAULT_SYNC_FLOOR_ISO = "2026-11-30T18:30:00.000Z";
+
+/**
+ * Earliest instant this project will request from eTimeTrack or write to attendance_punches.
+ */
+function syncFloor(): Date {
+  const raw = Deno.env.get("ATTENDANCE_SYNC_FLOOR_ISO")?.trim();
+  const floor = new Date(raw && raw.length > 0 ? raw : DEFAULT_SYNC_FLOOR_ISO);
+  return Number.isNaN(floor.getTime()) ? new Date(DEFAULT_SYNC_FLOOR_ISO) : floor;
+}
+
+/**
+ * Clamp a window start so it never begins before the product punch floor.
+ * @param from - Proposed window start
+ * @returns Clamped start (max of from and floor)
+ */
+function clampWindowStart(from: Date): Date {
+  const floor = syncFloor();
+  return from.getTime() < floor.getTime() ? floor : from;
+}
+
+/**
+ * Midnight Asia/Kolkata for the calendar day that contains `now`.
+ * Incremental sync always re-reads from this instant so a mid-day first sync
+ * cannot leave morning punches missing (and show lunch as first in).
+ * @param now - Instant whose IST calendar day we want
+ * @returns Start of that IST day as a Date
+ */
+function startOfIstDay(now: Date): Date {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(now);
+  const get = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((part) => part.type === type)?.value ?? "";
+  // Explicit +05:30 so parsing is IST midnight, not the runtime's local zone
+  return new Date(`${get("year")}-${get("month")}-${get("day")}T00:00:00+05:30`);
+}
 
 // The ALM screen calls this from the browser, so every response must carry CORS headers
 const corsHeaders = {
@@ -162,12 +208,22 @@ function windowStart(
   lookbackDays: number,
   deepDays: number | undefined,
 ): Date {
+  let from: Date;
   if (deepDays !== undefined) {
-    return new Date(now.getTime() - deepDays * MS_PER_DAY);
+    from = new Date(now.getTime() - deepDays * MS_PER_DAY);
+  } else {
+    from = device.sync_cursor
+      ? new Date(new Date(device.sync_cursor).getTime() - overlapMinutes * MS_PER_MINUTE)
+      : new Date(now.getTime() - lookbackDays * MS_PER_DAY);
+    // Re-read the whole IST day on every incremental run. Ingest is idempotent, so
+    // duplicates are cheap; missing morning punches (cursor jumped ahead) are not.
+    const dayStart = startOfIstDay(now);
+    if (from.getTime() > dayStart.getTime()) {
+      from = dayStart;
+    }
   }
-  return device.sync_cursor
-    ? new Date(new Date(device.sync_cursor).getTime() - overlapMinutes * MS_PER_MINUTE)
-    : new Date(now.getTime() - lookbackDays * MS_PER_DAY);
+  // Never ask eTimeTrack for punches before the Dec 2026 go-live floor
+  return clampWindowStart(from);
 }
 
 /**
@@ -207,7 +263,17 @@ async function syncDevice(
       formatEsslTime(from),
       formatEsslTime(now),
     );
-    const punches = parseTransactionsLog(raw);
+    const parsed = parseTransactionsLog(raw);
+    const floorMs = syncFloor().getTime();
+    // Drop anything before the floor even if the device returns older rows
+    const punches = parsed.filter((punch) => {
+      const at = new Date(punch.punched_at).getTime();
+      return !Number.isNaN(at) && at >= floorMs;
+    });
+    const dropped = parsed.length - punches.length;
+    if (dropped > 0) {
+      log("info", "Dropped punches before sync floor", { serial, dropped, floor: syncFloor().toISOString() });
+    }
 
     // The RPC upserts on the natural key and advances sync_cursor to p_synced_through
     const { data, error } = await admin.rpc("attendance_ingest_batch", {
@@ -220,7 +286,12 @@ async function syncDevice(
     }
 
     const inserted = typeof data === "number" ? data : punches.length;
-    log("info", "Device sync complete", { serial, fetched: punches.length, inserted });
+    log("info", "Device sync complete", {
+      serial,
+      fetched: parsed.length,
+      kept: punches.length,
+      inserted,
+    });
     return { serial, fetched: punches.length, inserted };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);

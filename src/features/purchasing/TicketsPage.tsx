@@ -19,7 +19,6 @@ import {
   getTicketFormContext,
   listTickets,
   type TicketFilters,
-  type TicketView,
 } from "@/lib/purchasing/api"
 import { formatRupees } from "@/lib/purchasing/money"
 import {
@@ -38,12 +37,6 @@ import { utcDayEndExclusive, utcDayStart } from "@/lib/reports/format"
 /** The board shows one page of up to this many tickets. The list view pages normally. */
 const BOARD_PAGE_SIZE = 200
 
-const viewLabels: Record<TicketView, string> = {
-  all: "All I can see",
-  mine: "My tickets",
-  assigned: "Assigned to me",
-}
-
 function formatDate(value: string | null) {
   if (!value) return "—"
   const date = new Date(value)
@@ -51,11 +44,11 @@ function formatDate(value: string | null) {
 }
 
 /**
- * Tickets list and board. Visibility is decided by the database: a godown manager sees
- * their own godown, Admin and Accounts see everything, the Office Manager sees office tickets.
+ * Procurement list and board. Accounts raises requests; Admin decides on Approvals.
+ * Visibility is decided by the database (Accounts/Admin see all; godown scope is limited).
  */
 export function TicketsPage() {
-  useDocumentTitle("Tickets")
+  useDocumentTitle("Procurement")
   const [filters, setFilters] = useState<TicketFilters>(emptyTicketFilters)
   const [layout, setLayout] = useState<"list" | "board">("list")
   const [categoriesOpen, setCategoriesOpen] = useState(false)
@@ -92,8 +85,8 @@ export function TicketsPage() {
   return (
     <section className="min-w-0">
       <PageHeader
-        title="Tickets"
-        description="Requests raised by godowns and the office for Admin review. Raising a ticket does not approve or pay anything."
+        title="Procurement"
+        description="Raise purchase requests for Admin approval. Once approved, Accounts can buy those items."
         action={
           <div className="flex flex-wrap gap-2">
             {ctx?.can_manage_categories ? (
@@ -103,29 +96,15 @@ export function TicketsPage() {
             ) : null}
             {ctx?.can_create ? (
               <Button asChild>
-                <Link to="/purchasing/tickets/new">New ticket</Link>
+                <Link to="/purchasing/tickets/new">New request</Link>
               </Button>
             ) : null}
           </div>
         }
       />
 
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <div role="group" aria-label="Ticket view" className="inline-flex gap-1">
-          {(Object.keys(viewLabels) as TicketView[]).map((view) => (
-            <Button
-              key={view}
-              type="button"
-              size="sm"
-              variant={filters.view === view ? "default" : "outline"}
-              aria-pressed={filters.view === view}
-              onClick={() => patch({ view })}
-            >
-              {viewLabels[view]}
-            </Button>
-          ))}
-        </div>
-        <div role="group" aria-label="Layout" className="ml-auto inline-flex gap-1">
+      <div className="mb-4 flex flex-wrap items-center justify-end gap-2">
+        <div role="group" aria-label="Layout" className="inline-flex gap-1">
           {(["list", "board"] as const).map((value) => (
             <Button
               key={value}
@@ -148,7 +127,7 @@ export function TicketsPage() {
           value={filters.search}
           maxLength={80}
           onChange={(event) => patch({ search: event.target.value })}
-          aria-label="Search tickets"
+          aria-label="Search procurement requests"
         />
         <select
           className={inputClass}
@@ -230,7 +209,7 @@ export function TicketsPage() {
         </div>
       </div>
 
-      {list.isLoading ? <LoadingBlock label="Loading tickets" /> : null}
+      {list.isLoading ? <LoadingBlock label="Loading procurement" /> : null}
       {list.error ? (
         <p role="alert" className="text-sm text-destructive">
           {list.error.message}
@@ -240,15 +219,15 @@ export function TicketsPage() {
       {list.data ? (
         items.length === 0 ? (
           <EmptyState
-            title="No tickets"
-            description="Tickets you are allowed to see will appear here once they are raised."
+            title="No procurement requests"
+            description="Raise a request for Admin approval. Approved requests stay listed so Accounts can buy what was cleared."
           />
         ) : layout === "board" ? (
           <>
             <TicketKanban items={items} />
             {total > items.length ? (
               <p className="mt-3 text-sm text-muted-foreground">
-                Showing the newest {items.length} of {total} tickets. Use the filters or the list to
+                Showing the newest {items.length} of {total} requests. Use the filters or the list to
                 see the rest.
               </p>
             ) : null}
@@ -259,7 +238,7 @@ export function TicketsPage() {
               <table className="w-full min-w-[60rem] text-left text-sm">
                 <thead>
                   <tr className="border-b border-border text-muted-foreground">
-                    <th className={thClass}>Ticket</th>
+                    <th className={thClass}>Request</th>
                     <th className={thClass}>Title</th>
                     <th className={thClass}>Category</th>
                     <th className={thClass}>Where</th>

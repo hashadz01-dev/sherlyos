@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react"
-import { Banknote, CalendarClock, ClipboardCheck } from "lucide-react"
+import { CalendarClock } from "lucide-react"
 import { EmptyState } from "@/components/shared/EmptyState"
 import { PageHeader } from "@/components/shared/PageHeader"
 import { useDocumentTitle } from "@/hooks/use-document-title"
@@ -29,30 +29,6 @@ function PlaceholderPage({
         <EmptyState icon={icon} title={emptyTitle} description={emptyDescription} />
       </div>
     </section>
-  )
-}
-
-export function ApprovalsPage() {
-  return (
-    <PlaceholderPage
-      title="Approvals"
-      description="Admin decisions on submitted requests."
-      emptyTitle="Approvals are not available yet"
-      emptyDescription="Submitted tickets wait for Admin review. The approval queue arrives in the next milestone."
-      icon={ClipboardCheck}
-    />
-  )
-}
-
-export function PettyCashPage() {
-  return (
-    <PlaceholderPage
-      title="Petty Cash"
-      description="Cash held for small day-to-day spending."
-      emptyTitle="Petty cash is not available yet"
-      emptyDescription="Cash accounts, top-ups and reconciliation arrive in a later milestone."
-      icon={Banknote}
-    />
   )
 }
 

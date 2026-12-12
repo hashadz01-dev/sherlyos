@@ -24,11 +24,18 @@ export function PurchasingOverviewPage() {
         action={
           <div className="flex flex-wrap gap-2">
             <Button asChild variant="outline">
-              <Link to="/purchasing/tickets">Open tickets</Link>
+              <Link to="/purchasing/tickets">Open procurement</Link>
             </Button>
             {can(purchasingPermissions.ticketCreate) ? (
               <Button asChild>
-                <Link to="/purchasing/tickets/new">New ticket</Link>
+                <Link to="/purchasing/tickets/new">New request</Link>
+              </Button>
+            ) : null}
+            {can(purchasingPermissions.pettyCashManage) ||
+            can(purchasingPermissions.pettyCashReview) ||
+            can(purchasingPermissions.pettyCashRequest) ? (
+              <Button asChild variant="outline">
+                <Link to="/purchasing/petty-cash">Petty cash</Link>
               </Button>
             ) : null}
           </div>
@@ -38,7 +45,7 @@ export function PurchasingOverviewPage() {
         <EmptyState
           icon={Wallet}
           title="No spending figures yet"
-          description="Totals for approved spend, expenses and payments will appear here once approvals and expense recording are available. Tickets can be raised now."
+          description="Raise procurement requests for Admin approval, then buy once approved. Petty cash and spend totals expand as those ledgers are used."
         />
       </div>
     </section>

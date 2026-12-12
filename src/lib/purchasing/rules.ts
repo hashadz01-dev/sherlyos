@@ -137,6 +137,9 @@ export const ticketEventLabels: Record<string, string> = {
   cancelled: "Cancelled",
   commented: "Comment added",
   attachment_added: "File attached",
+  "decision.approve": "Approved",
+  "decision.reject": "Rejected",
+  "decision.hold": "Put on hold",
 }
 
 export function isTicketStatus(value: string): value is TicketStatus {

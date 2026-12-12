@@ -63,7 +63,7 @@ export type TicketList = {
   page_size: number
 }
 
-export type TicketView = "all" | "mine" | "assigned"
+export type TicketView = "all" | "mine"
 
 export type TicketFilters = {
   view: TicketView
@@ -138,6 +138,8 @@ export type TicketHeader = Omit<TicketListItem, "attachment_count" | "comment_co
   justification: string | null
   suggested_payee: string | null
   kind: string
+  decision_notes?: string | null
+  decided_at?: string | null
 }
 
 export type TicketCapabilities = {
@@ -146,6 +148,9 @@ export type TicketCapabilities = {
   can_cancel: boolean
   can_comment: boolean
   can_attach: boolean
+  can_approve?: boolean
+  can_reject?: boolean
+  can_hold?: boolean
 }
 
 export type TicketDetail = {
@@ -251,6 +256,23 @@ export function cancelTicket(ticketId: string, expectedVersion: number, reason: 
     p_ticket_id: ticketId,
     p_expected_version: expectedVersion,
     p_reason: reason,
+  })
+}
+
+/** Admin approve / reject / hold. Never used on the requester's own request. */
+export function decideTicket(input: {
+  ticketId: string
+  expectedVersion: number
+  decision: "approve" | "reject" | "hold"
+  approvedAmount?: string | null
+  reason?: string | null
+}) {
+  return callRpc<SavedTicket & { approved_amount?: string | number | null }>("pc_decide_ticket", {
+    p_ticket_id: input.ticketId,
+    p_expected_version: input.expectedVersion,
+    p_decision: input.decision,
+    p_approved_amount: input.approvedAmount ?? null,
+    p_reason: input.reason ?? null,
   })
 }
 

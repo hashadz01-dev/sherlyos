@@ -378,10 +378,10 @@ export const navigationItems: AppNavItem[] = [
   },
   {
     to: "/purchasing/tickets",
-    label: "Tickets",
-    title: "Tickets",
+    label: "Procurement",
+    title: "Procurement",
     description:
-      "Requests raised by godowns and the office for Admin review. Raising a ticket does not approve or pay anything.",
+      "Accounts raises purchase requests. Admin approves them, then Accounts can buy what was approved.",
     group: PURCHASING_GROUP,
     icon: Ticket,
     anyPermissions: [...purchasingNavPermissions],
@@ -390,7 +390,7 @@ export const navigationItems: AppNavItem[] = [
     to: "/purchasing/approvals",
     label: "Approvals",
     title: "Approvals",
-    description: "Admin decisions on submitted requests.",
+    description: "Admin approve or reject submitted procurement requests.",
     group: PURCHASING_GROUP,
     icon: ClipboardCheck,
     anyPermissions: [...purchasingApprovalPermissions],

@@ -9,12 +9,18 @@ import { Button } from "@/components/ui/button"
 import { TicketAttachments } from "@/features/purchasing/components/TicketAttachments"
 import { TicketComments, TicketTimeline } from "@/features/purchasing/components/TicketActivity"
 import {
+  inputClass,
   tableShellClass,
   textareaClass,
   thClass,
 } from "@/features/purchasing/components/styles"
 import { useDocumentTitle } from "@/hooks/use-document-title"
-import { cancelTicket, getTicket, submitTicket } from "@/lib/purchasing/api"
+import {
+  cancelTicket,
+  decideTicket,
+  getTicket,
+  submitTicket,
+} from "@/lib/purchasing/api"
 import { formatQuantity, formatRupees } from "@/lib/purchasing/money"
 import {
   formatTicketPriority,
@@ -23,6 +29,7 @@ import {
   ticketStatusTone,
 } from "@/lib/purchasing/rules"
 import { formatGodownLabel } from "@/lib/warehouse/labels"
+import { notify } from "@/lib/utilities/notify"
 
 function formatDate(value: string | null) {
   if (!value) return "—"
@@ -40,16 +47,19 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
 }
 
 /**
- * One ticket: summary, items, files, comments and history. Actions come from the server's
- * `capabilities`, so the screen never offers something the database would refuse.
+ * One procurement request: summary, items, files, comments and history.
+ * Actions come from the server's `capabilities` so the screen never offers a refused action.
  */
 export function TicketDetailPage() {
   const { ticketId = "" } = useParams()
-  useDocumentTitle("Ticket")
+  useDocumentTitle("Procurement request")
   const queryClient = useQueryClient()
   const [cancelOpen, setCancelOpen] = useState(false)
   const [reason, setReason] = useState("")
-  // Blocks a second submit or cancel while one is in flight (double click, slow network).
+  const [rejectOpen, setRejectOpen] = useState(false)
+  const [rejectReason, setRejectReason] = useState("")
+  const [approveAmount, setApproveAmount] = useState("")
+  // Blocks a second submit / cancel / decide while one is in flight.
   const busy = useRef(false)
 
   const detail = useQuery({
@@ -58,10 +68,11 @@ export function TicketDetailPage() {
     enabled: ticketId.length > 0,
   })
 
-  /** Refreshes this ticket and the lists after a change. */
+  /** Refreshes this request, lists, and the Admin approvals queue. */
   async function refresh() {
     await queryClient.invalidateQueries({ queryKey: ["purchasing-ticket", ticketId] })
     await queryClient.invalidateQueries({ queryKey: ["purchasing-tickets"] })
+    await queryClient.invalidateQueries({ queryKey: ["purchasing-approvals"] })
   }
 
   const submit = useMutation({
@@ -75,7 +86,10 @@ export function TicketDetailPage() {
         busy.current = false
       }
     },
-    onSuccess: refresh,
+    onSuccess: async () => {
+      notify.success("Request submitted for Admin approval")
+      await refresh()
+    },
   })
 
   const cancel = useMutation({
@@ -92,6 +106,43 @@ export function TicketDetailPage() {
     onSuccess: async () => {
       setCancelOpen(false)
       setReason("")
+      notify.success("Draft cancelled")
+      await refresh()
+    },
+  })
+
+  const decide = useMutation({
+    retry: false,
+    mutationFn: async (input: {
+      version: number
+      decision: "approve" | "reject" | "hold"
+      approvedAmount?: string
+      reason?: string
+    }) => {
+      if (busy.current) throw new Error("Please wait for the current action to finish.")
+      busy.current = true
+      try {
+        return await decideTicket({
+          ticketId,
+          expectedVersion: input.version,
+          decision: input.decision,
+          approvedAmount: input.approvedAmount,
+          reason: input.reason,
+        })
+      } finally {
+        busy.current = false
+      }
+    },
+    onSuccess: async (_data, variables) => {
+      setRejectOpen(false)
+      setRejectReason("")
+      notify.success(
+        variables.decision === "approve"
+          ? "Request approved — Accounts can buy"
+          : variables.decision === "reject"
+            ? "Request rejected"
+            : "Request put on hold",
+      )
       await refresh()
     },
   })
@@ -103,12 +154,12 @@ export function TicketDetailPage() {
   return (
     <section className="min-w-0">
       <PageHeader
-        title={t ? `${t.ticket_no} · ${t.title}` : "Ticket"}
-        description={t ? undefined : "Loading ticket details."}
+        title={t ? `${t.ticket_no} · ${t.title}` : "Procurement request"}
+        description={t ? undefined : "Loading request details."}
         action={
           <div className="flex flex-wrap gap-2">
             <Button asChild variant="outline">
-              <Link to="/purchasing/tickets">Back to tickets</Link>
+              <Link to="/purchasing/tickets">Back to procurement</Link>
             </Button>
             {caps?.can_edit && t ? (
               <Button asChild variant="outline">
@@ -117,19 +168,51 @@ export function TicketDetailPage() {
             ) : null}
             {caps?.can_submit && t ? (
               <Button type="button" disabled={submit.isPending} onClick={() => submit.mutate(t.version)}>
-                {submit.isPending ? "Submitting…" : "Submit for review"}
+                {submit.isPending ? "Submitting…" : "Submit for approval"}
               </Button>
             ) : null}
             {caps?.can_cancel ? (
               <Button type="button" variant="outline" onClick={() => setCancelOpen(true)}>
-                Cancel ticket
+                Cancel draft
+              </Button>
+            ) : null}
+            {caps?.can_hold && t ? (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={decide.isPending}
+                onClick={() => decide.mutate({ version: t.version, decision: "hold" })}
+              >
+                Hold
+              </Button>
+            ) : null}
+            {caps?.can_reject ? (
+              <Button type="button" variant="outline" onClick={() => setRejectOpen(true)}>
+                Reject
+              </Button>
+            ) : null}
+            {caps?.can_approve && t ? (
+              <Button
+                type="button"
+                disabled={decide.isPending}
+                onClick={() =>
+                  decide.mutate({
+                    version: t.version,
+                    decision: "approve",
+                    approvedAmount: approveAmount.trim() || undefined,
+                  })
+                }
+              >
+                {decide.isPending && decide.variables?.decision === "approve"
+                  ? "Approving…"
+                  : "Approve"}
               </Button>
             ) : null}
           </div>
         }
       />
 
-      {detail.isLoading ? <LoadingBlock label="Loading ticket" /> : null}
+      {detail.isLoading ? <LoadingBlock label="Loading request" /> : null}
       {detail.error ? (
         <p role="alert" className="text-sm text-destructive">
           {detail.error.message}
@@ -140,9 +223,45 @@ export function TicketDetailPage() {
           {submit.error.message}
         </p>
       ) : null}
+      {decide.error ? (
+        <p role="alert" className="mb-3 text-sm text-destructive">
+          {decide.error.message}
+        </p>
+      ) : null}
 
       {data && t && caps ? (
         <div className="grid gap-6">
+          {caps.can_approve ? (
+            <div className="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-950">
+              <p className="font-medium">Admin decision</p>
+              <p className="mt-1 text-sky-900/80">
+                Approve so Accounts can buy, reject with a reason, or hold for more detail.
+              </p>
+              {t.is_financial ? (
+                <label className="mt-3 grid max-w-xs gap-1 text-sm">
+                  <span className="text-sky-900/70">Approved amount (optional)</span>
+                  <input
+                    className={inputClass}
+                    inputMode="decimal"
+                    placeholder={t.estimated_amount ?? "0.00"}
+                    value={approveAmount}
+                    onChange={(event) => setApproveAmount(event.target.value)}
+                  />
+                </label>
+              ) : null}
+            </div>
+          ) : null}
+
+          {t.status === "approved" ? (
+            <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-950">
+              Approved — Accounts may buy the items on this request
+              {t.approved_amount
+                ? ` (cleared amount ${formatRupees(t.approved_amount)})`
+                : ""}
+              .
+            </div>
+          ) : null}
+
           <div className="flex flex-wrap gap-2">
             <StatusBadge tone={ticketStatusTone(t.status)}>{formatTicketStatus(t.status)}</StatusBadge>
             <StatusBadge tone={ticketPriorityTone(t.priority)}>
@@ -167,12 +286,22 @@ export function TicketDetailPage() {
               {t.is_financial ? formatRupees(t.estimated_amount) : "Not applicable"}
             </Fact>
             <Fact label="Approved amount">
-              {/* Approval arrives in a later milestone. Until then it is unavailable, not zero. */}
-              Not approved yet
+              {t.approved_amount
+                ? formatRupees(t.approved_amount)
+                : t.status === "approved"
+                  ? formatRupees(t.estimated_amount)
+                  : "Not approved yet"}
             </Fact>
             <Fact label="Suggested vendor or payee">{t.suggested_payee ?? "—"}</Fact>
             <Fact label="Submitted">{formatDate(t.submitted_at)}</Fact>
           </dl>
+
+          {t.decision_notes ? (
+            <section aria-label="Decision notes" className="grid gap-1">
+              <h2 className="text-base font-semibold">Admin notes</h2>
+              <p className="text-sm whitespace-pre-wrap break-words">{t.decision_notes}</p>
+            </section>
+          ) : null}
 
           {t.description ? (
             <section aria-label="Description" className="grid gap-1">
@@ -228,19 +357,19 @@ export function TicketDetailPage() {
       <AppModal
         open={cancelOpen}
         onOpenChange={setCancelOpen}
-        title="Cancel this ticket?"
+        title="Cancel this draft?"
         description="A cancelled draft stays in the history and cannot be reopened."
         footer={
           <>
             <Button type="button" variant="outline" onClick={() => setCancelOpen(false)}>
-              Keep ticket
+              Keep draft
             </Button>
             <Button
               type="button"
               disabled={cancel.isPending || reason.trim().length < 3 || !t}
               onClick={() => t && cancel.mutate({ version: t.version, reason: reason.trim() })}
             >
-              {cancel.isPending ? "Cancelling…" : "Cancel ticket"}
+              {cancel.isPending ? "Cancelling…" : "Cancel draft"}
             </Button>
           </>
         }
@@ -260,6 +389,49 @@ export function TicketDetailPage() {
             {cancel.error.message}
           </p>
         ) : null}
+      </AppModal>
+
+      <AppModal
+        open={rejectOpen}
+        onOpenChange={setRejectOpen}
+        title="Reject this request?"
+        description="Accounts will see the request as Rejected with your reason."
+        footer={
+          <>
+            <Button type="button" variant="outline" onClick={() => setRejectOpen(false)}>
+              Keep pending
+            </Button>
+            <Button
+              type="button"
+              disabled={
+                decide.isPending || rejectReason.trim().length < 3 || !t
+              }
+              onClick={() =>
+                t &&
+                decide.mutate({
+                  version: t.version,
+                  decision: "reject",
+                  reason: rejectReason.trim(),
+                })
+              }
+            >
+              {decide.isPending && decide.variables?.decision === "reject"
+                ? "Rejecting…"
+                : "Reject request"}
+            </Button>
+          </>
+        }
+      >
+        <label className="grid gap-1 text-sm font-medium">
+          Reason
+          <textarea
+            className={textareaClass}
+            value={rejectReason}
+            maxLength={2000}
+            onChange={(event) => setRejectReason(event.target.value)}
+            aria-label="Rejection reason"
+          />
+        </label>
       </AppModal>
     </section>
   )

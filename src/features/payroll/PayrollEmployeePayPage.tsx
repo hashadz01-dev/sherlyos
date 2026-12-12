@@ -168,7 +168,8 @@ export function PayrollEmployeePayPage() {
         <div className="rounded-2xl bg-white p-4 ring-1 ring-slate-200/80">
           <h2 className="font-semibold text-navy">Pay package</h2>
           <p className="mt-1 text-sm text-slate-500">
-            Basic pay components. Manual run variables stay on the open run.
+            Fixed Basic / DA / HRA also appear on the HR statutory profile. Sales
+            commission, LOP, and other month variables stay on the open payroll run.
           </p>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             <Field label="Basic" value={basic} onChange={setBasic} disabled={!canManage} />
@@ -196,16 +197,32 @@ export function PayrollEmployeePayPage() {
               <Row label="ESI applicable" value={statutory.data?.esi_applicable ? "Yes" : "No"} />
               <Row label="PT applicable" value={statutory.data?.pt_applicable ? "Yes" : "No"} />
               <Row
-                label="Basic ref (HR)"
+                label="Basic (HR)"
                 value={
                   statutory.data?.basic_salary_ref != null
                     ? formatInr(Number(statutory.data.basic_salary_ref))
                     : "—"
                 }
               />
+              <Row
+                label="PF contribution (HR)"
+                value={
+                  statutory.data?.pf_contribution_ref != null
+                    ? formatInr(Number(statutory.data.pf_contribution_ref))
+                    : "—"
+                }
+              />
+              <Row
+                label="ESI (HR)"
+                value={
+                  statutory.data?.esi_contribution_ref != null
+                    ? formatInr(Number(statutory.data.esi_contribution_ref))
+                    : "—"
+                }
+              />
             </dl>
             <p className="mt-3 text-xs text-slate-500">
-              Edit bank / UAN / PF numbers on the HR statutory tab.
+              Edit bank / UAN / fixed PF·ESI amounts on the HR statutory tab.
             </p>
           </div>
 

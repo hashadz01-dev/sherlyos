@@ -116,7 +116,7 @@ function TicketEditor({
 }
 
 export function NewTicketPage() {
-  useDocumentTitle("New ticket")
+  useDocumentTitle("New procurement request")
   const context = useQuery({
     queryKey: ["purchasing-form-context"],
     queryFn: getTicketFormContext,
@@ -125,14 +125,14 @@ export function NewTicketPage() {
   return (
     <section className="min-w-0">
       <PageHeader
-        title="New ticket"
+        title="New procurement request"
         description="Raise a request for Admin review. Saving a draft does not send it. Nothing is paid or approved from here."
         action={
           <Link
             className="inline-flex h-10 items-center rounded-lg border border-input px-4 text-sm"
             to="/purchasing/tickets"
           >
-            Back to tickets
+            Back to procurement
           </Link>
         }
       />
@@ -144,7 +144,7 @@ export function NewTicketPage() {
       ) : null}
       {context.data && !context.data.can_create ? (
         <p role="alert" className="text-sm text-destructive">
-          Your role cannot raise tickets.
+          Your role cannot raise procurement requests.
         </p>
       ) : null}
       {context.data?.can_create && context.data.godowns.length === 0 && !context.data.can_office ? (
@@ -166,7 +166,7 @@ export function NewTicketPage() {
 
 export function EditTicketPage() {
   const { ticketId = "" } = useParams()
-  useDocumentTitle("Edit ticket")
+  useDocumentTitle("Edit procurement request")
   const navigate = useNavigate()
   const context = useQuery({
     queryKey: ["purchasing-form-context"],
@@ -189,14 +189,14 @@ export function EditTicketPage() {
   return (
     <section className="min-w-0">
       <PageHeader
-        title={detail.data ? `Edit ${detail.data.ticket.ticket_no}` : "Edit ticket"}
+        title={detail.data ? `Edit ${detail.data.ticket.ticket_no}` : "Edit procurement request"}
         description="Only a draft can be edited. Submit it when it is ready for Admin."
         action={
           <Link
             className="inline-flex h-10 items-center rounded-lg border border-input px-4 text-sm"
             to={`/purchasing/tickets/${ticketId}`}
           >
-            Back to ticket
+            Back to request
           </Link>
         }
       />

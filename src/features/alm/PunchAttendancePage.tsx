@@ -37,6 +37,7 @@ import {
   formatIstDateTime,
 } from "@/lib/attendance/rules"
 import { employeeKeys, listEmployeeDirectory } from "@/lib/employees/api"
+import { isAttendanceExemptDesignation } from "@/lib/employees/rules"
 import { notify } from "@/lib/utilities/notify"
 
 const pageDescription =
@@ -80,9 +81,11 @@ export function PunchAttendancePage() {
     queryFn: listEmployeeDirectory,
   })
 
+  // Owner / leave-only profiles stay out of punch mapping (Jeffin admin test user).
   const employeeOptions = useMemo(
     () =>
       (employees.data ?? [])
+        .filter((row) => !isAttendanceExemptDesignation(row.designation))
         .slice()
         .sort((a, b) => a.employee_code.localeCompare(b.employee_code)),
     [employees.data],

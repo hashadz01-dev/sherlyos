@@ -97,6 +97,14 @@ export type EmployeeStatutory = {
   esi_enrolled_on: string | null
   salary_structure_ref: string | null
   basic_salary_ref: number | null
+  /** Fixed DA for the HR package (not month-variable). */
+  da_ref: number | null
+  /** Fixed HRA for the HR package (not month-variable). */
+  hra_ref: number | null
+  /** Static employee PF contribution shown on the profile. */
+  pf_contribution_ref: number | null
+  /** Static employee ESI contribution shown on the profile. */
+  esi_contribution_ref: number | null
   allowances_notes: string | null
   deductions_notes: string | null
   updated_at: string | null
@@ -453,6 +461,10 @@ export async function upsertEmployeeStatutory(
     p_esi_enrolled_on: input.esi_enrolled_on ?? null,
     p_salary_structure_ref: input.salary_structure_ref ?? null,
     p_basic_salary_ref: input.basic_salary_ref ?? null,
+    p_da_ref: input.da_ref ?? null,
+    p_hra_ref: input.hra_ref ?? null,
+    p_pf_contribution_ref: input.pf_contribution_ref ?? null,
+    p_esi_contribution_ref: input.esi_contribution_ref ?? null,
     p_allowances_notes: input.allowances_notes ?? null,
     p_deductions_notes: input.deductions_notes ?? null,
   })

@@ -31,9 +31,9 @@ import {
   formatWorkingDays,
   shiftDurationMinutes,
 } from "@/lib/employees/rules"
+import { formatInr } from "@/lib/invoices/rules"
 import { getLeaveBalance, leaveKeys } from "@/lib/leave/api"
 import { LEAVE_READ, formatLeaveBalance, leaveIstYear } from "@/lib/leave/rules"
-import { formatGodownLabel } from "@/lib/warehouse/labels"
 import { notify } from "@/lib/utilities/notify"
 
 function displayValue(value: ReactNode): ReactNode {
@@ -184,6 +184,8 @@ export function EmployeeProfilePage() {
     onSuccess: async () => {
       setStatForm(null)
       await queryClient.invalidateQueries({ queryKey: employeeKeys.statutory(employeeId) })
+      // Fixed Basic/DA/HRA also update the open payroll package.
+      await queryClient.invalidateQueries({ queryKey: ["payroll", "employee-pay", employeeId] })
       notify.success("Statutory details saved")
     },
     onError: (error: Error) => notify.error(error.message),
@@ -204,7 +206,7 @@ export function EmployeeProfilePage() {
     )
   }
 
-  const { employee, shift, branch } = profile.data
+  const { employee, shift } = profile.data
   const editingStat = statForm ?? statutory.data ?? {
     employee_id: employeeId,
     pan: "",
@@ -221,14 +223,15 @@ export function EmployeeProfilePage() {
     esi_enrolled_on: null,
     salary_structure_ref: null,
     basic_salary_ref: null,
+    da_ref: null,
+    hra_ref: null,
+    pf_contribution_ref: null,
+    esi_contribution_ref: null,
     allowances_notes: null,
     deductions_notes: null,
     updated_at: null,
   }
 
-  const godownLabel = branch
-    ? formatGodownLabel({ code: branch.code, name: branch.name })
-    : null
   const shiftHours = shift
     ? `${formatShiftClockTime(String(shift.start_time))} – ${formatShiftClockTime(String(shift.end_time))}${
         shiftInfo?.overnight ? " (overnight)" : ""
@@ -357,14 +360,10 @@ export function EmployeeProfilePage() {
             </div>
           </div>
 
-          <dl className="mt-6 grid grid-cols-2 overflow-hidden rounded-xl bg-slate-50 ring-1 ring-slate-200/60 sm:grid-cols-5 sm:divide-x sm:divide-slate-200/80">
+          <dl className="mt-6 grid grid-cols-2 overflow-hidden rounded-xl bg-slate-50 ring-1 ring-slate-200/60 sm:grid-cols-4 sm:divide-x sm:divide-slate-200/80">
             <StatCell label="Designation" value={employee.designation} />
             <StatCell label="Shift" value={shiftHours} />
             <StatCell label="Weekly off" value={weeklyOff} />
-            <StatCell
-              label="Effective from"
-              value={formatDateLabel(shift?.effective_from)}
-            />
             <StatCell
               label="Casual leave"
               value={
@@ -381,7 +380,6 @@ export function EmployeeProfilePage() {
       <div className="grid items-stretch gap-5 lg:grid-cols-2">
         <ProfileCard title="Profile" subtitle="Contact and work details">
           <FieldGrid>
-            <Field label="Godown" value={godownLabel} />
             <Field label="Phone" value={employee.phone} />
             <Field label="Email" value={employee.email} />
             <Field label="Designation" value={employee.designation} />
@@ -477,7 +475,7 @@ export function EmployeeProfilePage() {
       {canReadStatutory ? (
         <ProfileCard
           title="Statutory & bank"
-          subtitle="Restricted identity and payroll references"
+          subtitle="Restricted identity, bank details, and fixed salary package"
         >
           {statutory.isLoading ? (
             <LoadingBlock label="Loading statutory…" />
@@ -510,22 +508,47 @@ export function EmployeeProfilePage() {
                     />
                   </label>
                 ))}
-                <label className="grid gap-1 text-xs font-medium text-slate-600">
-                  <span>Basic salary ref</span>
-                  <Input
-                    className="h-9"
-                    type="number"
-                    value={editingStat.basic_salary_ref ?? ""}
-                    onChange={(e) =>
-                      setStatForm({
-                        ...editingStat,
-                        basic_salary_ref: e.target.value
-                          ? Number(e.target.value)
-                          : null,
-                      })
-                    }
-                  />
-                </label>
+              </div>
+
+              {/* Fixed package only — commission / food / LOP / nets stay on payroll runs. */}
+              <div className="rounded-xl bg-slate-50/80 p-4 ring-1 ring-slate-200/70">
+                <h3 className="text-sm font-semibold text-navy">Fixed salary package</h3>
+                <p className="mt-1 text-xs text-slate-500">
+                  Basic, DA, and HRA are the fixed earnings. PF and ESI are the static
+                  deduction amounts. Month variables (sales commission, food allowance,
+                  LOP) and salary totals are not stored here.
+                </p>
+                <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                  {(
+                    [
+                      ["basic_salary_ref", "Basic"],
+                      ["da_ref", "DA"],
+                      ["hra_ref", "HRA"],
+                      ["pf_contribution_ref", "PF contribution"],
+                      ["esi_contribution_ref", "ESI"],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <label
+                      key={key}
+                      className="grid gap-1 text-xs font-medium text-slate-600"
+                    >
+                      <span>{label}</span>
+                      <Input
+                        className="h-9"
+                        type="number"
+                        min={0}
+                        step="0.01"
+                        value={editingStat[key] ?? ""}
+                        onChange={(e) =>
+                          setStatForm({
+                            ...editingStat,
+                            [key]: e.target.value ? Number(e.target.value) : null,
+                          })
+                        }
+                      />
+                    </label>
+                  ))}
+                </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-5">
@@ -585,25 +608,72 @@ export function EmployeeProfilePage() {
               </div>
             </div>
           ) : (
-            <FieldGrid>
-              <Field label="PAN" value={statutory.data?.pan} />
-              <Field label="UAN" value={statutory.data?.uan} />
-              <Field label="EPF" value={statutory.data?.epf_member_id} />
-              <Field label="ESIC" value={statutory.data?.esic_number} />
-              <Field label="Bank account" value={statutory.data?.bank_account_number} />
-              <Field label="IFSC" value={statutory.data?.bank_ifsc} />
-              <Field label="Bank name" value={statutory.data?.bank_name} />
-              <Field
-                label="Applicability"
-                value={[
-                  statutory.data?.pf_applicable ? "PF" : null,
-                  statutory.data?.esi_applicable ? "ESI" : null,
-                  statutory.data?.pt_applicable ? "PT" : null,
-                ]
-                  .filter(Boolean)
-                  .join(", ")}
-              />
-            </FieldGrid>
+            <div className="grid gap-6">
+              <FieldGrid>
+                <Field label="PAN" value={statutory.data?.pan} />
+                <Field label="UAN" value={statutory.data?.uan} />
+                <Field label="EPF" value={statutory.data?.epf_member_id} />
+                <Field label="ESIC" value={statutory.data?.esic_number} />
+                <Field label="Bank account" value={statutory.data?.bank_account_number} />
+                <Field label="IFSC" value={statutory.data?.bank_ifsc} />
+                <Field label="Bank name" value={statutory.data?.bank_name} />
+                <Field
+                  label="Applicability"
+                  value={[
+                    statutory.data?.pf_applicable ? "PF" : null,
+                    statutory.data?.esi_applicable ? "ESI" : null,
+                    statutory.data?.pt_applicable ? "PT" : null,
+                  ]
+                    .filter(Boolean)
+                    .join(", ")}
+                />
+              </FieldGrid>
+              <div>
+                <h3 className="mb-3 text-sm font-semibold text-navy">Fixed salary package</h3>
+                <FieldGrid>
+                  <Field
+                    label="Basic"
+                    value={
+                      statutory.data?.basic_salary_ref != null
+                        ? formatInr(Number(statutory.data.basic_salary_ref))
+                        : null
+                    }
+                  />
+                  <Field
+                    label="DA"
+                    value={
+                      statutory.data?.da_ref != null
+                        ? formatInr(Number(statutory.data.da_ref))
+                        : null
+                    }
+                  />
+                  <Field
+                    label="HRA"
+                    value={
+                      statutory.data?.hra_ref != null
+                        ? formatInr(Number(statutory.data.hra_ref))
+                        : null
+                    }
+                  />
+                  <Field
+                    label="PF contribution"
+                    value={
+                      statutory.data?.pf_contribution_ref != null
+                        ? formatInr(Number(statutory.data.pf_contribution_ref))
+                        : null
+                    }
+                  />
+                  <Field
+                    label="ESI"
+                    value={
+                      statutory.data?.esi_contribution_ref != null
+                        ? formatInr(Number(statutory.data.esi_contribution_ref))
+                        : null
+                    }
+                  />
+                </FieldGrid>
+              </div>
+            </div>
           )}
         </ProfileCard>
       ) : null}

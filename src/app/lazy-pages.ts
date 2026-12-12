@@ -541,12 +541,12 @@ export const TicketDetailPage = lazy(() =>
   })),
 )
 export const PurchasingApprovalsPage = lazy(() =>
-  import("@/features/purchasing/PurchasingPlaceholderPages").then((m) => ({
+  import("@/features/purchasing/ApprovalsPage").then((m) => ({
     default: m.ApprovalsPage,
   })),
 )
 export const PettyCashPage = lazy(() =>
-  import("@/features/purchasing/PurchasingPlaceholderPages").then((m) => ({
+  import("@/features/purchasing/PettyCashPage").then((m) => ({
     default: m.PettyCashPage,
   })),
 )

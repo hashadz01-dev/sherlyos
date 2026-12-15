@@ -1,7 +1,7 @@
 /**
- * ALM Overview dashboard — punch-based KPIs, trends, attention lists, and
- * punch-in device breakdown (Office / Godown). Leave / LOP registers are not
- * live yet, so those figures stay at zero until those modules ship.
+ * ALM Overview dashboard — punch-based KPIs, trends, and attention lists.
+ * Leave / LOP registers are not live yet, so those figures stay at zero until
+ * those modules ship.
  *
  * When the holiday calendar marks the selected day, the godown is closed and
  * attendance is not required there — a banner says so above the KPI strip.
@@ -34,14 +34,6 @@ import { EmptyState } from "@/components/shared/EmptyState"
 import { LoadingBlock } from "@/components/shared/LoadingState"
 import { StatusBadge } from "@/components/shared/StatusBadge"
 import { Button } from "@/components/ui/button"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import {
   attendanceKeys,
@@ -51,7 +43,6 @@ import {
 } from "@/lib/attendance/api"
 import {
   buildAttentionRows,
-  buildDeviceBreakdown,
   buildOverviewKpis,
   buildRecentPunchRows,
   buildTrendSeries,
@@ -59,14 +50,17 @@ import {
   findHolidayCoveringDate,
   formatOverviewDayLabel,
   godownHolidayBannerText,
-  isGodownPunchDevice,
   listIstDateKeys,
   mergeDeviceUserDailyByPerson,
+  monthStartIstDateKey,
   punchDeviceLabel,
-  shiftIstDateKey,
 } from "@/lib/attendance/overview"
 import { formatIstTime, istDateKey } from "@/lib/attendance/rules"
-import { employeeKeys, listEmployeeDirectory } from "@/lib/employees/api"
+import {
+  employeeKeys,
+  listCurrentEmployeeShifts,
+  listEmployeeDirectory,
+} from "@/lib/employees/api"
 import { leaveKeys, listHolidays } from "@/lib/leave/api"
 import { LEAVE_READ } from "@/lib/leave/rules"
 import { useAccess } from "@/lib/access/use-access"
@@ -86,6 +80,7 @@ type KpiCard = {
 
 const actionLinks = [
   { to: "/alm/daily-register", label: "Today's attendance register" },
+  { to: "/alm/staff-calendar", label: "Staff calendar" },
   { to: "/alm/corrections", label: "Attendance corrections" },
   { to: "/alm/punch-attendance", label: "Attendance mapping" },
   { to: "/alm/leave", label: "Leave & Applications" },
@@ -99,7 +94,8 @@ export function AlmHubPage() {
   const [workDate, setWorkDate] = useState(() => istDateKey())
   const [deviceSerial, setDeviceSerial] = useState<string | "all">("all")
 
-  const fromDate = shiftIstDateKey(workDate, -9)
+  // Month-to-date analysis for the selected IST day (1st → selected date).
+  const fromDate = monthStartIstDateKey(workDate)
   const holidayYear = Number(workDate.slice(0, 4))
   const dateKeys = useMemo(
     () => listIstDateKeys(fromDate, workDate),
@@ -109,6 +105,11 @@ export function AlmHubPage() {
   const employees = useQuery({
     queryKey: employeeKeys.directory("all"),
     queryFn: listEmployeeDirectory,
+  })
+  // Shift end clocks drive Waiting / Missing / Complete on attention + recent punches.
+  const shifts = useQuery({
+    queryKey: employeeKeys.currentShifts,
+    queryFn: listCurrentEmployeeShifts,
   })
   const devices = useQuery({
     queryKey: attendanceKeys.devices,
@@ -131,60 +132,57 @@ export function AlmHubPage() {
 
   const loading =
     employees.isLoading ||
+    shifts.isLoading ||
     devices.isLoading ||
     dayPunches.isLoading ||
     rangePunches.isLoading
 
   const error =
     employees.error ||
+    shifts.error ||
     devices.error ||
     dayPunches.error ||
     rangePunches.error
 
   const staff = employees.data ?? []
+  const shiftList = shifts.data ?? []
   const deviceList = devices.data ?? []
-  // When viewing all devices, merge Office + Godown into one In/Out per person so a
-  // mid-day device hop (e.g. Filiman 08:20 Office then 12:59 Godown) is not shown as In.
-  const dayRows = useMemo(() => {
+  // Company-wide day: Office OR Godown punch = Present (either device clears Pending punch).
+  // Mid-day hops (Office then Godown) merge to one In/Out per person.
+  const companyDayRows = useMemo(
+    () => mergeDeviceUserDailyByPerson(dayPunches.data ?? []),
+    [dayPunches.data],
+  )
+  const companyRangeRows = useMemo(
+    () => mergeDeviceUserDailyByPerson(rangePunches.data ?? []),
+    [rangePunches.data],
+  )
+  // Optional device focus for recent punches / lists — does not redefine Present/Pending.
+  const focusedDayRows = useMemo(() => {
     const filtered = filterDayRowsByDevice(dayPunches.data ?? [], deviceSerial)
     return deviceSerial === "all"
       ? mergeDeviceUserDailyByPerson(filtered)
       : filtered
   }, [dayPunches.data, deviceSerial])
-  const rangeRows = useMemo(() => {
-    const filtered = filterDayRowsByDevice(rangePunches.data ?? [], deviceSerial)
-    return deviceSerial === "all"
-      ? mergeDeviceUserDailyByPerson(filtered)
-      : filtered
-  }, [rangePunches.data, deviceSerial])
 
   const kpis = useMemo(
-    () => buildOverviewKpis(staff, dayRows, "all"),
-    [staff, dayRows],
+    () => buildOverviewKpis(staff, companyDayRows, "all"),
+    [staff, companyDayRows],
   )
   const attention = useMemo(
-    () => buildAttentionRows(staff, dayRows, "all"),
-    [staff, dayRows],
+    () => buildAttentionRows(staff, companyDayRows, "all", shiftList),
+    [staff, companyDayRows, shiftList],
   )
   const recent = useMemo(
-    () => buildRecentPunchRows(staff, dayRows, "all"),
-    [staff, dayRows],
+    () => buildRecentPunchRows(staff, focusedDayRows, "all", shiftList),
+    [staff, focusedDayRows, shiftList],
   )
   const trend = useMemo(() => {
-    // Match overview KPIs: Owner (leave-only) is not punch staff
+    // Match overview KPIs: Owner (leave-only) is not punch staff.
+    // Pass holiday calendar so Sundays / company holidays are not “No punch”.
     const active = kpis.activeStaff
-    return buildTrendSeries(dateKeys, rangeRows, active)
-  }, [dateKeys, rangeRows, kpis.activeStaff])
-  // Roster = lookback window so Active is not forced equal to today's Present.
-  const breakdown = useMemo(
-    () =>
-      buildDeviceBreakdown(
-        dayPunches.data ?? [],
-        deviceList,
-        rangePunches.data ?? dayPunches.data ?? [],
-      ),
-    [dayPunches.data, deviceList, rangePunches.data],
-  )
+    return buildTrendSeries(dateKeys, companyRangeRows, active, holidays.data ?? [])
+  }, [dateKeys, companyRangeRows, kpis.activeStaff, holidays.data])
 
   const coveringHoliday = useMemo(
     () => findHolidayCoveringDate(holidays.data ?? [], workDate),
@@ -208,7 +206,7 @@ export function AlmHubPage() {
     { key: "half", label: "½ LOP", value: kpis.halfLop, icon: CircleDot, tone: "warning" },
     { key: "lop", label: "LOP", value: kpis.lop, icon: Ban, tone: "danger" },
     { key: "leave", label: "On leave", value: kpis.onLeave, icon: UserRoundX, tone: "info" },
-    { key: "pending", label: "Pending punch", value: kpis.pendingPunch, icon: Clock3, tone: "warning" },
+    { key: "pending", label: "Pending punch-in", value: kpis.pendingPunch, icon: Clock3, tone: "warning" },
   ]
 
   const selectedDevice = deviceList.find((row) => row.serial_number === deviceSerial)
@@ -329,22 +327,15 @@ export function AlmHubPage() {
             ))}
           </div>
 
-          {/* Wired under the KPI strip so Office / Godown split is visible without scrolling past charts. */}
-          <DeviceBreakdownTable
-            rows={breakdown}
-            deviceSerial={deviceSerial}
-            godownHolidayMessage={godownHolidayMessage}
-            onSelectDevice={setDeviceSerial}
-          />
-
           <div className="grid gap-4 xl:grid-cols-2">
             <section className="rounded-2xl bg-white p-4 ring-1 ring-slate-200/80">
               <div className="mb-3 flex items-start justify-between gap-2">
                 <div>
                   <h2 className="text-sm font-semibold text-navy">Attendance trend</h2>
                   <p className="text-xs text-slate-500">
-                    {formatTrendRange(fromDate, workDate)} · Leave/LOP lines stay at
-                    zero until those modules ship
+                    Monthly {formatTrendRange(fromDate, workDate)} · Sundays and
+                    holiday-calendar days are not counted as No punch · Leave/LOP
+                    stay at zero until those modules ship
                   </p>
                 </div>
                 <Link to="/alm/daily-register" className="text-sm font-medium text-brand">
@@ -459,7 +450,7 @@ export function AlmHubPage() {
                   <li className="px-4 py-8">
                     <EmptyState
                       title="Nothing flagged"
-                      description="Missing out punches, unmapped device users, and staff with no punch appear here."
+                      description="Missing out after shift end, unmapped device users, and pending punch-in appear here. Mid-shift waiting for punch-out is not listed."
                     />
                   </li>
                 ) : (
@@ -538,87 +529,6 @@ export function AlmHubPage() {
           </section>
         </>
       ) : null}
-    </section>
-  )
-}
-
-function DeviceBreakdownTable({
-  rows,
-  deviceSerial,
-  godownHolidayMessage,
-  onSelectDevice,
-}: {
-  rows: ReturnType<typeof buildDeviceBreakdown>
-  deviceSerial: string | "all"
-  godownHolidayMessage: string | null
-  onSelectDevice: (serial: string | "all") => void
-}) {
-  return (
-    <section className="rounded-2xl bg-white ring-1 ring-slate-200/80">
-      <div className="border-b border-slate-100 px-4 py-3">
-        <h2 className="text-xs font-semibold tracking-[0.14em] text-slate-500 uppercase">
-          Punch-in device breakdown
-        </h2>
-        <p className="mt-0.5 text-xs text-slate-500">
-          Office and Godown devices · click a row to focus the summary above
-        </p>
-      </div>
-      <div className="overflow-x-auto">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Punch-in device</TableHead>
-              <TableHead className="text-right">Active</TableHead>
-              <TableHead className="text-right">Present</TableHead>
-              <TableHead className="text-right">½ LOP</TableHead>
-              <TableHead className="text-right">LOP</TableHead>
-              <TableHead className="text-right">On leave</TableHead>
-              <TableHead className="text-right">Attendance rate</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={7} className="text-sm text-slate-500">
-                  No punch-in devices are configured yet.
-                </TableCell>
-              </TableRow>
-            ) : (
-              rows.map((row) => {
-                const selected = row.deviceSerial === deviceSerial
-                // Godown rate is blank on a holiday — attendance is not tracked there.
-                const godownHoliday =
-                  Boolean(godownHolidayMessage) && isGodownPunchDevice(row.label)
-                return (
-                  <TableRow
-                    key={row.deviceSerial}
-                    className={cn("cursor-pointer", selected && "bg-slate-50")}
-                    onClick={() =>
-                      onSelectDevice(
-                        deviceSerial === row.deviceSerial ? "all" : row.deviceSerial,
-                      )
-                    }
-                  >
-                    <TableCell className="font-medium text-navy">{row.label}</TableCell>
-                    <TableCell className="text-right">{row.active}</TableCell>
-                    <TableCell className="text-right">{row.present}</TableCell>
-                    <TableCell className="text-right">{row.halfLop}</TableCell>
-                    <TableCell className="text-right">{row.lop}</TableCell>
-                    <TableCell className="text-right">{row.onLeave}</TableCell>
-                    <TableCell className="text-right">
-                      {godownHoliday
-                        ? "—"
-                        : row.attendanceRate == null
-                          ? "—"
-                          : `${row.attendanceRate}%`}
-                    </TableCell>
-                  </TableRow>
-                )
-              })
-            )}
-          </TableBody>
-        </Table>
-      </div>
     </section>
   )
 }

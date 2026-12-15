@@ -13,7 +13,10 @@ export const GODOWN_MANAGER_COMPANY_WIDE_GODOWN_PERMISSION = "godown_manager.god
 
 export const STORE_KEEPER_COMPANY_WIDE_GODOWN_PERMISSION = "store_keeper.godowns.all"
 
-export const DELIVERY_PERSON_COMPANY_WIDE_GODOWN_PERMISSION = "delivery_person.godowns.all"
+/** @deprecated Prefer DRIVER_COMPANY_WIDE_GODOWN_PERMISSION — kept for older imports. */
+export const DELIVERY_PERSON_COMPANY_WIDE_GODOWN_PERMISSION = "driver.godowns.all"
+
+export const DRIVER_COMPANY_WIDE_GODOWN_PERMISSION = "driver.godowns.all"
 
 export const OFFICE_MANAGER_COMPANY_WIDE_GODOWN_PERMISSION = "office_manager.godowns.all"
 
@@ -21,7 +24,7 @@ export const COMPANY_WIDE_GODOWN_PERMISSIONS = [
   ACCOUNTS_COMPANY_WIDE_GODOWN_PERMISSION,
   GODOWN_MANAGER_COMPANY_WIDE_GODOWN_PERMISSION,
   STORE_KEEPER_COMPANY_WIDE_GODOWN_PERMISSION,
-  DELIVERY_PERSON_COMPANY_WIDE_GODOWN_PERMISSION,
+  DRIVER_COMPANY_WIDE_GODOWN_PERMISSION,
   OFFICE_MANAGER_COMPANY_WIDE_GODOWN_PERMISSION,
 ] as const
 
@@ -30,7 +33,7 @@ export const COMPANY_WIDE_GODOWN_ROLE_CODES = [
   "accounts",
   "godown_manager",
   "store_keeper",
-  "delivery_person",
+  "driver",
   "office_manager",
 ] as const
 
@@ -58,11 +61,11 @@ export function hasAssignedGodowns(branches: { id: string }[] | null | undefined
 
 /**
  * Company-wide scope follows Accounts, Godown Manager, Store Keeper,
- * Delivery Person, and Office Manager role policy. The permission is the
+ * Driver, and Office Manager role policy. The permission is the
  * server source of truth; the role code covers sessions whose catalog has
  * not loaded the grant yet.
  * Action RPCs still assert separately (e.g. transit still needs assignment
- * on the dispatch for Delivery Person create).
+ * on the dispatch for Driver create).
  */
 export function hasCompanyWideGodownAccess(
   can: (permission: string) => boolean,

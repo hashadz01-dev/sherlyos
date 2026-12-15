@@ -297,7 +297,7 @@ export function DeliveriesPage() {
                     </p>
                     {row.delivery_person_name ? (
                       <p className="mt-1 text-sm text-muted-foreground">
-                        Delivery person {row.delivery_person_name}
+                        Driver {row.delivery_person_name}
                         {row.delivery_route_name ? ` · ${row.delivery_route_name}` : ""}
                       </p>
                     ) : null}

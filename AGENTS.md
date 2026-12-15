@@ -16,4 +16,4 @@ Feature screens live under `src/features`. Shared UI lives under `src/components
 
 ## ALM leave
 
-Casual leave is 12 days/year (`leave_balances`). UI shows `12/12` until approvals exist. **Leave & Applications** is `/alm/leave` (tabs: approvals + apply). Holiday calendar is `/alm/holidays`. **Owner** designation is leave-only (no punch KPIs); Admin can be linked to an Owner HR profile for Apply leave. See `docs/alm-leave.md`.
+Casual leave is 12 days/year (`leave_balances`). UI shows `12/12` until approvals exist. **Leave & Applications** is `/alm/leave` (tabs: approvals + apply). Holiday calendar is `/alm/holidays` (month grid + year list). Staff calendar is `/alm/staff-calendar`. **Owner** designation is leave-only (no punch KPIs); Admin can be linked to an Owner HR profile for Apply leave. See `docs/alm-leave.md`.

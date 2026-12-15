@@ -69,3 +69,65 @@ export function loadWeightLabel(summary: LoadWeightSummary | null | undefined) {
   }
   return kg
 }
+
+/** Sum several load summaries into one planning total for a route-day beaker. */
+export function sumLoadWeights(summaries: readonly LoadWeightSummary[]) {
+  let grams = 0
+  let lines = 0
+  let complete = true
+  let missing = false
+  for (const summary of summaries) {
+    const g = asNumber(summary.total_weight_grams) ?? 0
+    grams += g
+    lines += summary.line_count
+    if (!summary.complete) complete = false
+    if (summary.missing_product_weights) missing = true
+  }
+  return {
+    line_count: lines,
+    total_weight_grams: Math.round(grams * 1000) / 1000,
+    total_weight_kg: Math.round((grams / 1000) * 1000) / 1000,
+    complete,
+    missing_product_weights: missing,
+  } satisfies LoadWeightSummary
+}
+
+type CapacityVehicle = {
+  id: string
+  capacity_kg?: number | string | null
+  in_use?: boolean
+}
+
+/**
+ * Prefer the lightest free vehicle that still covers the load. Falls back to the lightest free
+ * vehicle when weights are incomplete so the Office Manager still has a starting pick.
+ */
+export function suggestVehicleForLoad<T extends CapacityVehicle>(
+  vehicles: readonly T[],
+  loadKg: number | string | null | undefined,
+  options?: { loadComplete?: boolean; excludeBusy?: boolean },
+): T | null {
+  const excludeBusy = options?.excludeBusy !== false
+  const candidates = vehicles.filter((row) => !(excludeBusy && row.in_use))
+  if (candidates.length === 0) return null
+
+  const load = asNumber(loadKg)
+  const loadComplete = options?.loadComplete !== false
+  const ranked = [...candidates].sort((left, right) => {
+    const leftCap = asNumber(left.capacity_kg) ?? Number.POSITIVE_INFINITY
+    const rightCap = asNumber(right.capacity_kg) ?? Number.POSITIVE_INFINITY
+    return leftCap - rightCap
+  })
+
+  if (load != null && loadComplete) {
+    const fit = ranked.find((row) => {
+      const capacity = asNumber(row.capacity_kg)
+      return capacity == null || capacity >= load
+    })
+    if (fit) return fit
+    // Nothing fits: suggest the largest free vehicle so the gap is obvious in the picker.
+    return ranked[ranked.length - 1] ?? null
+  }
+
+  return ranked[0] ?? null
+}

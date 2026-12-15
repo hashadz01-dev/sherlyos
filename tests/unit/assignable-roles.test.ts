@@ -7,7 +7,7 @@ describe("assignable role options", () => {
       { code: "accounts", name: "Accounts" },
       { code: "admin", name: "Admin" },
       { code: "damage_verifier", name: "Damage Verifier" },
-      { code: "delivery_person", name: "Delivery Person" },
+      { code: "driver", name: "Driver" },
       { code: "godown_manager", name: "Godown Manager" },
       { code: "salesperson", name: "Salesperson" },
       { code: "statutory_verifier", name: "Statutory verifier" },
@@ -17,7 +17,7 @@ describe("assignable role options", () => {
     expect(options.map((role) => role.name)).toEqual([
       "Accounts",
       "Admin",
-      "Delivery Person",
+      "Driver",
       "Godown Manager",
       "Salesperson",
       "Store Keeper",

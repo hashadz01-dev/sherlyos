@@ -4,10 +4,10 @@ import { findNavigationItem, navigationItems } from "@/app/navigation"
 const requiredPaths = [
   "/",
   "/orders",
-  "/picking",
   "/dispatch",
   "/delivery-runs",
   "/deliveries",
+  "/delivery-plan",
   "/damage",
   "/receiving",
   "/stock-verification",
@@ -59,11 +59,11 @@ describe("navigation", () => {
     ).toBeFalsy()
   })
 
-  it("keeps Packing registered but hides it from the sidebar", () => {
-    const packing = navigationItems.find((item) => item.to === "/picking")
-    expect(packing?.label).toBe("Packing")
-    expect(packing?.hideInSidebar).toBe(true)
-    expect(packing?.anyPermissions).not.toContain("operations.monitor")
+  it("removes Packing from the sidebar navigation", () => {
+    expect(navigationItems.find((item) => item.to === "/picking")).toBeUndefined()
+    expect(navigationItems.find((item) => item.to === "/delivery-plan")?.label).toBe(
+      "Delivery plan",
+    )
   })
 
   it("gates the Accounts verification queue on orders.verify", () => {

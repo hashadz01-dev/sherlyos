@@ -152,7 +152,7 @@ export function DeliveryRunDetailPage() {
         title={run?.run_number ?? "Run sheet"}
         description={
           run
-            ? `${formatDay(run.delivery_date)} · ${run.delivery_person_name ?? "Delivery person"}`
+            ? `${formatDay(run.delivery_date)} · ${run.delivery_person_name ?? "Driver"}`
             : "Run sheet"
         }
         action={

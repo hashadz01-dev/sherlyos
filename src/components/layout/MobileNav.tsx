@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/sheet"
 import { canSeeNavigationItem } from "@/lib/access/navigation-visibility"
 import { useAccess } from "@/lib/access/use-access"
+import { preloadNavRoute } from "@/lib/routing/preload-nav"
 import { useUiStore } from "@/stores/ui-store"
 
 const shortcutPaths = ["/", "/orders", "/deliveries"]
@@ -88,6 +89,9 @@ function MobileLink({
     <NavLink
       to={to}
       end={end}
+      onMouseEnter={() => preloadNavRoute(to)}
+      onFocus={() => preloadNavRoute(to)}
+      onPointerDown={() => preloadNavRoute(to)}
       className={({ isActive }) =>
         cn(
           "flex min-w-0 flex-col items-center gap-1 px-2 py-2.5 text-center text-[11px] font-medium text-slate-500",

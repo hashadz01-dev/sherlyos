@@ -11,7 +11,6 @@ import {
   Library,
   MapPinned,
   Package,
-  PackageCheck,
   PackageOpen,
   PackagePlus,
   Send,
@@ -74,7 +73,7 @@ export const navigationItems: AppNavItem[] = [
     icon: LayoutDashboard,
     end: true,
   },
-  // ALM: punch-based attendance. Leave and corrections stay empty until their data exists.
+  // ALM: punch-based attendance. Leave approvals stay limited until that chain ships.
   {
     to: "/alm",
     label: "ALM overview",
@@ -128,6 +127,15 @@ export const navigationItems: AppNavItem[] = [
     hideInSidebar: true,
   },
   {
+    to: "/alm/staff-calendar",
+    label: "Staff calendar",
+    title: "Staff calendar",
+    description: "Per-employee month view of punches, leave, offs, and holidays.",
+    group: "ALM",
+    icon: CalendarDays,
+    permission: "attendance.read",
+  },
+  {
     to: "/alm/holidays",
     label: "Holiday calendar",
     title: "Holiday calendar",
@@ -140,7 +148,7 @@ export const navigationItems: AppNavItem[] = [
     to: "/alm/corrections",
     label: "Attendance corrections",
     title: "Attendance corrections",
-    description: "Audit trail of manual attendance changes. Not built yet.",
+    description: "Audit trail of manual attendance and punch-time changes.",
     group: "ALM",
     icon: ScrollText,
     permission: "attendance.read",
@@ -176,22 +184,8 @@ export const navigationItems: AppNavItem[] = [
     permission: "orders.verify",
   },
 
-  {
-    // Hidden: fulfilment is Delivery plan run sheets (OM → GM prior day), not a packing pool board.
-    to: "/picking",
-    label: "Packing",
-    title: "Packing",
-    description:
-      "Legacy FEFO/FIFO packing screens. Day-before fulfilment uses Delivery plan run sheets.",
-    group: "Operations",
-    icon: PackageCheck,
-    hideInSidebar: true,
-    anyPermissions: [
-      "picking.allocate",
-      "picking.manage",
-      "picking.execute",
-    ],
-  },
+  // Packing queue removed from navigation. Godown pick/allocate still lives at /picking/*
+  // (linked from Delivery plan run sheets and order detail) — do not delete those routes.
   {
     to: "/dispatch",
     label: "Dispatch",
@@ -274,7 +268,7 @@ export const navigationItems: AppNavItem[] = [
     label: "Delivery plan",
     title: "Delivery plan",
     description:
-      "For Tuesday deliveries, create and send notes on Monday by shop route and salesperson. Godown Manager receives run sheets, picks, and loads the assigned vehicle.",
+      "Allocate verified orders to route days, create notes, send them to the Godown Manager the day before delivery, and assign vehicle and crew.",
     group: "Operations",
     icon: CalendarClock,
     anyPermissions: [

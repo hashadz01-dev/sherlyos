@@ -25,7 +25,13 @@ export const attendanceKeys = {
   /** Multi-day device-user rows for overview trend charts. */
   deviceUsersRange: (from: string, to: string) =>
     ["attendance", "device-users-range", from, to] as const,
+  /** Staff calendar month for one employee (punches filtered client-side). */
+  staffMonth: (employeeId: string, from: string, to: string) =>
+    ["attendance", "staff-month", employeeId, from, to] as const,
   daily: (workDate: string) => ["attendance", "daily", workDate] as const,
+  /** Manual correction ledger (optional IST day filter). */
+  corrections: (workDate: string | "all") =>
+    ["attendance", "corrections", workDate] as const,
 }
 
 /** Row from attendance_devices (fields the ALM screens show). */
@@ -79,6 +85,24 @@ export type DailyPunchRow = {
   first_punch_at: string
   last_punch_at: string
   punch_count: number
+}
+
+/** One ledger row from attendance_list_corrections. */
+export type AttendanceCorrectionRow = {
+  id: string
+  employee_id: string
+  employee_code: string
+  employee_name: string
+  work_date: string
+  previous_first_punch_at: string | null
+  previous_last_punch_at: string | null
+  previous_punch_count: number
+  new_first_punch_at: string
+  new_last_punch_at: string
+  reason: string
+  corrected_by: string
+  corrected_by_name: string
+  created_at: string
 }
 
 /** Result of a sync run, as returned by the attendance-sync function. */
@@ -269,6 +293,37 @@ export async function listDailyPunches(workDate: string): Promise<DailyPunchRow[
     .eq("work_date", workDate)
   if (error) throw new Error(error.message)
   return (data ?? []) as DailyPunchRow[]
+}
+
+/**
+ * Manual In/Out correction for one employee on one IST day.
+ * Rewrites punch timestamps and appends the corrections ledger.
+ */
+export async function correctEmployeeAttendanceDay(input: {
+  employeeId: string
+  workDate: string
+  inTime: string
+  outTime?: string | null
+  reason: string
+}): Promise<string> {
+  const id = await callRpc<string>("attendance_correct_employee_day", {
+    p_employee_id: input.employeeId,
+    p_work_date: input.workDate,
+    p_in_time: input.inTime,
+    p_out_time: input.outTime?.trim() ? input.outTime : null,
+    p_reason: input.reason,
+  })
+  return id
+}
+
+/** Corrections ledger for one IST day, or the latest rows when workDate is omitted. */
+export async function listAttendanceCorrections(
+  workDate?: string | null,
+): Promise<AttendanceCorrectionRow[]> {
+  const rows = await callRpc<AttendanceCorrectionRow[] | null>("attendance_list_corrections", {
+    p_work_date: workDate?.trim() ? workDate : null,
+  })
+  return rows ?? []
 }
 
 /**

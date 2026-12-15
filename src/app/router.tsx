@@ -126,6 +126,7 @@ import {
   ApplyLeavePage,
   LeaveApprovalsPage,
   HolidayCalendarPage,
+  StaffCalendarPage,
   AttendanceCorrectionsPage,
 } from "@/app/lazy-pages"
 import { ATTENDANCE_READ } from "@/lib/attendance/rules"
@@ -1248,6 +1249,14 @@ export const appRouteObjects: RouteObject[] = [
             element: (
               <RequirePermission permission={LEAVE_READ}>
                 <HolidayCalendarPage />
+              </RequirePermission>
+            ),
+          },
+          {
+            path: "alm/staff-calendar",
+            element: (
+              <RequirePermission permission={ATTENDANCE_READ}>
+                <StaffCalendarPage />
               </RequirePermission>
             ),
           },

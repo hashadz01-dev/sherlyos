@@ -105,10 +105,10 @@ export function dummyCapacityKgForVehicleType(vehicleType: string | null | undef
 }
 
 export const DISPATCH_ASSIGNEE_EMPTY_MESSAGE =
-  "No delivery personnel are available for this godown. Add a Delivery Person in Users & role and assign them to the godown."
+  "No drivers are available for this godown. Add a Driver in Users & role and assign them to the godown."
 
 /**
- * Delivery personnel open this screen from Delivery runs. Godown Managers
+ * Drivers open this screen from Delivery runs. Godown Managers
  * and Office Managers open it from the Dispatch queue. Do not send a
  * driver to /dispatch.
  */

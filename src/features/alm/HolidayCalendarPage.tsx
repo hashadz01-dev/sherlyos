@@ -1,25 +1,18 @@
 /**
- * ALM Holiday calendar — list and manage company holidays by year.
- * Create/edit/delete require leave.manage; everyone with leave.read can view.
+ * ALM Holiday calendar — monthly grid (Sundays + company holidays) and year list.
+ * Create/edit/delete require leave.manage; leave.read can view.
  */
 import { useMemo, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { CalendarDays, Pencil, Trash2 } from "lucide-react"
+import { CalendarDays, ChevronLeft, ChevronRight, Pencil, Trash2 } from "lucide-react"
 import { EmptyState } from "@/components/shared/EmptyState"
 import { LoadingBlock } from "@/components/shared/LoadingState"
 import { PageHeader } from "@/components/shared/PageHeader"
-import { StatusBadge } from "@/components/shared/StatusBadge"
 import { Button } from "@/components/ui/button"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { useAccess } from "@/lib/access/use-access"
+import { findHolidayCoveringDate, isIstSunday } from "@/lib/attendance/overview"
+import { istDateKey } from "@/lib/attendance/rules"
 import {
   deleteHoliday,
   leaveKeys,
@@ -27,13 +20,17 @@ import {
   upsertHoliday,
   type Holiday,
 } from "@/lib/leave/api"
+import {
+  WEEKDAY_HEADERS,
+  buildMonthGrid,
+  formatHolidayDateRange,
+  formatMonthHeading,
+  parseDateKey,
+  shiftMonth,
+} from "@/lib/leave/calendar-grid"
 import { LEAVE_MANAGE, leaveIstYear } from "@/lib/leave/rules"
 import { notify } from "@/lib/utilities/notify"
-
-function formatHolidayRange(startsOn: string, endsOn: string): string {
-  if (startsOn === endsOn) return startsOn
-  return `${startsOn} → ${endsOn}`
-}
+import { cn } from "cn"
 
 export function HolidayCalendarPage() {
   useDocumentTitle("Holiday calendar")
@@ -41,28 +38,37 @@ export function HolidayCalendarPage() {
   const canManage = access.can(LEAVE_MANAGE)
   const queryClient = useQueryClient()
 
-  const currentYear = leaveIstYear()
-  const yearOptions = useMemo(
-    () => [currentYear - 1, currentYear, currentYear + 1, currentYear + 2],
-    [currentYear],
-  )
-  const [year, setYear] = useState(currentYear)
+  const todayKey = istDateKey()
+  const todayParts = parseDateKey(todayKey)
+  const [year, setYear] = useState(todayParts.year)
+  const [month, setMonth] = useState(todayParts.month)
+  const [selectedDate, setSelectedDate] = useState(todayKey)
+
   const [editing, setEditing] = useState<Holiday | null>(null)
-  const [startsOn, setStartsOn] = useState("")
-  const [endsOn, setEndsOn] = useState("")
+  const [startsOn, setStartsOn] = useState(todayKey)
+  const [endsOn, setEndsOn] = useState(todayKey)
   const [name, setName] = useState("")
   const [officeWorking, setOfficeWorking] = useState(false)
   const [notes, setNotes] = useState("")
+  const [formOpen, setFormOpen] = useState(false)
+
+  const yearOptions = useMemo(
+    () => [leaveIstYear() - 1, leaveIstYear(), leaveIstYear() + 1, leaveIstYear() + 2],
+    [],
+  )
 
   const holidays = useQuery({
     queryKey: leaveKeys.holidays(year),
     queryFn: () => listHolidays(year),
   })
 
-  function resetForm() {
+  const grid = useMemo(() => buildMonthGrid(year, month), [year, month])
+  const rows = holidays.data ?? []
+
+  function resetForm(dateKey = selectedDate) {
     setEditing(null)
-    setStartsOn("")
-    setEndsOn("")
+    setStartsOn(dateKey)
+    setEndsOn(dateKey)
     setName("")
     setOfficeWorking(false)
     setNotes("")
@@ -75,6 +81,24 @@ export function HolidayCalendarPage() {
     setName(row.name)
     setOfficeWorking(row.office_working)
     setNotes(row.notes ?? "")
+    setFormOpen(true)
+    setSelectedDate(row.starts_on)
+    const parts = parseDateKey(row.starts_on)
+    setYear(parts.year)
+    setMonth(parts.month)
+  }
+
+  function openAddForDate(dateKey: string) {
+    if (!canManage) return
+    setSelectedDate(dateKey)
+    resetForm(dateKey)
+    setFormOpen(true)
+  }
+
+  function goMonth(delta: number) {
+    const next = shiftMonth(year, month, delta)
+    setYear(next.year)
+    setMonth(next.month)
   }
 
   const save = useMutation({
@@ -87,9 +111,11 @@ export function HolidayCalendarPage() {
         officeWorking,
         notes: notes.trim() || null,
       }),
-    onSuccess: async () => {
+    onSuccess: async (row) => {
       notify.success(editing ? "Holiday updated" : "Holiday added")
-      resetForm()
+      resetForm(row.starts_on)
+      setFormOpen(false)
+      setYear(row.year)
       await queryClient.invalidateQueries({ queryKey: leaveKeys.all })
     },
     onError: (error: Error) => notify.error(error.message),
@@ -99,21 +125,25 @@ export function HolidayCalendarPage() {
     mutationFn: (id: string) => deleteHoliday(id),
     onSuccess: async () => {
       notify.success("Holiday removed")
+      setFormOpen(false)
+      resetForm()
       await queryClient.invalidateQueries({ queryKey: leaveKeys.all })
     },
     onError: (error: Error) => notify.error(error.message),
   })
 
+  const selectedHoliday = findHolidayCoveringDate(rows, selectedDate)
+
   return (
     <section className="min-w-0 space-y-5">
       <PageHeader
         title="Holiday calendar"
-        description="Mark and monitor company holidays by year. Sundays stay weekly offs on employee shifts."
+        description="Sundays are weekly offs. Click any day to see or mark a company holiday."
       />
 
       <div className="flex flex-wrap items-end gap-3">
         <label className="grid gap-1.5 text-sm font-medium">
-          <span>Year</span>
+          <span>Year list</span>
           <select
             aria-label="Holiday year"
             value={year}
@@ -128,12 +158,119 @@ export function HolidayCalendarPage() {
           </select>
         </label>
         <p className="pb-2 text-sm text-muted-foreground">
-          {(holidays.data ?? []).length} holiday
-          {(holidays.data ?? []).length === 1 ? "" : "s"} in {year}
+          {rows.length} holiday{rows.length === 1 ? "" : "s"} in {year}
         </p>
       </div>
 
-      {canManage ? (
+      <div className="rounded-2xl bg-card p-4 ring-1 ring-border sm:p-5">
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            aria-label="Previous month"
+            onClick={() => goMonth(-1)}
+          >
+            <ChevronLeft className="size-4" />
+          </Button>
+          <h2 className="text-base font-semibold text-navy sm:text-lg">
+            {formatMonthHeading(year, month)}
+          </h2>
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            aria-label="Next month"
+            onClick={() => goMonth(1)}
+          >
+            <ChevronRight className="size-4" />
+          </Button>
+        </div>
+        <p className="mb-4 text-sm text-muted-foreground">
+          Sundays are holidays. Click any day to see what it is, add or change a holiday, or note
+          an office-working (red-alert) day.
+        </p>
+
+        {holidays.isLoading ? (
+          <LoadingBlock />
+        ) : holidays.isError ? (
+          <EmptyState
+            icon={CalendarDays}
+            title="Holidays could not be loaded"
+            description={holidays.error.message}
+          />
+        ) : (
+          <div className="overflow-x-auto">
+            <div className="grid min-w-[36rem] grid-cols-7 gap-1.5">
+              {WEEKDAY_HEADERS.map((label) => (
+                <div
+                  key={label}
+                  className="px-1 pb-1 text-center text-[11px] font-semibold tracking-[0.12em] text-muted-foreground"
+                >
+                  {label}
+                </div>
+              ))}
+              {grid.map((cell, index) => {
+                if (!cell.dateKey) {
+                  return <div key={`pad-${index}`} className="min-h-[4.5rem] rounded-lg" />
+                }
+                const holiday = findHolidayCoveringDate(rows, cell.dateKey)
+                const sunday = isIstSunday(cell.dateKey)
+                const selected = cell.dateKey === selectedDate
+                const isToday = cell.dateKey === todayKey
+                return (
+                  <button
+                    key={cell.dateKey}
+                    type="button"
+                    onClick={() => {
+                      setSelectedDate(cell.dateKey!)
+                      if (holiday) {
+                        startEdit(holiday)
+                      } else if (canManage) {
+                        openAddForDate(cell.dateKey!)
+                      }
+                    }}
+                    className={cn(
+                      "flex min-h-[4.5rem] flex-col items-start rounded-lg border px-2 py-1.5 text-left transition",
+                      sunday && !holiday && "border-sky-100 bg-sky-50/80",
+                      holiday && "border-amber-200 bg-amber-50",
+                      !sunday && !holiday && "border-border bg-white hover:bg-slate-50",
+                      selected && "ring-2 ring-[#0e6fc4] ring-offset-1",
+                      isToday && !selected && "border-[#0e6fc4]/50",
+                    )}
+                  >
+                    <span className="text-sm font-semibold text-navy">{cell.dayOfMonth}</span>
+                    {holiday ? (
+                      <span className="mt-1 line-clamp-2 text-[10px] leading-tight text-amber-900/80">
+                        {holiday.office_working
+                          ? `${holiday.name} (working)`
+                          : holiday.name}
+                      </span>
+                    ) : sunday ? (
+                      <span className="mt-1 text-[10px] text-sky-800/70">Holiday</span>
+                    ) : null}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        )}
+
+        {selectedHoliday ? (
+          <p className="mt-3 text-sm text-muted-foreground">
+            Selected {formatHolidayDateRange(selectedHoliday.starts_on, selectedHoliday.ends_on)}:{" "}
+            <span className="font-medium text-foreground">{selectedHoliday.name}</span>
+            {selectedHoliday.office_working ? " (office working)" : ""}
+          </p>
+        ) : (
+          <p className="mt-3 text-sm text-muted-foreground">
+            Selected {formatHolidayDateRange(selectedDate, selectedDate)}
+            {isIstSunday(selectedDate) ? " — weekly off (Sunday)." : "."}
+          </p>
+        )}
+      </div>
+
+      {canManage && formOpen ? (
         <div className="rounded-2xl bg-card p-4 ring-1 ring-border sm:p-5">
           <h2 className="text-sm font-semibold text-navy">
             {editing ? "Edit holiday" : "Add holiday"}
@@ -157,7 +294,7 @@ export function HolidayCalendarPage() {
                 value={startsOn}
                 onChange={(event) => {
                   setStartsOn(event.target.value)
-                  if (!endsOn) setEndsOn(event.target.value)
+                  if (!endsOn || endsOn < event.target.value) setEndsOn(event.target.value)
                 }}
                 className="h-10 rounded-lg border border-input bg-transparent px-2.5 text-sm"
               />
@@ -202,96 +339,102 @@ export function HolidayCalendarPage() {
               <Button type="submit" disabled={save.isPending}>
                 {save.isPending ? "Saving…" : editing ? "Update holiday" : "Add holiday"}
               </Button>
-              {editing ? (
-                <Button type="button" variant="outline" onClick={resetForm}>
-                  Cancel edit
-                </Button>
-              ) : null}
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setFormOpen(false)
+                  resetForm()
+                }}
+              >
+                Cancel
+              </Button>
             </div>
           </form>
         </div>
       ) : null}
 
       <div className="rounded-2xl bg-card ring-1 ring-border">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
+          <h2 className="text-sm font-semibold text-navy">Holidays in {year}</h2>
+          {canManage ? (
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                resetForm(selectedDate)
+                setFormOpen(true)
+              }}
+            >
+              Add holiday
+            </Button>
+          ) : null}
+        </div>
         {holidays.isLoading ? (
           <LoadingBlock />
-        ) : holidays.isError ? (
-          <EmptyState
-            icon={CalendarDays}
-            title="Holidays could not be loaded"
-            description={holidays.error.message}
-          />
-        ) : (holidays.data ?? []).length === 0 ? (
+        ) : rows.length === 0 ? (
           <EmptyState
             icon={CalendarDays}
             title={`No holidays in ${year}`}
             description={
               canManage
-                ? "Add the first holiday for this year using the form above."
+                ? "Click a day on the calendar, or use Add holiday, to mark the first one."
                 : "Admin has not marked holidays for this year yet."
             }
           />
         ) : (
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Dates</TableHead>
-                  <TableHead>Notes</TableHead>
-                  <TableHead>Office</TableHead>
-                  {canManage ? <TableHead className="text-right">Actions</TableHead> : null}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {(holidays.data ?? []).map((row) => (
-                  <TableRow key={row.id}>
-                    <TableCell className="font-medium">{row.name}</TableCell>
-                    <TableCell>{formatHolidayRange(row.starts_on, row.ends_on)}</TableCell>
-                    <TableCell className="max-w-xs truncate text-muted-foreground">
-                      {row.notes || "—"}
-                    </TableCell>
-                    <TableCell>
-                      {row.office_working ? (
-                        <StatusBadge tone="warning">Working</StatusBadge>
-                      ) : (
-                        <StatusBadge tone="info">Holiday</StatusBadge>
-                      )}
-                    </TableCell>
-                    {canManage ? (
-                      <TableCell className="text-right">
-                        <div className="flex justify-end gap-1">
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            aria-label={`Edit ${row.name}`}
-                            onClick={() => startEdit(row)}
-                          >
-                            <Pencil className="size-4" />
-                          </Button>
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            aria-label={`Delete ${row.name}`}
-                            disabled={remove.isPending}
-                            onClick={() => {
-                              if (window.confirm(`Remove “${row.name}”?`)) {
-                                remove.mutate(row.id)
-                              }
-                            }}
-                          >
-                            <Trash2 className="size-4 text-rose-600" />
-                          </Button>
-                        </div>
-                      </TableCell>
+          <ul className="divide-y divide-border">
+            {rows.map((row) => (
+              <li
+                key={row.id}
+                className="flex flex-wrap items-start justify-between gap-3 px-4 py-3"
+              >
+                <div className="min-w-0">
+                  <p className="font-medium text-navy">
+                    {row.name}
+                    {row.office_working ? (
+                      <span className="ml-1.5 text-sm font-normal text-amber-800">
+                        (Office Working)
+                      </span>
                     ) : null}
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
+                  </p>
+                  <p className="mt-0.5 text-sm text-muted-foreground">
+                    {formatHolidayDateRange(row.starts_on, row.ends_on)}
+                  </p>
+                  {row.notes ? (
+                    <p className="mt-1 text-sm text-muted-foreground">{row.notes}</p>
+                  ) : null}
+                </div>
+                {canManage ? (
+                  <div className="flex shrink-0 gap-1">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      aria-label={`Edit ${row.name}`}
+                      onClick={() => startEdit(row)}
+                    >
+                      <Pencil className="size-4" />
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      aria-label={`Delete ${row.name}`}
+                      disabled={remove.isPending}
+                      onClick={() => {
+                        if (window.confirm(`Remove “${row.name}”?`)) {
+                          remove.mutate(row.id)
+                        }
+                      }}
+                    >
+                      <Trash2 className="size-4 text-rose-600" />
+                    </Button>
+                  </div>
+                ) : null}
+              </li>
+            ))}
+          </ul>
         )}
       </div>
     </section>

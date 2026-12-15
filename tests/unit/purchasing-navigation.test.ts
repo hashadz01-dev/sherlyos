@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import migration from "../../supabase/migrations/20261203120000_m9_1_purchasing_foundation.sql?raw"
+import revokeOfficeManagerPurchasingPayroll from "../../supabase/migrations/20261215120000_office_manager_hide_purchasing_payroll.sql?raw"
 import {
   isKnownAppPath,
   navigationGroups,
@@ -8,10 +9,20 @@ import {
 import { canSeeNavigationItem } from "@/lib/access/navigation-visibility"
 import { purchasingPermissions, PURCHASING_GROUP } from "@/lib/purchasing/rules"
 
-/** Role grants exactly as the migration seeds them, so the test cannot drift from the database. */
+/** Effective grants: foundation seed, minus later Office Manager purchasing revoke. */
 function grantsFor(role: string) {
   const pairs = [...migration.matchAll(/\('([a-z_]+)', '(purchasing\.[a-z_.]+)'\)/g)]
-  return new Set(pairs.filter((pair) => pair[1] === role).map((pair) => pair[2]))
+  const granted = new Set(pairs.filter((pair) => pair[1] === role).map((pair) => pair[2]))
+  // Later migration strips every purchasing.* / payroll.* grant from office_manager.
+  if (
+    role === "office_manager" &&
+    /code like 'purchasing\.%'/.test(revokeOfficeManagerPurchasingPayroll)
+  ) {
+    for (const code of [...granted]) {
+      if (code.startsWith("purchasing.")) granted.delete(code)
+    }
+  }
+  return granted
 }
 
 const purchasingItems = navigationItems.filter((item) => item.group === PURCHASING_GROUP)
@@ -27,7 +38,7 @@ describe("Purchasing & Cost navigation", () => {
   it("has exactly five entries in the agreed order", () => {
     expect(purchasingItems.map((item) => item.label)).toEqual([
       "Overview",
-      "Tickets",
+      "Procurement",
       "Approvals",
       "Petty Cash",
       "Recurring Costs",
@@ -41,16 +52,17 @@ describe("Purchasing & Cost navigation", () => {
     ])
   })
 
-  it("registers the group once, right after Operations", () => {
+  it("registers the Purchasing & Cost group once, after Operations (ALM may sit between)", () => {
     expect(navigationGroups.filter((group) => group === PURCHASING_GROUP)).toHaveLength(1)
-    expect(navigationGroups.indexOf(PURCHASING_GROUP)).toBe(
-      navigationGroups.indexOf("Operations") + 1,
+    expect(navigationGroups.indexOf(PURCHASING_GROUP)).toBeGreaterThan(
+      navigationGroups.indexOf("Operations"),
     )
   })
 
   it("does not add screens the plan excludes", () => {
+    // "Procurement" is the agreed tickets label; still ban separate Vendors/Budgets/Reports screens.
     const banned =
-      /daily expenses|vendors?|budgets?|purchases|procurement|goods receiving|settings|reports/i
+      /daily expenses|vendors?|budgets?|purchases|goods receiving|settings|reports/i
     for (const item of purchasingItems) {
       expect(item.label).not.toMatch(banned)
       expect(item.to).not.toMatch(banned)
@@ -77,7 +89,7 @@ describe("Purchasing & Cost navigation", () => {
   it("shows Admin the review screens but not the ticket-raising grant", () => {
     expect(visibleLabels("admin")).toEqual([
       "Overview",
-      "Tickets",
+      "Procurement",
       "Approvals",
       "Petty Cash",
       "Recurring Costs",
@@ -88,7 +100,7 @@ describe("Purchasing & Cost navigation", () => {
   it("shows Accounts everything except Approvals, and denies it approval", () => {
     expect(visibleLabels("accounts")).toEqual([
       "Overview",
-      "Tickets",
+      "Procurement",
       "Petty Cash",
       "Recurring Costs",
     ])
@@ -96,12 +108,20 @@ describe("Purchasing & Cost navigation", () => {
     expect(grantsFor("accounts").has(purchasingPermissions.expenseRecord)).toBe(true)
   })
 
-  it("shows godown and office managers Overview, Tickets and Petty Cash only", () => {
-    for (const role of ["godown_manager", "office_manager"]) {
-      expect(visibleLabels(role)).toEqual(["Overview", "Tickets", "Petty Cash"])
-      expect(grantsFor(role).has(purchasingPermissions.ticketCreate)).toBe(true)
-      expect(grantsFor(role).has(purchasingPermissions.approve)).toBe(false)
-    }
+  it("shows godown managers Overview, Procurement and Petty Cash only", () => {
+    expect(visibleLabels("godown_manager")).toEqual([
+      "Overview",
+      "Procurement",
+      "Petty Cash",
+    ])
+    expect(grantsFor("godown_manager").has(purchasingPermissions.ticketCreate)).toBe(true)
+    expect(grantsFor("godown_manager").has(purchasingPermissions.approve)).toBe(false)
+  })
+
+  it("hides Purchasing & Cost from office managers after the revoke migration", () => {
+    expect(visibleLabels("office_manager")).toEqual([])
+    expect(grantsFor("office_manager").has(purchasingPermissions.access)).toBe(false)
+    expect(grantsFor("office_manager").has(purchasingPermissions.ticketCreate)).toBe(false)
   })
 
   it("shows nothing to roles that have no purchasing grants", () => {
@@ -110,10 +130,10 @@ describe("Purchasing & Cost navigation", () => {
     }
   })
 
-  it("keeps ticket creation to the three requester roles", () => {
+  it("keeps ticket creation to Accounts and godown managers", () => {
     const creators = ["admin", "accounts", "godown_manager", "office_manager", "salesperson"].filter(
       (role) => grantsFor(role).has(purchasingPermissions.ticketCreate),
     )
-    expect(creators).toEqual(["accounts", "godown_manager", "office_manager"])
+    expect(creators).toEqual(["accounts", "godown_manager"])
   })
 })

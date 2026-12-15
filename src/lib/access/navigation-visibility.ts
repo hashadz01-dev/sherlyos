@@ -49,6 +49,8 @@ export const OFFICE_MANAGER_ROLE_PERMISSIONS = [
   "operations.monitor",
   "products.read",
   "shops.read",
+  // Active shops + route memberships (Routes board); assign stays Admin-only.
+  "shops.read_all",
   "vehicles.view",
 ] as const
 

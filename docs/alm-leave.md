@@ -21,7 +21,18 @@
 ## Holiday calendar
 
 - Path: `/alm/holidays` (read: `leave.read`, manage: `leave.manage`).
-- Year selector + list; Admin can add, edit, and delete holidays.
+- Monthly grid (Sundays marked as weekly offs; company holidays highlighted) plus a year list. Admin can add, edit, and delete holidays by clicking a day or using **Add holiday**.
+- ALM Overview **Attendance trend** is month-to-date (1st → selected IST day). **No punch** is not counted on Sundays (weekly off) or company holidays unless the holiday is marked `office_working`.
+
+## Staff calendar
+
+- Path: `/alm/staff-calendar` (needs `attendance.read`). Optional `?emp=<employee-id>`.
+- Left: searchable active staff (Owner / punch-exempt designations excluded). Right: month grid coloured by present / LOP / leave / holiday / weekly off from punches, leave applications, and the holiday calendar.
+
+## Attendance corrections
+
+- Path: `/alm/corrections` (read: `attendance.read`). Date picker + Back to ALM.
+- Edits happen from **Daily register** (`attendance.manage`): each row has **Edit**, which rewrites In/Out punches and appends `attendance_corrections`.
 
 ## Linking employee logins
 

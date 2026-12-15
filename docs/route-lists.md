@@ -1,6 +1,6 @@
 # Routes master and route lists
 
-**Master data → Routes** (`/masters/routes`, needs `shops.read`) shows every geographic sales-visit route, grouped by **route list** and laid out by weekday like the paper route sheets, with each route's shops in visit order. It is read-only. Shops are still assigned to routes from **Shops**.
+**Master data → Routes** (`/masters/routes`, needs `shops.read` for the screen and `shops.read_all` to see active shops on each route) shows every geographic sales-visit route, grouped by **route list** and laid out by weekday like the paper route sheets, with each route's shops in visit order. It is read-only. Shops are still assigned to routes from **Shops**.
 
 A route list is a label on the route (`sales_routes.route_list`). It does not assign a salesperson: shop ownership stays on `shop_salesperson_assignments`, and nothing here touches stock, prices or orders.
 

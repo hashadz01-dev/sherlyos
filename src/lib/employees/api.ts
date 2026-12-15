@@ -21,6 +21,8 @@ export const employeeKeys = {
   events: (id: string) => ["hr-employees", "events", id] as const,
   documents: (id: string) => ["hr-employees", "documents", id] as const,
   linkableProfiles: ["hr-employees", "linkable-profiles"] as const,
+  /** Current shift start/end per employee — ALM register / out-window checks. */
+  currentShifts: ["hr-employees", "current-shifts"] as const,
 }
 
 export type EmployeeDirectoryRow = {
@@ -39,6 +41,8 @@ export type EmployeeDirectoryRow = {
   auth_user_id: string | null
   login_linked: boolean
   date_of_joining: string | null
+  /** Storage path or legacy URL; resolve with resolveEmployeePhotoUrl for display. */
+  photo_path: string | null
 }
 
 export type EmployeeShift = {
@@ -162,6 +166,30 @@ export function isHrEmployeesUnavailable(error: unknown) {
   return isMissingDatabaseObject(error)
 }
 
+/**
+ * Current shift clocks for every employee (ALM Complete / waiting out window).
+ * Missing rows fall back to DEFAULT_SHIFT_* in attendance rules.
+ */
+export async function listCurrentEmployeeShifts(): Promise<
+  Pick<EmployeeShift, "employee_id" | "start_time" | "end_time">[]
+> {
+  const supabase = client()
+  try {
+    const rows = await fetchAllRows((from, to) =>
+      supabase
+        .from("employee_shifts")
+        .select("employee_id, start_time, end_time")
+        .eq("is_current", true)
+        .order("employee_id")
+        .range(from, to),
+    )
+    return rows as Pick<EmployeeShift, "employee_id" | "start_time" | "end_time">[]
+  } catch (error) {
+    if (isHrEmployeesUnavailable(error)) return []
+    throw error
+  }
+}
+
 export async function listEmployeeDirectory(): Promise<EmployeeDirectoryRow[]> {
   const supabase = client()
   try {
@@ -169,7 +197,7 @@ export async function listEmployeeDirectory(): Promise<EmployeeDirectoryRow[]> {
       supabase
         .from("employees")
         .select(
-          "id, employee_code, full_name, designation, designation_source, employment_type, status, phone, email, branch_id, auth_user_id, date_of_joining, branches(id, code, name)",
+          "id, employee_code, full_name, designation, designation_source, employment_type, status, phone, email, branch_id, auth_user_id, date_of_joining, photo_path, branches(id, code, name)",
         )
         // Directory shows EMP-0001… in code order (not A–Z by name)
         .order("employee_code")
@@ -200,6 +228,7 @@ export async function listEmployeeDirectory(): Promise<EmployeeDirectoryRow[]> {
         auth_user_id: (safe.auth_user_id as string | null) ?? null,
         login_linked: Boolean(safe.auth_user_id),
         date_of_joining: (safe.date_of_joining as string | null) ?? null,
+        photo_path: (safe.photo_path as string | null) ?? null,
       }
     })
   } catch (error) {
@@ -350,8 +379,8 @@ export async function createEmployeeRecord(input: CreateEmployeeInput) {
     p_gender: input.gender ?? null,
     p_employment_notes: input.employment_notes ?? null,
     p_shift_label: input.shift_label ?? "Standard",
-    p_shift_start: input.shift_start ?? "09:00",
-    p_shift_end: input.shift_end ?? "17:00",
+    p_shift_start: input.shift_start ?? "08:30",
+    p_shift_end: input.shift_end ?? "17:30",
     p_break_minutes: input.break_minutes ?? 60,
     p_working_days: input.working_days ?? [1, 2, 3, 4, 5, 6],
     p_weekly_off: input.weekly_off ?? 0,

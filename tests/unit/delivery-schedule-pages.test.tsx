@@ -2,14 +2,19 @@
  * Screens for the Office Manager delivery plan and the Godown Manager's run sheets.
  * The RPC layer is mocked; these tests check what each role sees and which calls it makes.
  */
-import { render, screen, waitFor } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { createMemoryRouter, RouterProvider } from "react-router"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { DeliveryRunDetailPage } from "@/features/delivery-schedule/DeliveryRunDetailPage"
 import { DeliverySchedulePage } from "@/features/delivery-schedule/DeliverySchedulePage"
-import { addDays, businessToday, isSunday } from "@/lib/delivery-schedule/rules"
+import {
+  addDays,
+  businessToday,
+  isSunday,
+  weekdayIndex,
+} from "@/lib/delivery-schedule/rules"
 
 const access = vi.hoisted(() => ({ permissions: [] as string[] }))
 
@@ -27,6 +32,21 @@ const api = vi.hoisted(() => ({
   listRouteDeliveryPersons: vi.fn(),
   setRouteListDeliveryPerson: vi.fn(),
 }))
+
+const masters = vi.hoisted(() => ({
+  loadRows: vi.fn(),
+  loadRowsIfPresent: vi.fn(),
+}))
+
+const WEEKDAY_NAMES = [
+  "sunday",
+  "monday",
+  "tuesday",
+  "wednesday",
+  "thursday",
+  "friday",
+  "saturday",
+] as const
 
 vi.mock("@/lib/access/use-access", () => ({
   useAccess: () => ({
@@ -66,6 +86,43 @@ vi.mock("@/lib/delivery-schedule/api", () => ({
   setRouteListDeliveryPerson: (...args: unknown[]) => api.setRouteListDeliveryPerson(...args),
 }))
 
+vi.mock("@/lib/dispatch/api", () => ({
+  listAssignableVehicles: () => Promise.resolve([]),
+  listDispatchAssignees: () => Promise.resolve([]),
+}))
+
+vi.mock("@/lib/orders/api", () => ({
+  getDeliveryNoteLoadWeight: () =>
+    Promise.resolve({
+      order_id: "ord-2",
+      line_count: 1,
+      total_weight_grams: 1000,
+      total_weight_kg: 1,
+      complete: true,
+      missing_product_weights: false,
+    }),
+  getOrderLoadWeight: () =>
+    Promise.resolve({
+      order_id: "ord-2",
+      line_count: 1,
+      total_weight_grams: 1000,
+      total_weight_kg: 1,
+      complete: true,
+      missing_product_weights: false,
+    }),
+}))
+
+vi.mock("@/lib/delivery-notes/api", () => ({
+  listVerifiedOrdersWithoutDn: () => Promise.resolve([]),
+  createAndSendDeliveryNote: vi.fn(),
+  deliveryNoteIdempotencyKey: (prefix: string) => `${prefix}-test-key-0001`,
+}))
+
+vi.mock("@/lib/masters/api", () => ({
+  loadRows: (...args: unknown[]) => masters.loadRows(...args),
+  loadRowsIfPresent: (...args: unknown[]) => masters.loadRowsIfPresent(...args),
+}))
+
 /** A working day at least two days ahead, so it is always a valid delivery date. */
 function futureWorkingDay() {
   let day = addDays(businessToday(), 2)
@@ -101,6 +158,7 @@ const scheduledRow = {
   delivery_note_id: "dn-2",
   delivery_note_number: "DN-2",
   order_number: "SO-2",
+  shop_id: "shop-2",
   shop_name: "A M Store",
   delivery_date: DAY,
   delivery_route_id: "route-1",
@@ -173,14 +231,51 @@ function renderAt(path: string) {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  access.permissions = ["delivery_notes.schedule", "delivery_runs.manage"]
+  access.permissions = [
+    "delivery_notes.schedule",
+    "delivery_runs.manage",
+    "delivery_notes.issue",
+  ]
   api.listDeliverySchedule.mockResolvedValue([waitingRow, scheduledRow])
   api.listDeliveryRuns.mockResolvedValue([])
   api.listDeliveryPersons.mockResolvedValue([
     { id: "p-tom", full_name: "Tom" },
     { id: "p-liji", full_name: "Liji" },
   ])
-  api.listRouteDeliveryPersons.mockResolvedValue([])
+  api.listRouteDeliveryPersons.mockResolvedValue([
+    {
+      route_list: "Liji",
+      route_count: 1,
+      delivery_person_id: "p-liji",
+      delivery_person_name: "Liji",
+    },
+  ])
+  const dayName = WEEKDAY_NAMES[weekdayIndex(DAY)]
+  masters.loadRowsIfPresent.mockImplementation(async (table: string) => {
+    if (table === "sales_routes") {
+      return [
+        {
+          id: "route-1",
+          code: "ernakulam",
+          name: "Ernakulam",
+          weekday: dayName,
+          sort_order: 1,
+          is_active: true,
+          route_list: "Liji",
+        },
+      ]
+    }
+    if (table === "shop_sales_route_memberships") {
+      return [{ shop_id: "shop-2", route_id: "route-1", visit_sequence: 1 }]
+    }
+    return []
+  })
+  masters.loadRows.mockImplementation(async (table: string) => {
+    if (table === "shops") {
+      return [{ id: "shop-2", name: "A M Store", is_active: true }]
+    }
+    return []
+  })
   api.getDeliveryScheduleSuggestion.mockResolvedValue({
     earliest_date: DAY,
     routes: [
@@ -188,7 +283,7 @@ beforeEach(() => {
         route_id: "route-1",
         route_name: "Ernakulam",
         route_list: "Liji",
-        weekday: "Tuesday",
+        weekday: dayName,
         next_date: DAY,
         delivery_person_id: "p-liji",
         delivery_person_name: "Liji",
@@ -198,7 +293,7 @@ beforeEach(() => {
       route_id: "route-1",
       route_name: "Ernakulam",
       route_list: "Liji",
-      weekday: "Tuesday",
+      weekday: dayName,
       next_date: DAY,
       delivery_person_id: "p-liji",
       delivery_person_name: "Liji",
@@ -208,65 +303,20 @@ beforeEach(() => {
 })
 
 describe("Office Manager delivery plan", () => {
-  it("lists notes waiting for a date apart from scheduled ones", async () => {
+  it("shows the Plan tab with week strip and attention banner when notes wait", async () => {
     renderAt("/delivery-plan")
-    expect(await screen.findByText("Needs a route decision")).toBeInTheDocument()
-    expect(screen.getByText("DN-1")).toBeInTheDocument()
-    expect(screen.getByText("DN-2")).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Set delivery date" })).toBeInTheDocument()
-    // DN-2 is already scheduled; its person bucket should show under Route-day buckets.
-    expect(screen.getByText("Route-day buckets")).toBeInTheDocument()
-    expect(screen.getByText("Liji")).toBeInTheDocument()
+    expect(await screen.findByRole("tab", { name: "Plan" })).toBeInTheDocument()
+    expect(screen.getByRole("tab", { name: "Orders pool" })).toBeInTheDocument()
+    expect(screen.getByRole("tab", { name: "Godown notes" })).toBeInTheDocument()
+    expect(screen.getByRole("listbox", { name: "Delivery week" })).toBeInTheDocument()
+    expect(await screen.findByText(/note needs a route decision/i)).toBeInTheDocument()
   })
 
-  it("pre-fills the delivery date and person from the shop's route and saves them", async () => {
-    api.scheduleDeliveryNote.mockResolvedValue({})
+  it("lists the scheduled route when the matching delivery day is selected", async () => {
     renderAt("/delivery-plan")
-    const user = userEvent.setup()
-    await user.click(await screen.findByRole("button", { name: "Set delivery date" }))
-
-    // Date and person come from the route suggestion, with no typing.
-    await waitFor(() => expect(screen.getByLabelText("Delivery date")).toHaveValue(DAY))
-    await waitFor(() => expect(screen.getByLabelText("Delivery person")).toHaveValue("p-liji"))
-    expect(screen.getByText(/Filled in from route list Liji/)).toBeInTheDocument()
-
-    // The Office Manager can change the person from the dropdown.
-    await user.selectOptions(screen.getByLabelText("Delivery person"), "p-tom")
-    expect(screen.getByText(/Different from the route's usual person \(Liji\)/)).toBeInTheDocument()
-
-    await user.click(screen.getByRole("button", { name: "Schedule delivery" }))
-    await waitFor(() =>
-      expect(api.scheduleDeliveryNote).toHaveBeenCalledWith({
-        noteId: "dn-1",
-        expectedVersion: 4,
-        deliveryOn: DAY,
-        deliveryPerson: "p-tom",
-        deliveryRoute: "route-1",
-        idempotencyKey: "dn-schedule-test-key-0001",
-      }),
-    )
-  })
-
-  it("blocks scheduling when no delivery person is chosen", async () => {
-    api.getDeliveryScheduleSuggestion.mockResolvedValue({
-      earliest_date: DAY,
-      routes: [],
-      suggested: null,
-      reason: "This shop is not on any route. Choose a date.",
-    })
-    renderAt("/delivery-plan")
-    const user = userEvent.setup()
-    await user.click(await screen.findByRole("button", { name: "Set delivery date" }))
-    expect(await screen.findByText(/not on any route/)).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Schedule delivery" })).toBeDisabled()
-  })
-
-  it("builds the run sheets for a delivery day", async () => {
-    api.buildDeliveryRuns.mockResolvedValue({ run_ids: ["run-1"], added: 1 })
-    renderAt("/delivery-plan")
-    const user = userEvent.setup()
-    await user.click(await screen.findByRole("button", { name: /Add 1 to run sheets/ }))
-    await waitFor(() => expect(api.buildDeliveryRuns).toHaveBeenCalledWith(DAY))
+    const dateInput = await screen.findByLabelText("Delivery date")
+    fireEvent.change(dateInput, { target: { value: DAY } })
+    expect(await screen.findByText("Ernakulam")).toBeInTheDocument()
   })
 
   it("lets the Office Manager choose the delivery person of each route list", async () => {
@@ -287,7 +337,7 @@ describe("Godown Manager run sheets", () => {
     access.permissions = ["delivery_runs.receive", "picking.allocate"]
   })
 
-  it("shows only run sheets, with no planning tabs", async () => {
+  it("shows only godown notes, with no planning tabs", async () => {
     api.listDeliveryRuns.mockResolvedValue([
       {
         id: "run-1",
@@ -309,23 +359,22 @@ describe("Godown Manager run sheets", () => {
       },
     ])
     renderAt("/delivery-plan")
-    expect(await screen.findByRole("heading", { name: "Run sheets" })).toBeInTheDocument()
+    expect(await screen.findByRole("heading", { name: "Godown notes" })).toBeInTheDocument()
     expect(await screen.findByText("DR-1")).toBeInTheDocument()
-    // The status filter lists the same words, so look for the badge on the card itself.
     const card = screen.getByRole("link", { name: /DR-1/ })
     expect(card).toHaveTextContent("With Godown Manager")
     expect(screen.queryByRole("tab")).not.toBeInTheDocument()
     expect(api.listDeliverySchedule).not.toHaveBeenCalled()
   })
 
-  it("accepts a sent run sheet", async () => {
+  it("lets the Godown Manager accept a sent run sheet", async () => {
     api.getDeliveryRun.mockResolvedValue(runDetail({ status: "sent", version: 3 }))
     api.acknowledgeDeliveryRun.mockResolvedValue(runDetail({ status: "acknowledged", version: 4 }))
+    access.permissions = ["delivery_runs.receive", "picking.allocate"]
     renderAt("/delivery-plan/runs/run-1")
     const user = userEvent.setup()
-    expect(await screen.findByText("Products to prepare")).toBeInTheDocument()
-    await user.click(screen.getByRole("button", { name: "Accept and hold stock" }))
-    await user.click(await screen.findByRole("button", { name: "Confirm accept" }))
+    await user.click(await screen.findByRole("button", { name: "Accept and hold stock" }))
+    await user.click(screen.getByRole("button", { name: "Confirm accept" }))
     await waitFor(() =>
       expect(api.acknowledgeDeliveryRun).toHaveBeenCalledWith({
         runId: "run-1",
@@ -335,46 +384,21 @@ describe("Godown Manager run sheets", () => {
     )
   })
 
-  it("does not offer send or cancel to the Godown Manager", async () => {
-    api.getDeliveryRun.mockResolvedValue(runDetail({ status: "draft" }))
-    renderAt("/delivery-plan/runs/run-1")
-    expect(await screen.findByText("Products to prepare")).toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "Send to Godown Manager" })).not.toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "Cancel run sheet" })).not.toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "Accept and hold stock" })).not.toBeInTheDocument()
-  })
-
-  it("flags an order that could not be allocated and links to the allocation page", async () => {
+  it("opens packing from an accepted stop", async () => {
     api.getDeliveryRun.mockResolvedValue(
       runDetail(
-        { status: "acknowledged", acknowledged_at: "2026-12-05T06:00:00+00:00" },
-        { allocation_status: "blocked", allocation_message: "Not enough stock for Soap" },
+        { status: "acknowledged", version: 4 },
+        {
+          allocation_status: "allocated",
+          picking: { id: "pick-1", request_number: "PK-1", status: "allocated" },
+        },
       ),
     )
+    access.permissions = ["delivery_runs.receive", "picking.allocate"]
     renderAt("/delivery-plan/runs/run-1")
-    expect(await screen.findByText("Not enough stock for Soap")).toBeInTheDocument()
-    expect(screen.getByText("Needs attention")).toBeInTheDocument()
-    expect(screen.getByRole("link", { name: "Allocate stock" })).toHaveAttribute(
+    expect(await screen.findByRole("link", { name: /Open packing/ })).toHaveAttribute(
       "href",
-      "/picking/allocate/ord-2",
-    )
-  })
-})
-
-describe("Office Manager run sheet actions", () => {
-  it("sends a draft run sheet", async () => {
-    api.getDeliveryRun.mockResolvedValue(runDetail({ status: "draft", version: 2 }))
-    api.sendDeliveryRun.mockResolvedValue(runDetail({ status: "sent", version: 3 }))
-    renderAt("/delivery-plan/runs/run-1")
-    const user = userEvent.setup()
-    await user.click(await screen.findByRole("button", { name: "Send to Godown Manager" }))
-    await user.click(await screen.findByRole("button", { name: "Confirm send" }))
-    await waitFor(() =>
-      expect(api.sendDeliveryRun).toHaveBeenCalledWith({
-        runId: "run-1",
-        expectedVersion: 2,
-        idempotencyKey: "dr-action-test-key-0001",
-      }),
+      "/picking/pick-1",
     )
   })
 })

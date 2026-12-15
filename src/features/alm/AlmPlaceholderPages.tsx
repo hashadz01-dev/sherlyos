@@ -1,9 +1,8 @@
 /**
- * ALM screens that need data the app does not have yet (leave, LOP, corrections workflow).
- * They stay empty on purpose: no sample rows, no counts, and no buttons that do nothing.
+ * Shared shell for ALM screens that are not built yet (kept for future placeholders).
+ * Attendance corrections now live in AttendanceCorrectionsPage.
  */
 import type { LucideIcon } from "lucide-react"
-import { ScrollText } from "lucide-react"
 import { EmptyState } from "@/components/shared/EmptyState"
 import { PageHeader } from "@/components/shared/PageHeader"
 import { useDocumentTitle } from "@/hooks/use-document-title"
@@ -13,7 +12,7 @@ import { useDocumentTitle } from "@/hooks/use-document-title"
  * @param props - Titles, copy, and the empty-state icon
  * @returns Page with an empty state
  */
-function AlmPlaceholderPage({
+export function AlmPlaceholderPage({
   title,
   description,
   emptyTitle,
@@ -34,17 +33,5 @@ function AlmPlaceholderPage({
         <EmptyState icon={icon} title={emptyTitle} description={emptyDescription} />
       </div>
     </section>
-  )
-}
-
-export function AttendanceCorrectionsPage() {
-  return (
-    <AlmPlaceholderPage
-      title="Attendance corrections"
-      description="Audit trail of manual attendance and punch-time changes."
-      emptyTitle="Corrections are not available yet"
-      emptyDescription="The correction log is written when attendance changes are made through the app, which arrives in a later milestone."
-      icon={ScrollText}
-    />
   )
 }

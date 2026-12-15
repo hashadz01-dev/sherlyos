@@ -244,3 +244,382 @@ export function notesWaitingForRunSheet<T extends ScheduleRowLike & { run_id: st
 ): number {
   return rows.filter((row) => row.delivery_date && !row.run_id).length
 }
+
+/**
+ * Weekday columns for the route-day beaker board (Mon→Sun). Sunday stays visible but closed —
+ * no route runs that day.
+ */
+export const BEAKER_WEEKDAYS = [
+  { key: "monday", index: 1, short: "Mon", label: "Monday", closed: false },
+  { key: "tuesday", index: 2, short: "Tue", label: "Tuesday", closed: false },
+  { key: "wednesday", index: 3, short: "Wed", label: "Wednesday", closed: false },
+  { key: "thursday", index: 4, short: "Thu", label: "Thursday", closed: false },
+  { key: "friday", index: 5, short: "Fri", label: "Friday", closed: false },
+  { key: "saturday", index: 6, short: "Sat", label: "Saturday", closed: false },
+  { key: "sunday", index: 0, short: "Sun", label: "Sunday", closed: true },
+] as const
+
+export type BeakerWeekdayKey = (typeof BEAKER_WEEKDAYS)[number]["key"]
+
+/** One Mon–Sun column on the Delivery plan beaker board. */
+export type BeakerDayColumn<T extends ScheduleRowLike> = {
+  key: BeakerWeekdayKey
+  label: string
+  shortLabel: string
+  /** Next occurrence of this weekday on or after the earliest delivery day. */
+  date: string
+  /** Sunday columns never accept deliveries. */
+  closed: boolean
+  rows: T[]
+}
+
+/** First calendar day on or after `from` whose weekday index matches `targetIndex`. */
+export function nextWeekdayOnOrAfter(from: string, targetIndex: number): string {
+  let cursor = from
+  for (let step = 0; step < 7; step += 1) {
+    if (weekdayIndex(cursor) === targetIndex) return cursor
+    cursor = addDays(cursor, 1)
+  }
+  throw new Error(`No weekday ${targetIndex} within a week of ${from}`)
+}
+
+/**
+ * Builds the Mon–Sun beaker week for planning: each column is the next occurrence of that
+ * weekday from the earliest bookable delivery day, filled with notes scheduled on that date.
+ */
+export function planningBeakerWeek<T extends ScheduleRowLike>(
+  rows: readonly T[],
+  now: Date = new Date(),
+): BeakerDayColumn<T>[] {
+  const from = earliestDeliveryDay(now)
+  const byDate = new Map<string, T[]>()
+  for (const row of rows) {
+    if (!row.delivery_date) continue
+    const bucket = byDate.get(row.delivery_date)
+    if (bucket) bucket.push(row)
+    else byDate.set(row.delivery_date, [row])
+  }
+
+  return BEAKER_WEEKDAYS.map((day) => {
+    const date = nextWeekdayOnOrAfter(from, day.index)
+    return {
+      key: day.key,
+      label: day.label,
+      shortLabel: day.short,
+      date,
+      closed: day.closed,
+      rows: day.closed ? [] : (byDate.get(date) ?? []),
+    }
+  })
+}
+
+/** Soft fill for the beaker glass (0–1). Scales against the busiest peer, with a small floor. */
+export function beakerFillRatio(orderCount: number, peakCount: number): number {
+  if (orderCount <= 0) return 0
+  const scale = Math.max(peakCount, 4)
+  return Math.min(1, orderCount / scale)
+}
+
+/** Route row needed to lay out beakers like the Routes master (by route list + weekday). */
+export type BeakerRouteSource = {
+  id: string
+  name: string
+  weekday: string | null
+  sort_order: number
+  is_active: boolean
+  route_list?: string | null
+  /** Shops on the master route (visit order), for the beaker body. */
+  shops: Array<{ id: string; name: string; visitSequence: number }>
+}
+
+/** Verified order still waiting for a delivery note — fills beakers before Create & send. */
+export type BeakerPendingOrder = {
+  id: string
+  order_number: string
+  shop_id: string
+  shop_name?: string | null
+  route_id?: string | null
+  route_name?: string | null
+  route_weekday?: string | null
+  salesperson_name?: string | null
+  verified_at?: string | null
+}
+
+/** One route glass under a salesperson (route list) weekday column. */
+export type RouteBeakerCell<T extends ScheduleRowLike> = {
+  routeId: string
+  routeName: string
+  routeList: string | null
+  weekdayKey: BeakerWeekdayKey | "unconfirmed"
+  label: string
+  shortLabel: string
+  /** Next delivery date for this weekday, or null when the route has no weekday. */
+  date: string | null
+  closed: boolean
+  shopCount: number
+  shops: Array<{ id: string; name: string; visitSequence: number }>
+  /** Scheduled delivery notes already on this route day. */
+  rows: T[]
+  /** Verified orders for shops on this route that still need Create & send. */
+  pendingOrders: BeakerPendingOrder[]
+  deliveryPersonName: string | null
+}
+
+export type RouteBeakerListGroup<T extends ScheduleRowLike> = {
+  routeList: string | null
+  label: string
+  deliveryPersonName: string | null
+  routeCount: number
+  shopCount: number
+  orderCount: number
+  /** Mon–Sat columns that have at least one route (Sunday omitted — closed for deliveries). */
+  days: Array<{
+    weekdayKey: BeakerWeekdayKey | "unconfirmed"
+    label: string
+    shortLabel: string
+    date: string | null
+    closed: boolean
+    beakers: RouteBeakerCell<T>[]
+  }>
+}
+
+type ScheduleRouteRow = ScheduleRowLike & {
+  delivery_route_id?: string | null
+  delivery_date?: string | null
+}
+
+/** Notes + pending verified orders shown on a beaker glass. */
+export function beakerOrderCount(beaker: {
+  rows: readonly unknown[]
+  pendingOrders?: readonly unknown[]
+}) {
+  return beaker.rows.length + (beaker.pendingOrders?.length ?? 0)
+}
+
+const WEEKDAY_KEY_TO_INDEX: Record<string, number> = {
+  sunday: 0,
+  monday: 1,
+  tuesday: 2,
+  wednesday: 3,
+  thursday: 4,
+  friday: 5,
+  saturday: 6,
+}
+
+/**
+ * Resolve which sales route a pending verified order belongs on.
+ * Prefer the server route_id; otherwise a single shop membership on an active weekday route.
+ */
+export function resolvePendingOrderRouteId(
+  order: BeakerPendingOrder,
+  routes: readonly BeakerRouteSource[],
+): string | null {
+  if (order.route_id) {
+    const known = routes.find((route) => route.id === order.route_id && route.is_active)
+    if (known) return known.id
+  }
+  const onShop = routes.filter(
+    (route) =>
+      route.is_active &&
+      Boolean(route.weekday) &&
+      route.shops.some((shop) => shop.id === order.shop_id),
+  )
+  if (onShop.length === 1) return onShop[0].id
+  return null
+}
+
+/**
+ * Routes-master layout for Delivery plan: one board per route list (Tom, Liji, …), weekday
+ * columns, and a beaker per geographic route filled with scheduled notes and verified orders
+ * still waiting for Create & send.
+ */
+export function planningRouteBeakerBoard<T extends ScheduleRouteRow>(args: {
+  routes: BeakerRouteSource[]
+  rows: readonly T[]
+  /** Verified orders without a DN — bucketed onto route glasses by shop/route. */
+  pendingOrders?: readonly BeakerPendingOrder[]
+  /** Delivery person mapped to each route list name. */
+  peopleByList?: Record<string, string | null | undefined>
+  /** Preferred display order for known route lists. */
+  listOrder?: readonly string[]
+  now?: Date
+}): RouteBeakerListGroup<T>[] {
+  const now = args.now ?? new Date()
+  const from = earliestDeliveryDay(now)
+  const listOrder = args.listOrder ?? []
+  const peopleByList = args.peopleByList ?? {}
+  const active = args.routes.filter((route) => route.is_active)
+
+  const notesByRouteDate = new Map<string, T[]>()
+  for (const row of args.rows) {
+    if (!row.delivery_date || !row.delivery_route_id) continue
+    const key = `${row.delivery_route_id}:${row.delivery_date}`
+    const bucket = notesByRouteDate.get(key)
+    if (bucket) bucket.push(row)
+    else notesByRouteDate.set(key, [row])
+  }
+
+  // Pending verified orders → route id, then onto that route's next weekday beaker.
+  const pendingByRoute = new Map<string, BeakerPendingOrder[]>()
+  for (const order of args.pendingOrders ?? []) {
+    const routeId = resolvePendingOrderRouteId(order, active)
+    if (!routeId) continue
+    const bucket = pendingByRoute.get(routeId)
+    if (bucket) bucket.push(order)
+    else pendingByRoute.set(routeId, [order])
+  }
+
+  const byList = new Map<string | null, BeakerRouteSource[]>()
+  for (const route of active) {
+    const list = route.route_list?.trim() || null
+    const bucket = byList.get(list) ?? []
+    bucket.push(route)
+    byList.set(list, bucket)
+  }
+
+  const named = [...byList.keys()].filter((name): name is string => name !== null)
+  named.sort((left, right) => {
+    const leftRank = listOrder.indexOf(left)
+    const rightRank = listOrder.indexOf(right)
+    const a = leftRank === -1 ? listOrder.length : leftRank
+    const b = rightRank === -1 ? listOrder.length : rightRank
+    return a - b || left.localeCompare(right)
+  })
+  const orderedLists: Array<string | null> = byList.has(null) ? [...named, null] : named
+
+  // Open weekdays only (Mon–Sat); Sunday never gets a delivery beaker.
+  const openDays = BEAKER_WEEKDAYS.filter((day) => !day.closed)
+
+  return orderedLists.map((listName) => {
+    const listRoutes = (byList.get(listName) ?? [])
+      .slice()
+      .sort((left, right) => left.sort_order - right.sort_order)
+    const personName = listName ? (peopleByList[listName] ?? null) : null
+
+    const dayColumns = openDays
+      .map((day) => {
+        const date = nextWeekdayOnOrAfter(from, day.index)
+        const dayRoutes = listRoutes.filter((route) => route.weekday === day.key)
+        const beakers = dayRoutes.map((route) => {
+          const rows = notesByRouteDate.get(`${route.id}:${date}`) ?? []
+          const pendingOrders = pendingByRoute.get(route.id) ?? []
+          return {
+            routeId: route.id,
+            routeName: route.name,
+            routeList: listName,
+            weekdayKey: day.key,
+            label: day.label,
+            shortLabel: day.short,
+            date,
+            closed: false,
+            shopCount: route.shops.length,
+            shops: route.shops,
+            rows,
+            pendingOrders,
+            deliveryPersonName: personName,
+          } satisfies RouteBeakerCell<T>
+        })
+        return {
+          weekdayKey: day.key as BeakerWeekdayKey,
+          label: day.label,
+          shortLabel: day.short,
+          date,
+          closed: false,
+          beakers,
+        }
+      })
+      .filter((column) => column.beakers.length > 0)
+
+    const unconfirmedRoutes = listRoutes.filter((route) => !route.weekday)
+    if (unconfirmedRoutes.length > 0) {
+      dayColumns.push({
+        weekdayKey: "unconfirmed",
+        label: "Unconfirmed",
+        shortLabel: "—",
+        date: null,
+        closed: true,
+        beakers: unconfirmedRoutes.map((route) => ({
+          routeId: route.id,
+          routeName: route.name,
+          routeList: listName,
+          weekdayKey: "unconfirmed",
+          label: "Unconfirmed",
+          shortLabel: "—",
+          date: null,
+          closed: true,
+          shopCount: route.shops.length,
+          shops: route.shops,
+          rows: [],
+          // Still surface pending orders on unconfirmed routes so OM sees the gap.
+          pendingOrders: pendingByRoute.get(route.id) ?? [],
+          deliveryPersonName: personName,
+        })),
+      })
+    }
+
+    const allBeakers = dayColumns.flatMap((column) => column.beakers)
+    return {
+      routeList: listName,
+      label: listName ?? "No route list",
+      deliveryPersonName: personName,
+      routeCount: listRoutes.length,
+      shopCount: listRoutes.reduce((sum, route) => sum + route.shops.length, 0),
+      orderCount: allBeakers.reduce((sum, beaker) => sum + beakerOrderCount(beaker), 0),
+      days: dayColumns,
+    }
+  })
+}
+
+/** Map a lowercase weekday name to the calendar index used by nextWeekdayOnOrAfter. */
+export function weekdayKeyIndex(weekday: string | null | undefined): number | null {
+  if (!weekday) return null
+  const index = WEEKDAY_KEY_TO_INDEX[weekday.trim().toLowerCase()]
+  return index == null ? null : index
+}
+
+/**
+ * One real Mon→Sun calendar week containing `anchor` (ISO day).
+ * Fixes the old beaker board that mixed next-weekday dates out of order.
+ */
+export function calendarWeekContaining(anchor: string): string[] {
+  const index = weekdayIndex(anchor)
+  // Monday = start. Sunday (0) rolls back 6 days to the week's Monday.
+  const mondayOffset = index === 0 ? -6 : 1 - index
+  const monday = addDays(anchor, mondayOffset)
+  return Array.from({ length: 7 }, (_, step) => addDays(monday, step))
+}
+
+/** Local send cutoff hour (Asia/Kolkata wall clock) the day before delivery. */
+export const GODOWN_SEND_CUTOFF_HOUR = 18
+
+/** ISO datetime string for the send-to-godown deadline of a delivery day. */
+export function godownSendCutoffAt(deliveryDay: string): string {
+  const sendDay = sendDayFor(deliveryDay)
+  const hour = String(GODOWN_SEND_CUTOFF_HOUR).padStart(2, "0")
+  return `${sendDay}T${hour}:00:00+05:30`
+}
+
+export type CutoffUrgency = "ok" | "soon" | "overdue"
+
+/** How urgent the send cutoff is relative to `now`. */
+export function cutoffUrgency(
+  deliveryDay: string,
+  now: Date = new Date(),
+): { sendDay: string; cutoffAt: string; urgency: CutoffUrgency; label: string } {
+  const sendDay = sendDayFor(deliveryDay)
+  const cutoffAt = godownSendCutoffAt(deliveryDay)
+  const cutoffMs = Date.parse(cutoffAt)
+  const remainingMs = cutoffMs - now.getTime()
+  const hour = GODOWN_SEND_CUTOFF_HOUR
+  const label = `Send notes to godown by ${formatDay(sendDay)}, ${hour > 12 ? hour - 12 : hour}:00 ${
+    hour >= 12 ? "PM" : "AM"
+  }`
+  if (!Number.isFinite(cutoffMs) || remainingMs < 0) {
+    return { sendDay, cutoffAt, urgency: "overdue", label }
+  }
+  // Amber inside the last 4 hours before cutoff.
+  if (remainingMs <= 4 * 60 * 60 * 1000) {
+    return { sendDay, cutoffAt, urgency: "soon", label }
+  }
+  return { sendDay, cutoffAt, urgency: "ok", label }
+}

@@ -4,6 +4,7 @@
 
 import { callRpc } from "@/lib/masters/api"
 import { CASUAL_LEAVE_TYPE, leaveIstYear } from "@/lib/leave/rules"
+import { getSupabaseBrowserClient } from "@/lib/supabase/client"
 
 export const leaveKeys = {
   all: ["leave"] as const,
@@ -11,6 +12,9 @@ export const leaveKeys = {
   balance: (employeeId: string | null, year: number) =>
     ["leave", "balance", employeeId, year] as const,
   myApplications: ["leave", "my-applications"] as const,
+  /** Leave rows overlapping a month for one employee (staff calendar). */
+  employeeMonth: (employeeId: string, from: string, to: string) =>
+    ["leave", "employee-month", employeeId, from, to] as const,
   holidays: (year: number) => ["leave", "holidays", year] as const,
 }
 
@@ -97,6 +101,30 @@ export async function listMyLeaveApplications(): Promise<LeaveApplication[]> {
 export async function listHolidays(year: number): Promise<Holiday[]> {
   const rows = await callRpc<Holiday[] | null>("holiday_list", { p_year: year })
   return rows ?? []
+}
+
+/**
+ * Leave applications that overlap [fromDate, toDate] for one employee.
+ * RLS limits rows to own applications unless the caller can approve/manage.
+ */
+export async function listEmployeeLeaveInRange(
+  employeeId: string,
+  fromDate: string,
+  toDate: string,
+): Promise<LeaveApplication[]> {
+  const supabase = getSupabaseBrowserClient()
+  if (!supabase) throw new Error("Supabase is not configured.")
+  const { data, error } = await supabase
+    .from("leave_applications")
+    .select(
+      "id, employee_id, leave_type, from_date, to_date, days, reason, status, created_by, created_at, updated_at",
+    )
+    .eq("employee_id", employeeId)
+    .lte("from_date", toDate)
+    .gte("to_date", fromDate)
+    .order("from_date")
+  if (error) throw new Error(error.message)
+  return (data ?? []) as LeaveApplication[]
 }
 
 /** Create or update a holiday (leave.manage). */

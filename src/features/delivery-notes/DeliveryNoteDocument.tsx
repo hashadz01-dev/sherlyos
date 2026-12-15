@@ -31,6 +31,10 @@ export type DeliveryNoteDocumentProps = {
   company?: CompanyPrintIdentity | null
   seller?: StatutorySellerIdentity | null
   shopTax?: ShopTaxIdentity | null
+  /** Resolved display name when the note is scheduled on a route day. */
+  deliveryPersonName?: string | null
+  /** Planned or confirmed vehicle label (registration / display name). */
+  vehicleLabel?: string | null
 }
 
 export function DeliveryNoteDocument({
@@ -38,6 +42,8 @@ export function DeliveryNoteDocument({
   company = null,
   seller = null,
   shopTax = null,
+  deliveryPersonName = null,
+  vehicleLabel = null,
 }: DeliveryNoteDocumentProps) {
   const note = detail.delivery_note
   const lines = detail.lines
@@ -188,6 +194,21 @@ export function DeliveryNoteDocument({
       <div className="relative border-b border-black px-3 py-2 text-xs">
         <p className="text-neutral-600">Delivery quantity</p>
         <p className="font-medium">{totalCases} cases</p>
+      </div>
+
+      {/* Route logistics: filled once the Office Manager schedules the note on a beaker day. */}
+      <div className="relative grid grid-cols-1 gap-1 border-b border-black px-3 py-2 text-xs sm:grid-cols-3">
+        <p>
+          <span className="font-semibold">Delivery date :</span>{" "}
+          {note.delivery_date ? formatNoteDate(note.delivery_date) : "—"}
+        </p>
+        <p>
+          <span className="font-semibold">Delivery person :</span>{" "}
+          {dash(deliveryPersonName ?? note.delivery_person_name)}
+        </p>
+        <p>
+          <span className="font-semibold">Vehicle :</span> {dash(vehicleLabel)}
+        </p>
       </div>
 
       <div className="relative grid grid-cols-1 gap-3 border-b border-black px-3 py-2 text-xs sm:grid-cols-2">

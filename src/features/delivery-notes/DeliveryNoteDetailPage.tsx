@@ -23,6 +23,7 @@ import {
   type DeliveryNoteStatus,
 } from "@/lib/delivery-notes/api"
 import { formatDay } from "@/lib/delivery-schedule/rules"
+import { plannedVehicleLabel } from "@/lib/delivery-schedule/vehicle-plan"
 import { getDeliveryNoteLoadWeight } from "@/lib/orders/api"
 import { loadWeightLabel } from "@/lib/products/weight"
 import {
@@ -238,6 +239,27 @@ export function DeliveryNoteDetailPage() {
                 {loadWeight.isLoading ? "Loading…" : loadWeightLabel(loadWeight.data)}
               </span>
             </p>
+            {note.delivery_date || note.delivery_person_name ? (
+              <p className="mt-2 text-sm text-muted-foreground">
+                {note.delivery_date ? (
+                  <>
+                    Delivery{" "}
+                    <span className="font-medium text-foreground">
+                      {formatDay(note.delivery_date)}
+                    </span>
+                  </>
+                ) : null}
+                {note.delivery_date && note.delivery_person_name ? " · " : null}
+                {note.delivery_person_name ? (
+                  <>
+                    Person{" "}
+                    <span className="font-medium text-foreground">
+                      {note.delivery_person_name}
+                    </span>
+                  </>
+                ) : null}
+              </p>
+            ) : null}
 
             <div className="mt-3">
               <OperationalTimestamps
@@ -269,6 +291,8 @@ export function DeliveryNoteDetailPage() {
             company={identity.data ?? null}
             seller={seller}
             shopTax={shopTaxRow}
+            deliveryPersonName={note.delivery_person_name}
+            vehicleLabel={plannedVehicleLabel(note.delivery_date, note.delivery_person_id)}
           />
         </div>
       ) : null}

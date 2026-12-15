@@ -42,9 +42,9 @@ describe("Accounts company-wide godown access copy", () => {
     expect(view.explicitAssignments).toEqual(["Godown-1"])
   })
 
-  it("labels Delivery Person as company-wide without inventing assignment rows", () => {
+  it("labels Driver as company-wide without inventing assignment rows", () => {
     const view = describeEmployeeGodownAccess({
-      roleCodes: ["delivery_person"],
+      roleCodes: ["driver"],
       assignedBranchNames: ["Godown-1"],
     })
     expect(view.companyWide).toBe(true)
@@ -71,11 +71,11 @@ describe("Accounts company-wide godown access copy", () => {
     ).toBe(true)
   })
 
-  it("treats Accounts, Godown Manager, Store Keeper, Delivery Person, and Office Manager as company-wide even before the permission catalog loads", () => {
+  it("treats Accounts, Godown Manager, Store Keeper, Driver, and Office Manager as company-wide even before the permission catalog loads", () => {
     expect(hasCompanyWideGodownAccess(() => false, ["accounts"])).toBe(true)
     expect(hasCompanyWideGodownAccess(() => false, ["godown_manager"])).toBe(true)
     expect(hasCompanyWideGodownAccess(() => false, ["store_keeper"])).toBe(true)
-    expect(hasCompanyWideGodownAccess(() => false, ["delivery_person"])).toBe(true)
+    expect(hasCompanyWideGodownAccess(() => false, ["driver"])).toBe(true)
     expect(hasCompanyWideGodownAccess(() => false, ["office_manager"])).toBe(true)
     expect(
       hasCompanyWideGodownAccess(

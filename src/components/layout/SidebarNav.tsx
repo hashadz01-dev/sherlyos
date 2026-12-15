@@ -21,6 +21,7 @@ import {
   isNavigationPathActive,
 } from "@/lib/access/navigation-visibility"
 import { useAccess } from "@/lib/access/use-access"
+import { preloadNavRoute, preloadNavRoutesIdle } from "@/lib/routing/preload-nav"
 import type { NavGroup } from "@/types/navigation"
 
 /** One icon per section so the collapsed rail stays short enough to scan. */
@@ -94,6 +95,19 @@ export function SidebarNav({
     if (typeof activeRef.current?.scrollIntoView !== "function") return
     activeRef.current.scrollIntoView({ block: "nearest" })
   }, [pathname, collapsed])
+
+  // Stable string of open-section paths so this effect does not re-run every render
+  const openPathKey = visible
+    .filter((item) => openGroups.has(item.group))
+    .map((item) => item.to)
+    .join("|")
+
+  // Warm chunks for every open section while the browser is idle, so the next click
+  // does not wait on the first download of that module.
+  useEffect(() => {
+    if (collapsed || loading || !openPathKey) return
+    preloadNavRoutesIdle(openPathKey.split("|"))
+  }, [collapsed, loading, openPathKey])
 
   const needle = query.trim().toLowerCase()
 
@@ -214,6 +228,10 @@ export function SidebarNav({
                           to={item.to}
                           end={item.end}
                           tabIndex={open ? undefined : -1}
+                          // Hover / focus / press start the chunk download before navigation
+                          onMouseEnter={() => preloadNavRoute(item.to)}
+                          onFocus={() => preloadNavRoute(item.to)}
+                          onPointerDown={() => preloadNavRoute(item.to)}
                           onClick={onNavigate}
                           title={item.label}
                           aria-current={active ? "page" : undefined}

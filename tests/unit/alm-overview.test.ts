@@ -1,13 +1,17 @@
 import { describe, expect, it } from "vitest"
 import type { DeviceUserDaily } from "@/lib/attendance/api"
 import {
-  buildDeviceBreakdown,
   buildOverviewKpis,
+  buildTrendSeries,
   findHolidayCoveringDate,
   formatHolidayBannerDate,
   godownHolidayBannerText,
+  isAttendanceExpectedDay,
   isGodownPunchDevice,
+  isIstSunday,
   listIstDateKeys,
+  mergeDeviceUserDailyByPerson,
+  monthStartIstDateKey,
   punchDeviceLabel,
   shiftIstDateKey,
 } from "@/lib/attendance/overview"
@@ -85,53 +89,34 @@ describe("ALM overview aggregations", () => {
     expect(kpis.halfLop).toBe(0)
   })
 
+  it("treats a Godown-only punch as Present (either device clears Pending punch)", () => {
+    const staff = [
+      employee({ id: "a", full_name: "A", employee_code: "A" }),
+      employee({ id: "b", full_name: "B", employee_code: "B" }),
+    ]
+    // B punched only on the Godown device — still company Present.
+    const mergedDay = mergeDeviceUserDailyByPerson([
+      punch({
+        device_user_id: "1",
+        employee_id: "a",
+        device_serial: "OFFICE-1",
+        punch_count: 2,
+      }),
+      punch({
+        device_user_id: "2",
+        employee_id: "b",
+        device_serial: "GODOWN-1",
+        punch_count: 2,
+      }),
+    ])
+    const kpis = buildOverviewKpis(staff, mergedDay, "all")
+    expect(kpis.present).toBe(2)
+    expect(kpis.pendingPunch).toBe(0)
+  })
+
   it("labels Office and Godown punch-in devices", () => {
     expect(punchDeviceLabel("OFFICE", "Office")).toBe("Office Punch-in device")
     expect(punchDeviceLabel("GODOWN", "Godown")).toBe("Godown Punch-in device")
-  })
-
-  it("builds a two-row punch-in device breakdown from day + roster punches", () => {
-    const devices = [
-      {
-        serial_number: "PGG2241300252",
-        device_name: "GODOWN",
-        location: "Godown",
-        is_active: true,
-      },
-      {
-        serial_number: "PGG2241300249",
-        device_name: "OFFICE",
-        location: "Office",
-        is_active: true,
-      },
-    ]
-    const today = [
-      punch({ device_user_id: "1", device_serial: "PGG2241300249", employee_id: "a" }),
-      punch({ device_user_id: "2", device_serial: "PGG2241300249", employee_id: "b" }),
-      punch({ device_user_id: "3", device_serial: "PGG2241300252", employee_id: "c" }),
-    ]
-    // Lookback includes one Office person who did not punch today.
-    const roster = [
-      ...today,
-      punch({
-        device_user_id: "4",
-        device_serial: "PGG2241300249",
-        employee_id: "d",
-        work_date: "2026-12-09",
-      }),
-    ]
-
-    const rows = buildDeviceBreakdown(today, devices, roster)
-
-    expect(rows).toHaveLength(2)
-    expect(rows[0]?.label).toBe("Office Punch-in device")
-    expect(rows[0]?.present).toBe(2)
-    expect(rows[0]?.active).toBe(3)
-    expect(rows[0]?.attendanceRate).toBe(67)
-    expect(rows[1]?.label).toBe("Godown Punch-in device")
-    expect(rows[1]?.present).toBe(1)
-    expect(rows[1]?.active).toBe(1)
-    expect(rows[1]?.attendanceRate).toBe(100)
   })
 
   it("formats the godown holiday banner for a covering holiday", () => {
@@ -157,5 +142,81 @@ describe("ALM overview aggregations", () => {
     expect(godownHolidayBannerText("2026-12-11", null)).toBeNull()
     expect(isGodownPunchDevice("Godown Punch-in device")).toBe(true)
     expect(isGodownPunchDevice("Office Punch-in device")).toBe(false)
+  })
+
+  it("treats Sundays and closed holidays as days without punch expectation", () => {
+    // 13 Dec 2026 is a Sunday — weekly off, never “No punch”.
+    expect(isIstSunday("2026-12-13")).toBe(true)
+    expect(isAttendanceExpectedDay("2026-12-13", [])).toBe(false)
+    // Weekday with no calendar holiday still expects punches.
+    expect(isIstSunday("2026-12-15")).toBe(false)
+    expect(isAttendanceExpectedDay("2026-12-15", [])).toBe(true)
+
+    const closedHoliday: Holiday = {
+      id: "h2",
+      year: 2026,
+      name: "Founders Day",
+      starts_on: "2026-12-14",
+      ends_on: "2026-12-14",
+      office_working: false,
+      notes: null,
+      created_by: null,
+      created_at: "2026-01-01T00:00:00Z",
+      updated_at: "2026-01-01T00:00:00Z",
+    }
+    expect(isAttendanceExpectedDay("2026-12-14", [closedHoliday])).toBe(false)
+
+    const officeWorkingHoliday: Holiday = {
+      ...closedHoliday,
+      id: "h3",
+      office_working: true,
+    }
+    // Office still works — “No punch” remains meaningful.
+    expect(isAttendanceExpectedDay("2026-12-14", [officeWorkingHoliday])).toBe(true)
+  })
+
+  it("builds a month-to-date trend that zeros No punch on Sundays", () => {
+    expect(monthStartIstDateKey("2026-12-15")).toBe("2026-12-01")
+    const keys = listIstDateKeys("2026-12-01", "2026-12-15")
+    expect(keys[0]).toBe("2026-12-01")
+    expect(keys.at(-1)).toBe("2026-12-15")
+    expect(keys).toContain("2026-12-13")
+
+    const series = buildTrendSeries(
+      ["2026-12-12", "2026-12-13", "2026-12-15"],
+      [
+        punch({
+          device_user_id: "1",
+          employee_id: "a",
+          work_date: "2026-12-12",
+          punch_count: 2,
+        }),
+        punch({
+          device_user_id: "1",
+          employee_id: "a",
+          work_date: "2026-12-15",
+          punch_count: 2,
+        }),
+      ],
+      47,
+      [],
+    )
+
+    const friday = series.find((row) => row.date === "2026-12-12")
+    const sunday = series.find((row) => row.date === "2026-12-13")
+    const monday = series.find((row) => row.date === "2026-12-15")
+
+    expect(friday?.present).toBe(1)
+    expect(friday?.absent).toBe(46)
+    expect(friday?.attendanceExpected).toBe(true)
+
+    // Sunday: do not treat the whole roster as No punch.
+    expect(sunday?.present).toBe(0)
+    expect(sunday?.absent).toBe(0)
+    expect(sunday?.attendanceExpected).toBe(false)
+
+    expect(monday?.present).toBe(1)
+    expect(monday?.absent).toBe(46)
+    expect(monday?.attendanceExpected).toBe(true)
   })
 })

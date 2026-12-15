@@ -34,6 +34,17 @@ describe("Office Manager dispatch ownership", () => {
     expect(paths).not.toContain("/picking")
   })
 
+  it("hides Purchasing & Cost and Payroll sidebar modules", () => {
+    const visible = visibleNavigationItems(navigationItems, officeManagerCan).filter(
+      (item) => !item.hideInSidebar,
+    )
+    const paths = visible.map((item) => item.to)
+    expect(paths.some((path) => path.startsWith("/purchasing"))).toBe(false)
+    expect(paths.some((path) => path.startsWith("/payroll"))).toBe(false)
+    expect(officeManagerCan("purchasing.access")).toBe(false)
+    expect(officeManagerCan("payroll.access")).toBe(false)
+  })
+
   it("labels preparing unassigned rows as Assign for Office Manager", () => {
     expect(
       dispatchQueueActionLabel({

@@ -4,10 +4,13 @@
  */
 
 import type { DeviceUserDaily } from "@/lib/attendance/api"
-import { dayStatus, istDateKey } from "@/lib/attendance/rules"
-import type { EmployeeDirectoryRow } from "@/lib/employees/api"
+import { dayOutPunchAt, dayStatus, istDateKey } from "@/lib/attendance/rules"
+import type { EmployeeDirectoryRow, EmployeeShift } from "@/lib/employees/api"
 import { isAttendanceExemptDesignation } from "@/lib/employees/rules"
 import type { Holiday } from "@/lib/leave/api"
+
+/** Minimal shift clocks for out-window status (defaults apply when missing). */
+export type AlmShiftClock = Pick<EmployeeShift, "employee_id" | "start_time" | "end_time">
 
 export type AlmOverviewKpis = {
   activeStaff: number
@@ -28,7 +31,7 @@ export type AlmAttentionRow = {
   key: string
   name: string
   detail: string
-  tag: "½ day" | "Missing out" | "Unmapped" | "No punch"
+  tag: "½ day" | "Missing out" | "Unmapped" | "Pending punch-in"
   tone: "warning" | "danger" | "neutral" | "info"
 }
 
@@ -47,22 +50,12 @@ export type AlmTrendPoint = {
   label: string
   present: number
   incomplete: number
+  /** Staff with no punch — always 0 on Sundays and company holidays. */
   absent: number
   leave: number
   lop: number
-}
-
-export type AlmDeviceBreakdownRow = {
-  /** Device serial number used as the filter key. */
-  deviceSerial: string
-  label: string
-  active: number
-  present: number
-  halfLop: number
-  lop: number
-  onLeave: number
-  offHoliday: number
-  attendanceRate: number | null
+  /** False on weekly off (Sunday) or a company holiday that closes attendance. */
+  attendanceExpected: boolean
 }
 
 /** Display labels for the two known eTimeTrack devices. */
@@ -96,7 +89,7 @@ export function shiftIstDateKey(workDate: string, deltaDays: number): string {
 export function listIstDateKeys(from: string, to: string): string[] {
   const keys: string[] = []
   let cursor = from
-  // Hard stop guards a bad range from hanging the UI.
+  // Hard stop guards a bad range from hanging the UI (month-to-date fits under 40).
   for (let i = 0; i < 62; i += 1) {
     keys.push(cursor)
     if (cursor === to) break
@@ -104,6 +97,43 @@ export function listIstDateKeys(from: string, to: string): string[] {
     if (cursor > to) break
   }
   return keys
+}
+
+/** First calendar day of the IST month that contains `workDate` (yyyy-mm-01). */
+export function monthStartIstDateKey(workDate: string): string {
+  const [y, m] = workDate.split("-")
+  if (!y || !m) return workDate
+  return `${y}-${m}-01`
+}
+
+/**
+ * Weekday of an IST date key (0 = Sunday … 6 = Saturday).
+ * Uses the civil yyyy-mm-dd itself — work_date is already the IST calendar day.
+ */
+export function istWeekdayIndex(workDate: string): number {
+  const [y, m, d] = workDate.split("-").map(Number)
+  return new Date(Date.UTC(y, m - 1, d)).getUTCDay()
+}
+
+/** True when the IST calendar day is Sunday (weekly off for ALM punch expectation). */
+export function isIstSunday(workDate: string): boolean {
+  return istWeekdayIndex(workDate) === 0
+}
+
+/**
+ * Whether punch attendance is expected for overview “No punch” counts.
+ * Sundays are weekly off. Company holidays close attendance unless marked
+ * office_working (office still runs that day).
+ */
+export function isAttendanceExpectedDay(
+  workDate: string,
+  holidays: readonly Holiday[] = [],
+): boolean {
+  if (isIstSunday(workDate)) return false
+  const holiday = findHolidayCoveringDate(holidays, workDate)
+  if (!holiday) return true
+  // office_working = red-alert style day where the office still works.
+  return holiday.office_working === true
 }
 
 /**
@@ -135,8 +165,10 @@ export function formatTrendTick(workDate: string): string {
 }
 
 /**
- * Build KPIs for one day. Present counts distinct device users who punched.
- * Pending punch = active HR staff still without a mapped punch that day.
+ * Build KPIs for one day.
+ * Present = distinct mapped staff who punched on any device that day (Office or
+ * Godown — either device counts). Pending punch = active HR staff with no mapped
+ * punch on any device that day.
  */
 export function buildOverviewKpis(
   employees: EmployeeDirectoryRow[],
@@ -187,14 +219,18 @@ export function buildOverviewKpis(
 }
 
 /**
- * People who need a look today: missing out punch, unmapped IDs, or active staff with no punch.
+ * People who need a look today: missing out after shift end, unmapped IDs, or
+ * active staff with no punch. Mid-shift "Waiting for punch-out" is not listed.
  */
 export function buildAttentionRows(
   employees: EmployeeDirectoryRow[],
   dayRows: DeviceUserDaily[],
   branchId: string | "all",
+  shifts: AlmShiftClock[] = [],
+  now: Date = new Date(),
 ): AlmAttentionRow[] {
   const byId = new Map(employees.map((row) => [row.id, row]))
+  const shiftById = new Map(shifts.map((row) => [row.employee_id, row]))
   const rows: AlmAttentionRow[] = []
 
   for (const punch of dayRows) {
@@ -213,7 +249,17 @@ export function buildAttentionRows(
       continue
     }
 
-    if (punch.punch_count === 1) {
+    const shift = shiftById.get(punch.employee_id)
+    const status = dayStatus({
+      punchCount: punch.punch_count,
+      lastPunchAt: punch.last_punch_at,
+      workDate: punch.work_date,
+      shiftStart: shift?.start_time,
+      shiftEnd: shift?.end_time,
+      now,
+    })
+    // Only after shift end without a valid out — not mid-shift waiting.
+    if (status.label === "Missing out punch") {
       rows.push({
         key: `out-${punch.employee_id}`,
         name: employee?.full_name ?? "Mapped employee",
@@ -241,8 +287,8 @@ export function buildAttentionRows(
       detail:
         [employee.designation, employee.branch_name, employee.employee_code]
           .filter(Boolean)
-          .join(" · ") || "No punch",
-      tag: "No punch",
+          .join(" · ") || "Pending punch-in",
+      tag: "Pending punch-in",
       tone: "danger",
     })
   }
@@ -252,13 +298,17 @@ export function buildAttentionRows(
 
 /**
  * Recent check-in / check-out list for the selected day (latest activity first).
+ * Out time is only filled when the last punch clears the shift-end window.
  */
 export function buildRecentPunchRows(
   employees: EmployeeDirectoryRow[],
   dayRows: DeviceUserDaily[],
   branchId: string | "all",
+  shifts: AlmShiftClock[] = [],
+  now: Date = new Date(),
 ): AlmRecentPunchRow[] {
   const byId = new Map(employees.map((row) => [row.id, row]))
+  const shiftById = new Map(shifts.map((row) => [row.employee_id, row]))
 
   return dayRows
     .filter((row) => {
@@ -268,7 +318,16 @@ export function buildRecentPunchRows(
     })
     .map((row) => {
       const employee = row.employee_id ? byId.get(row.employee_id) : undefined
-      const status = dayStatus(row.punch_count)
+      const shift = row.employee_id ? shiftById.get(row.employee_id) : undefined
+      const statusInput = {
+        punchCount: row.punch_count,
+        lastPunchAt: row.last_punch_at,
+        workDate: row.work_date,
+        shiftStart: shift?.start_time,
+        shiftEnd: shift?.end_time,
+        now,
+      }
+      const status = dayStatus(statusInput)
       return {
         key: `${row.device_serial}-${row.device_user_id}`,
         name: employee
@@ -279,7 +338,7 @@ export function buildRecentPunchRows(
             .filter(Boolean)
             .join(" · ") || row.device_serial,
         inTime: row.first_punch_at,
-        outTime: row.punch_count > 1 ? row.last_punch_at : null,
+        outTime: dayOutPunchAt(statusInput),
         statusLabel: status.label,
         sortAt: row.last_punch_at,
       }
@@ -289,18 +348,27 @@ export function buildRecentPunchRows(
 }
 
 /**
- * Multi-day trend. Leave/LOP stay zero until those registers exist.
+ * Multi-day (typically month-to-date) trend.
+ * Leave/LOP stay zero until those registers exist.
+ * “No punch” is zero on Sundays and company holidays so weekly offs are not
+ * treated as absences — holiday calendar is wired through `holidays`.
  */
 export function buildTrendSeries(
   dateKeys: string[],
   rangeRows: DeviceUserDaily[],
   activeStaffCount: number,
+  holidays: readonly Holiday[] = [],
 ): AlmTrendPoint[] {
   return dateKeys.map((date) => {
     const day = rangeRows.filter((row) => row.work_date === date)
     const present = day.length
     const incomplete = day.filter((row) => row.punch_count === 1).length
-    const absent = Math.max(activeStaffCount - present, 0)
+    const attendanceExpected = isAttendanceExpectedDay(date, holidays)
+    // On non-work days keep present/incomplete if anyone punched, but never
+    // count the rest of the roster as “No punch”.
+    const absent = attendanceExpected
+      ? Math.max(activeStaffCount - present, 0)
+      : 0
     return {
       date,
       label: formatTrendTick(date),
@@ -309,71 +377,7 @@ export function buildTrendSeries(
       absent,
       leave: 0,
       lop: 0,
-    }
-  })
-}
-
-/** Stable person key for device breakdown (mapped employee, else device user). */
-function deviceBreakdownPersonKey(row: DeviceUserDaily): string {
-  return row.employee_id ? `e:${row.employee_id}` : `u:${row.device_user_id}`
-}
-
-/**
- * Punch-in device breakdown — one row per attendance device (Office / Godown).
- * Active = distinct people seen on that device across the lookback roster (or
- * today when no roster is passed). Present = distinct people who punched there
- * on the selected day. Rate = present / active (not hard-coded 100%).
- */
-export function buildDeviceBreakdown(
-  dayRows: DeviceUserDaily[],
-  devices: {
-    serial_number: string
-    device_name: string
-    location: string | null
-    is_active: boolean
-  }[],
-  /** Multi-day punches used to size each device's Active roster. */
-  rosterRows: DeviceUserDaily[] = dayRows,
-): AlmDeviceBreakdownRow[] {
-  const activeDevices = devices.filter((device) => device.is_active)
-  const ordered = [...activeDevices].sort((left, right) => {
-    // Office first, then Godown, then any other device by name.
-    const rank = (name: string) => {
-      const key = name.trim().toUpperCase()
-      if (key === "OFFICE") return 0
-      if (key === "GODOWN") return 1
-      return 2
-    }
-    const byKind = rank(left.device_name) - rank(right.device_name)
-    if (byKind !== 0) return byKind
-    return left.device_name.localeCompare(right.device_name)
-  })
-
-  return ordered.map((device) => {
-    const serial = device.serial_number
-    const today = dayRows.filter((row) => row.device_serial === serial)
-    const roster = rosterRows.filter((row) => row.device_serial === serial)
-
-    const presentKeys = new Set(today.map(deviceBreakdownPersonKey))
-    const activeKeys = new Set(roster.map(deviceBreakdownPersonKey))
-    // Anyone present today is part of the device roster even if they are new.
-    for (const key of presentKeys) activeKeys.add(key)
-
-    const present = presentKeys.size
-    const active = activeKeys.size
-
-    return {
-      deviceSerial: serial,
-      label: punchDeviceLabel(device.device_name, device.location),
-      active,
-      present,
-      // Leave / LOP registers are not live yet — keep these at zero.
-      halfLop: 0,
-      lop: 0,
-      onLeave: 0,
-      offHoliday: 0,
-      attendanceRate:
-        active > 0 ? Math.round((present / active) * 100) : null,
+      attendanceExpected,
     }
   })
 }

@@ -631,8 +631,13 @@ export const HolidayCalendarPage = lazy(() =>
     default: m.HolidayCalendarPage,
   })),
 )
+export const StaffCalendarPage = lazy(() =>
+  import("@/features/alm/StaffCalendarPage").then((m) => ({
+    default: m.StaffCalendarPage,
+  })),
+)
 export const AttendanceCorrectionsPage = lazy(() =>
-  import("@/features/alm/AlmPlaceholderPages").then((m) => ({
+  import("@/features/alm/AttendanceCorrectionsPage").then((m) => ({
     default: m.AttendanceCorrectionsPage,
   })),
 )

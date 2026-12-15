@@ -1,9 +1,15 @@
 import { describe, expect, it } from "vitest"
 import {
   DEEP_SYNC_DAYS,
+  DEFAULT_SHIFT_END,
+  VALID_OUT_BEFORE_SHIFT_END_MINUTES,
+  dayOutPunchAt,
   dayStatus,
   formatIstTime,
+  isValidShiftOutPunch,
   istDateKey,
+  istWallClockToUtcMs,
+  shiftEndUtcMs,
 } from "../../src/lib/attendance/rules"
 
 describe("istDateKey", () => {
@@ -28,18 +34,146 @@ describe("formatIstTime", () => {
   })
 })
 
-describe("dayStatus", () => {
-  it("flags a day with no punch", () => {
-    expect(dayStatus(0)).toEqual({ label: "No punch", needsAttention: true })
+describe("dayStatus / valid out window", () => {
+  const workDate = "2026-12-15"
+  // Mid-shift: 10:00 IST
+  const midShift = new Date(istWallClockToUtcMs(workDate, "10:00"))
+  // After default 17:00 end
+  const afterShift = new Date(istWallClockToUtcMs(workDate, "18:00"))
+
+  it("flags no punch as pending punch-in", () => {
+    expect(
+      dayStatus({ punchCount: 0, workDate, now: midShift }),
+    ).toMatchObject({
+      label: "Pending punch-in",
+      needsAttention: true,
+      hasValidOut: false,
+    })
   })
 
-  it("flags a single punch as a missing out punch", () => {
-    expect(dayStatus(1)).toEqual({ label: "Missing out punch", needsAttention: true })
+  it("shows waiting for punch-out mid-shift with a single in punch", () => {
+    expect(
+      dayStatus({
+        punchCount: 1,
+        lastPunchAt: "2026-12-15T03:00:00+00:00", // 08:30 IST
+        workDate,
+        shiftEnd: DEFAULT_SHIFT_END,
+        now: midShift,
+      }),
+    ).toMatchObject({
+      label: "Waiting for punch-out",
+      needsAttention: false,
+      hasValidOut: false,
+    })
   })
 
-  it("treats two or more punches as complete", () => {
-    expect(dayStatus(2)).toEqual({ label: "Complete", needsAttention: false })
-    expect(dayStatus(4)).toEqual({ label: "Complete", needsAttention: false })
+  it("does not treat an early double punch-in as Complete", () => {
+    // Same morning timestamp twice (repeated punch-in) — not in the out window
+    const early = "2026-12-15T03:00:00+00:00" // 08:30 IST
+    expect(
+      isValidShiftOutPunch({
+        punchCount: 2,
+        lastPunchAt: early,
+        workDate,
+        shiftEnd: "17:00",
+      }),
+    ).toBe(false)
+
+    expect(
+      dayStatus({
+        punchCount: 2,
+        lastPunchAt: early,
+        workDate,
+        shiftEnd: "17:00",
+        now: midShift,
+      }),
+    ).toMatchObject({
+      label: "Waiting for punch-out",
+      needsAttention: false,
+      hasValidOut: false,
+    })
+
+    expect(
+      dayOutPunchAt({
+        punchCount: 2,
+        lastPunchAt: early,
+        workDate,
+        shiftEnd: "17:00",
+      }),
+    ).toBeNull()
+  })
+
+  it("marks Complete when last punch is within 1 hour before shift end", () => {
+    // 16:15 IST with 17:00 end — inside VALID_OUT_BEFORE_SHIFT_END_MINUTES
+    const late = "2026-12-15T10:45:00+00:00"
+    expect(VALID_OUT_BEFORE_SHIFT_END_MINUTES).toBe(60)
+    expect(
+      dayStatus({
+        punchCount: 2,
+        lastPunchAt: late,
+        workDate,
+        shiftStart: "09:00",
+        shiftEnd: "17:00",
+        now: afterShift,
+      }),
+    ).toMatchObject({
+      label: "Complete",
+      needsAttention: false,
+      hasValidOut: true,
+    })
+    expect(
+      dayOutPunchAt({
+        punchCount: 2,
+        lastPunchAt: late,
+        workDate,
+        shiftEnd: "17:00",
+      }),
+    ).toBe(late)
+  })
+
+  it("marks Missing out punch after shift end without a valid out", () => {
+    expect(
+      dayStatus({
+        punchCount: 1,
+        lastPunchAt: "2026-12-15T03:00:00+00:00",
+        workDate,
+        shiftEnd: "17:00",
+        now: afterShift,
+      }),
+    ).toMatchObject({
+      label: "Missing out punch",
+      needsAttention: true,
+      hasValidOut: false,
+    })
+
+    expect(
+      dayStatus({
+        punchCount: 2,
+        lastPunchAt: "2026-12-15T03:00:00+00:00",
+        workDate,
+        shiftEnd: "17:00",
+        now: afterShift,
+      }),
+    ).toMatchObject({
+      label: "Missing out punch",
+      needsAttention: true,
+      hasValidOut: false,
+    })
+  })
+
+  it("places overnight shift end on the next IST day", () => {
+    // Night shift 22:00 → 06:00; end is 2026-12-16 06:00 IST
+    const endMs = shiftEndUtcMs(workDate, "22:00", "06:00")
+    expect(endMs).toBe(istWallClockToUtcMs("2026-12-16", "06:00"))
+    expect(
+      isValidShiftOutPunch({
+        punchCount: 2,
+        lastPunchAt: "2026-12-16T00:10:00+00:00", // 05:40 IST
+        workDate,
+        shiftStart: "22:00",
+        shiftEnd: "06:00",
+      }),
+    ).toBe(true)
   })
 })
 

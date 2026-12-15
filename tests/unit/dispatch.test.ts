@@ -53,7 +53,7 @@ describe("dispatch rules", () => {
   })
 
   it("explains an empty delivery-personnel list instead of a blank dropdown", () => {
-    expect(DISPATCH_ASSIGNEE_EMPTY_MESSAGE).toMatch(/Delivery Person/i)
+    expect(DISPATCH_ASSIGNEE_EMPTY_MESSAGE).toMatch(/Driver/i)
     expect(DISPATCH_ASSIGNEE_EMPTY_MESSAGE).toMatch(/godown/i)
   })
 

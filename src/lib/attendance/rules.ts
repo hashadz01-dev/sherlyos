@@ -69,13 +69,140 @@ export function formatIstDateTime(iso: string | null | undefined): string {
 }
 
 /**
- * Labels a day from the punch count. One punch means the out punch is still missing,
- * so the register flags it rather than showing a finished day.
- * @param punchCount - Punches recorded for the employee on the day
- * @returns Short status label and whether it needs attention
+ * How early before shift end a punch may count as Out / Complete.
+ * LOP / half-day cutoffs can reuse or replace this later.
  */
-export function dayStatus(punchCount: number): { label: string; needsAttention: boolean } {
-  if (punchCount <= 0) return { label: "No punch", needsAttention: true }
-  if (punchCount === 1) return { label: "Missing out punch", needsAttention: true }
-  return { label: "Complete", needsAttention: false }
+export const VALID_OUT_BEFORE_SHIFT_END_MINUTES = 60
+
+/** Fallback when an employee has no current shift row (company day: 8:30–5:30). */
+export const DEFAULT_SHIFT_START = "08:30"
+export const DEFAULT_SHIFT_END = "17:30"
+
+export type DayStatusInput = {
+  punchCount: number
+  /** ISO timestamptz of the day's last device punch (candidate Out). */
+  lastPunchAt?: string | null
+  /** IST work_date key (yyyy-mm-dd). */
+  workDate: string
+  /** HH:MM or HH:MM:SS — used to detect overnight shifts. */
+  shiftStart?: string | null
+  /** HH:MM or HH:MM:SS — Out is valid from (end − VALID_OUT_BEFORE_SHIFT_END_MINUTES). */
+  shiftEnd?: string | null
+  /** Clock used to decide Waiting vs Missing after shift end (defaults to now). */
+  now?: Date
+}
+
+export type DayStatusResult = {
+  label: string
+  needsAttention: boolean
+  /** True when lastPunchAt falls in the configured out window. */
+  hasValidOut: boolean
+}
+
+/**
+ * Parse HH:MM[:SS] to minutes from midnight, or null when invalid.
+ */
+function clockToMinutes(value: string | null | undefined): number | null {
+  if (!value) return null
+  const match = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(value.trim())
+  if (!match) return null
+  const hours = Number(match[1])
+  const minutes = Number(match[2])
+  if (hours > 23 || minutes > 59) return null
+  return hours * 60 + minutes
+}
+
+/** Normalize DB/time-input values to HH:MM for IST wall-clock ISO. */
+function clockToHhMm(value: string | null | undefined, fallback: string): string {
+  const minutes = clockToMinutes(value) ?? clockToMinutes(fallback)
+  if (minutes == null) return fallback.slice(0, 5)
+  const h = Math.floor(minutes / 60)
+  const m = minutes % 60
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`
+}
+
+/**
+ * Build a UTC ms instant for an IST calendar day + wall-clock time.
+ * Asia/Kolkata has no DST, so a fixed +05:30 offset is correct.
+ */
+export function istWallClockToUtcMs(dateKey: string, timeHHmm: string): number {
+  const hhmm = clockToHhMm(timeHHmm, "00:00")
+  return Date.parse(`${dateKey}T${hhmm}:00+05:30`)
+}
+
+/**
+ * Shift end instant for a work day (next IST day when the shift is overnight).
+ */
+export function shiftEndUtcMs(
+  workDate: string,
+  shiftStart?: string | null,
+  shiftEnd?: string | null,
+): number {
+  const startMin = clockToMinutes(shiftStart) ?? clockToMinutes(DEFAULT_SHIFT_START) ?? 9 * 60
+  const endMin = clockToMinutes(shiftEnd) ?? clockToMinutes(DEFAULT_SHIFT_END) ?? 17 * 60
+  const overnight = endMin < startMin
+  const endDate = overnight ? nextIstDateKey(workDate) : workDate
+  return istWallClockToUtcMs(endDate, clockToHhMm(shiftEnd, DEFAULT_SHIFT_END))
+}
+
+/** Next IST calendar day after dateKey (yyyy-mm-dd). */
+function nextIstDateKey(dateKey: string): string {
+  // Noon UTC avoids DST edge cases; IST date of that instant + 1 day via formatter.
+  const base = Date.parse(`${dateKey}T12:00:00+05:30`)
+  const next = new Date(base + 24 * 60 * 60 * 1000)
+  return istDateKey(next)
+}
+
+/**
+ * A candidate Out counts only when punch_count ≥ 2 and last punch is at/after
+ * (shift end − VALID_OUT_BEFORE_SHIFT_END_MINUTES). Early/repeated punch-ins do not Complete.
+ */
+export function isValidShiftOutPunch(input: {
+  punchCount: number
+  lastPunchAt?: string | null
+  workDate: string
+  shiftStart?: string | null
+  shiftEnd?: string | null
+}): boolean {
+  if (input.punchCount < 2 || !input.lastPunchAt) return false
+  const endMs = shiftEndUtcMs(input.workDate, input.shiftStart, input.shiftEnd)
+  const windowStartMs = endMs - VALID_OUT_BEFORE_SHIFT_END_MINUTES * 60 * 1000
+  const lastMs = Date.parse(input.lastPunchAt)
+  if (Number.isNaN(lastMs)) return false
+  return lastMs >= windowStartMs
+}
+
+/**
+ * Labels a day using punches + shift end window.
+ * - Pending punch-in: no punches
+ * - Waiting for punch-out: in recorded, no valid out yet, shift not ended
+ * - Missing out punch: shift ended without a valid out (LOP rules can refine later)
+ * - Complete: last punch in the out window
+ */
+export function dayStatus(input: DayStatusInput): DayStatusResult {
+  if (input.punchCount <= 0) {
+    return { label: "Pending punch-in", needsAttention: true, hasValidOut: false }
+  }
+
+  const hasValidOut = isValidShiftOutPunch(input)
+  if (hasValidOut) {
+    return { label: "Complete", needsAttention: false, hasValidOut: true }
+  }
+
+  const endMs = shiftEndUtcMs(input.workDate, input.shiftStart, input.shiftEnd)
+  const nowMs = (input.now ?? new Date()).getTime()
+  if (nowMs >= endMs) {
+    return { label: "Missing out punch", needsAttention: true, hasValidOut: false }
+  }
+
+  // Mid-shift (or early double punch-in): still on site — not Complete, not Missing yet.
+  return { label: "Waiting for punch-out", needsAttention: false, hasValidOut: false }
+}
+
+/**
+ * Out time to show on the register: only a punch that clears the shift-end window.
+ */
+export function dayOutPunchAt(input: DayStatusInput): string | null {
+  if (!isValidShiftOutPunch(input)) return null
+  return input.lastPunchAt ?? null
 }

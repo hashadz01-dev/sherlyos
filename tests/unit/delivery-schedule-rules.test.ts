@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest"
 import {
   addDays,
   allocationLabel,
+  beakerFillRatio,
   businessToday,
   deliveryDayProblem,
   earliestDeliveryDay,
@@ -14,7 +15,12 @@ import {
   groupByDeliveryPerson,
   isIsoDay,
   isSunday,
+  nextWeekdayOnOrAfter,
   notesWaitingForRunSheet,
+  planningBeakerWeek,
+  calendarWeekContaining,
+  cutoffUrgency,
+  planningRouteBeakerBoard,
   runStatusLabel,
   sendDayFor,
   unscheduledRows,
@@ -142,5 +148,206 @@ describe("labels", () => {
     expect(runStatusLabel("draft")).toBe("Not sent yet")
     expect(runStatusLabel("sent")).toBe("With Godown Manager")
     expect(allocationLabel("blocked")).toBe("Needs attention")
+  })
+})
+
+describe("calendarWeekContaining", () => {
+  it("returns Mon–Sun in order for a mid-week anchor", () => {
+    // Wednesday 16 Dec 2026 → week Mon 14 … Sun 20.
+    expect(calendarWeekContaining("2026-12-16")).toEqual([
+      "2026-12-14",
+      "2026-12-15",
+      "2026-12-16",
+      "2026-12-17",
+      "2026-12-18",
+      "2026-12-19",
+      "2026-12-20",
+    ])
+  })
+
+  it("keeps Sunday inside the week that started the previous Monday", () => {
+    expect(calendarWeekContaining("2026-12-20")[0]).toBe("2026-12-14")
+  })
+})
+
+describe("cutoffUrgency", () => {
+  it("marks a past send deadline as overdue", () => {
+    const result = cutoffUrgency(
+      "2026-12-08",
+      new Date("2026-12-10T10:00:00+05:30"),
+    )
+    expect(result.urgency).toBe("overdue")
+    expect(result.sendDay).toBe("2026-12-07")
+  })
+})
+
+describe("planningBeakerWeek", () => {
+  // Friday 4 Dec 2026 → earliest delivery is Saturday 5 Dec.
+  const now = new Date("2026-12-04T04:30:00Z")
+
+  it("finds the next matching weekday on or after a day", () => {
+    expect(nextWeekdayOnOrAfter("2026-12-05", 1)).toBe("2026-12-07") // Monday
+    expect(nextWeekdayOnOrAfter("2026-12-05", 6)).toBe("2026-12-05") // Saturday
+    expect(nextWeekdayOnOrAfter("2026-12-05", 0)).toBe("2026-12-06") // Sunday
+  })
+
+  it("builds Mon–Sun columns with Sunday closed", () => {
+    const columns = planningBeakerWeek(
+      [
+        {
+          delivery_date: "2026-12-05",
+          delivery_person_id: "p1",
+        },
+        {
+          delivery_date: "2026-12-08",
+          delivery_person_id: "p2",
+        },
+      ],
+      now,
+    )
+    expect(columns.map((column) => column.key)).toEqual([
+      "monday",
+      "tuesday",
+      "wednesday",
+      "thursday",
+      "friday",
+      "saturday",
+      "sunday",
+    ])
+    expect(columns.find((column) => column.key === "saturday")?.rows).toHaveLength(1)
+    expect(columns.find((column) => column.key === "tuesday")?.date).toBe("2026-12-08")
+    expect(columns.find((column) => column.key === "tuesday")?.rows).toHaveLength(1)
+    const sunday = columns.find((column) => column.key === "sunday")
+    expect(sunday?.closed).toBe(true)
+    expect(sunday?.rows).toHaveLength(0)
+  })
+
+  it("scales beaker fill against the week peak", () => {
+    expect(beakerFillRatio(0, 8)).toBe(0)
+    expect(beakerFillRatio(2, 8)).toBe(0.25)
+    expect(beakerFillRatio(8, 8)).toBe(1)
+    expect(beakerFillRatio(1, 0)).toBe(0.25)
+  })
+})
+
+describe("planningRouteBeakerBoard", () => {
+  const now = new Date("2026-12-04T04:30:00Z")
+
+  it("groups route beakers by route list and weekday like the Routes master", () => {
+    const groups = planningRouteBeakerBoard({
+      now,
+      listOrder: ["Tom", "Liji"],
+      peopleByList: { Tom: "Tom Driver", Liji: "Liji" },
+      routes: [
+        {
+          id: "r-thevara",
+          name: "Thevara",
+          weekday: "monday",
+          sort_order: 1,
+          is_active: true,
+          route_list: "Tom",
+          shops: [{ id: "s1", name: "Family", visitSequence: 1 }],
+        },
+        {
+          id: "r-vyttila",
+          name: "Vyttila",
+          weekday: "tuesday",
+          sort_order: 2,
+          is_active: true,
+          route_list: "Tom",
+          shops: [],
+        },
+        {
+          id: "r-palar",
+          name: "Palarivattom",
+          weekday: "monday",
+          sort_order: 1,
+          is_active: true,
+          route_list: "Liji",
+          shops: [{ id: "s2", name: "YT", visitSequence: 1 }],
+        },
+      ],
+      rows: [
+        {
+          delivery_date: "2026-12-07",
+          delivery_person_id: "p1",
+          delivery_route_id: "r-thevara",
+        },
+        {
+          delivery_date: "2026-12-07",
+          delivery_person_id: "p2",
+          delivery_route_id: "r-palar",
+        },
+      ],
+    })
+
+    expect(groups.map((group) => group.label)).toEqual(["Tom", "Liji"])
+    expect(groups[0].deliveryPersonName).toBe("Tom Driver")
+    const tomMonday = groups[0].days.find((day) => day.weekdayKey === "monday")
+    expect(tomMonday?.beakers.map((beaker) => beaker.routeName)).toEqual(["Thevara"])
+    expect(tomMonday?.beakers[0].rows).toHaveLength(1)
+    expect(tomMonday?.date).toBe("2026-12-07")
+  })
+
+  it("fills beakers from verified orders by shop route before a DN exists", () => {
+    const groups = planningRouteBeakerBoard({
+      now,
+      listOrder: ["Arun"],
+      routes: [
+        {
+          id: "r-chullikkal",
+          name: "Chullikkal",
+          weekday: "wednesday",
+          sort_order: 1,
+          is_active: true,
+          route_list: "Arun",
+          shops: [{ id: "shop-ass", name: "A S S ENT PS", visitSequence: 3 }],
+        },
+      ],
+      rows: [],
+      pendingOrders: [
+        {
+          id: "ord-1",
+          order_number: "SO-1",
+          shop_id: "shop-ass",
+          shop_name: "A S S ENT PS",
+          route_id: "r-chullikkal",
+          route_weekday: "wednesday",
+        },
+      ],
+    })
+
+    const wednesday = groups[0].days.find((day) => day.weekdayKey === "wednesday")
+    expect(wednesday?.beakers[0].pendingOrders).toHaveLength(1)
+    expect(groups[0].orderCount).toBe(1)
+  })
+
+  it("resolves a pending order onto a route via shop membership when route_id is missing", () => {
+    const groups = planningRouteBeakerBoard({
+      now,
+      routes: [
+        {
+          id: "r-nettoor",
+          name: "Nettoor / Panangad",
+          weekday: "wednesday",
+          sort_order: 1,
+          is_active: true,
+          route_list: "Tom",
+          shops: [{ id: "shop-x", name: "Shop X", visitSequence: 1 }],
+        },
+      ],
+      rows: [],
+      pendingOrders: [
+        {
+          id: "ord-2",
+          order_number: "SO-2",
+          shop_id: "shop-x",
+          shop_name: "Shop X",
+        },
+      ],
+    })
+    expect(groups[0].days[0].beakers[0].pendingOrders.map((row) => row.order_number)).toEqual([
+      "SO-2",
+    ])
   })
 })

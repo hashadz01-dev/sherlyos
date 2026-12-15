@@ -23,12 +23,12 @@ export type PettyCashOverview = {
     name: string
     scope_kind: string
   }
-  year: number
-  month: number
+  /** yyyy-mm-dd the KPIs are scoped to. */
+  entry_date: string
   balance: string | number
-  spent_this_month: string | number
-  topped_up_this_month: string | number
-  entries_this_month: number
+  spent_this_day: string | number
+  topped_up_this_day: string | number
+  entries_this_day: number
   can_write: boolean
   categories: PettyCashCategory[]
   godowns: PettyCashGodown[]
@@ -41,6 +41,9 @@ export type PettyCashEntry = {
   entry_kind: "expense" | "top_up" | "opening"
   category_id: string | null
   category_name: string | null
+  category_code: string | null
+  /** Free-text when category is Other. */
+  category_other: string | null
   particulars: string
   amount: string | number
   debit: string | number | null
@@ -67,8 +70,8 @@ export type PettyCashEntryList = {
 }
 
 export type PettyCashEntryFilters = {
-  year: number
-  month: number
+  /** yyyy-mm-dd — ledger rows for this calendar day. */
+  entry_date: string
   entry_kind: string
   category_id: string
   search: string
@@ -89,20 +92,18 @@ export function amountText(value: string | number | null | undefined): string | 
   return String(value)
 }
 
-/** Overview KPIs and form dictionaries for one calendar month. */
-export async function getPettyCashOverview(year: number, month: number) {
+/** Overview KPIs and form dictionaries for one calendar day (IST). */
+export async function getPettyCashOverview(entryDate: string) {
   return callRpc<PettyCashOverview>("petty_cash_get_overview", {
-    p_year: year,
-    p_month: month,
+    p_date: entryDate,
   })
 }
 
-/** Paginated ledger with running balance after each entry. */
+/** Paginated ledger for one day, with full-ledger running balance on each row. */
 export async function listPettyCashEntries(filters: PettyCashEntryFilters) {
   return callRpc<PettyCashEntryList>("petty_cash_list_entries", {
     p_filters: {
-      year: filters.year,
-      month: filters.month,
+      entry_date: filters.entry_date,
       entry_kind: filters.entry_kind || null,
       category_id: filters.category_id || null,
       search: filters.search || "",
@@ -116,6 +117,8 @@ export async function listPettyCashEntries(filters: PettyCashEntryFilters) {
 export async function recordPettyCashExpense(payload: {
   entry_date: string
   category_id: string
+  /** Required when the chosen category code is `other`. */
+  category_other?: string
   particulars: string
   amount: string
   payment_mode: string
@@ -150,8 +153,8 @@ export async function recordPettyCashTopUp(payload: {
 
 export const pettyCashKeys = {
   all: ["petty-cash"] as const,
-  overview: (year: number, month: number) =>
-    [...pettyCashKeys.all, "overview", year, month] as const,
+  overview: (entryDate: string) =>
+    [...pettyCashKeys.all, "overview", entryDate] as const,
   entries: (filters: PettyCashEntryFilters) =>
     [...pettyCashKeys.all, "entries", filters] as const,
 }

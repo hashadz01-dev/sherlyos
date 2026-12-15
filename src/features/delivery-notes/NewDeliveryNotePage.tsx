@@ -90,10 +90,10 @@ export function NewDeliveryNotePage() {
   if (!canIssue) {
     return (
       <section className="min-w-0">
-        <PageHeader title="New delivery note" description="Accounts only." />
+        <PageHeader title="New delivery note" description="Office Manager only." />
         <EmptyState
           title="Not authorized"
-          description="Only Accounts can create delivery notes."
+          description="Only the Office Manager can create delivery notes."
         />
       </section>
     )
@@ -113,7 +113,7 @@ export function NewDeliveryNotePage() {
         />
         <EmptyState
           title="Choose a verified order first"
-          description="Open Delivery notes and use Create Delivery Note on a waiting order, or create the note from the order detail page."
+          description="Open Delivery plan to create tomorrow's notes by route and salesperson, or use Create Delivery Note on Delivery notes."
         />
       </section>
     )

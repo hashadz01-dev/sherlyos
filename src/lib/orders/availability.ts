@@ -6,11 +6,23 @@
 export type AvailabilityLine = {
   product_id: string
   requested_cases: number
+  /** Capture may ask for pieces; ATP still posts cases — show 0 when absent. */
+  requested_pieces?: number
   on_hand_cases: number
+  on_hand_pieces?: number
   eligible_cases: number
+  eligible_pieces?: number
   shortfall_cases: number
+  shortfall_pieces?: number
   eligible: boolean
   blockers: string[]
+}
+
+/** Always pair cases with pieces in UAT-facing ATP copy (pieces default 0). */
+export function formatCasesAndPieces(cases: number, pieces = 0) {
+  const caseCount = Number.isFinite(cases) ? cases : 0
+  const pieceCount = Number.isFinite(pieces) ? pieces : 0
+  return `${caseCount} cases and ${pieceCount} pieces`
 }
 
 export type AvailabilitySnapshot = {
@@ -44,9 +56,13 @@ function asLine(raw: Record<string, unknown>): AvailabilityLine {
   return {
     product_id: String(raw.product_id ?? ""),
     requested_cases: Number(raw.requested_cases ?? 0),
+    requested_pieces: Number(raw.requested_pieces ?? 0),
     on_hand_cases: Number(raw.on_hand_cases ?? 0),
+    on_hand_pieces: Number(raw.on_hand_pieces ?? 0),
     eligible_cases: Number(raw.eligible_cases ?? 0),
+    eligible_pieces: Number(raw.eligible_pieces ?? 0),
     shortfall_cases: Number(raw.shortfall_cases ?? 0),
+    shortfall_pieces: Number(raw.shortfall_pieces ?? 0),
     eligible: raw.eligible === true,
     blockers,
   }
@@ -103,24 +119,28 @@ export function describeAtpLine(line: AvailabilityLine) {
     line.shortfall_cases === 0 &&
     line.eligible_cases >= line.requested_cases
   const onHandExceedsEligible = line.on_hand_cases > line.eligible_cases
+  const requested = formatCasesAndPieces(line.requested_cases, line.requested_pieces ?? 0)
+  const onHand = formatCasesAndPieces(line.on_hand_cases, line.on_hand_pieces ?? 0)
+  const eligible = formatCasesAndPieces(line.eligible_cases, line.eligible_pieces ?? 0)
+  const shortfall = formatCasesAndPieces(line.shortfall_cases, line.shortfall_pieces ?? 0)
   if (covering && onHandExceedsEligible) {
     return {
       covering: true,
       onHandExceedsEligible: true,
-      summary: `Eligible ${line.eligible_cases} covers this ${line.requested_cases}-case request. On-hand ${line.on_hand_cases} is informational crate stock, not extra ATP.`,
+      summary: `Eligible ${eligible} covers this ${requested} request. On-hand ${onHand} is informational crate stock, not extra ATP.`,
     }
   }
   if (covering) {
     return {
       covering: true,
       onHandExceedsEligible: false,
-      summary: `Eligible ${line.eligible_cases} covers the requested ${line.requested_cases} cases.`,
+      summary: `Eligible ${eligible} covers the requested ${requested}.`,
     }
   }
   return {
     covering: false,
     onHandExceedsEligible,
-    summary: `Shortfall ${line.shortfall_cases}. Eligible ${line.eligible_cases} of ${line.requested_cases} requested. On-hand ${line.on_hand_cases} is not packing ATP.`,
+    summary: `Shortfall ${shortfall}. Eligible ${eligible} of ${requested} requested. On-hand ${onHand} is not packing ATP.`,
   }
 }
 

@@ -43,6 +43,8 @@ export type OrderRow = {
   id: string
   order_number: string
   shop_id: string
+  /** Present on get_order; catalog may still be empty for some roles. */
+  shop_name?: string | null
   branch_id: string | null
   source: OrderSource
   source_reference: string | null
@@ -76,6 +78,20 @@ export type OrderRow = {
   updated_at: string
 }
 
+/** Prefer catalog label; fall back to get_order line join fields. */
+export function orderLineProductLabel(
+  line: Pick<OrderLine, "product_id" | "sku" | "product_name">,
+  catalogLabel?: string | null,
+) {
+  if (catalogLabel) return catalogLabel
+  const sku = (line.sku ?? "").trim()
+  const name = (line.product_name ?? "").trim()
+  if (sku && name) return `${sku} · ${name}`
+  if (name) return name
+  if (sku) return sku
+  return line.product_id
+}
+
 /** Private bucket for order-taker voice notes. */
 export const ORDER_VOICE_NOTE_BUCKET = "order-voice-notes"
 
@@ -100,6 +116,9 @@ export type OrderLine = {
   product_id: string
   requested_cases: number
   created_at: string
+  /** Present on get_order after product join; catalog may still be empty for some roles. */
+  sku?: string | null
+  product_name?: string | null
 }
 
 export type OrderEvent = {

@@ -53,7 +53,7 @@ export function DeliveriesPage() {
   const { can, roles } = useAccess()
   const canIssue = can("delivery_notes.issue")
   const companyWideGodownAccess = hasCompanyWideGodownAccess(can, roles)
-  // Office Manager and Godown Manager only read notes here; they act on them in the delivery plan.
+  // Godown Manager only reads notes here; Office Manager issues and plans on Delivery plan.
   const isGodownInbox =
     (can("delivery_notes.schedule") || can("delivery_runs.receive")) && !canIssue
   const [search, setSearch] = useState("")
@@ -129,8 +129,8 @@ export function DeliveriesPage() {
         title={isGodownInbox ? "Delivery note inbox" : "Delivery notes"}
         description={
           isGodownInbox
-            ? "Delivery notes sent by Accounts. Dates, delivery people and run sheets are handled in the Delivery plan. Stock does not change here."
-            : "Create delivery notes from verified orders, then send them to the Office Manager, who sets the delivery date."
+            ? "Delivery notes from the Office Manager. Dates, delivery people and run sheets are handled in the Delivery plan. Stock does not change here."
+            : "Create delivery notes from verified orders for tomorrow's routes on the Delivery plan, or issue one here. Sending buckets the note onto the draft run sheet."
         }
       />
 
@@ -172,7 +172,22 @@ export function DeliveriesPage() {
                         <div>
                           <dt className="inline">Shop: </dt>
                           <dd className="inline">
-                            {readableSiteLabel(shopName.get(order.shop_id), "Shop")}
+                            {readableSiteLabel(
+                              order.shop_name ?? shopName.get(order.shop_id),
+                              "Shop",
+                            )}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="inline">Salesperson: </dt>
+                          <dd className="inline">{order.salesperson_name ?? "—"}</dd>
+                        </div>
+                        <div>
+                          <dt className="inline">Route: </dt>
+                          <dd className="inline">
+                            {order.route_name
+                              ? `${order.route_name}${order.route_weekday ? ` (${order.route_weekday})` : ""}`
+                              : "—"}
                           </dd>
                         </div>
                         <div>
@@ -244,7 +259,7 @@ export function DeliveriesPage() {
               description={
                 status === "sent"
                   ? isGodownInbox
-                    ? "When Accounts sends a delivery note, it appears here until its run sheet is accepted."
+                    ? "When the Office Manager sends a delivery note, it appears here until its run sheet is accepted."
                     : "Notes sent to the Office Manager appear here until their run sheet is accepted."
                   : status === "all"
                     ? isGodownInbox

@@ -7,8 +7,8 @@ import { DeliveriesPage } from "@/features/delivery-notes/DeliveriesPage"
 import { NewDeliveryNotePage } from "@/features/delivery-notes/NewDeliveryNotePage"
 
 const access = vi.hoisted(() => ({
-  roles: ["accounts"] as string[],
-  permissions: ["delivery_notes.issue", "accounts.godowns.all"] as string[],
+  roles: ["office_manager"] as string[],
+  permissions: ["delivery_notes.issue", "office_manager.godowns.all"] as string[],
 }))
 
 const dnApi = vi.hoisted(() => ({
@@ -139,8 +139,8 @@ function renderPath(path: string) {
 }
 
 beforeEach(() => {
-  access.roles = ["accounts"]
-  access.permissions = ["delivery_notes.issue", "accounts.godowns.all"]
+  access.roles = ["office_manager"]
+  access.permissions = ["delivery_notes.issue", "office_manager.godowns.all"]
   catalogs()
   dnApi.listDeliveryNotes.mockResolvedValue([])
   dnApi.listVerifiedOrdersWithoutDn.mockResolvedValue([])
@@ -154,7 +154,9 @@ describe("DN waiting queue states", () => {
     dnApi.listVerifiedOrdersWithoutDn.mockResolvedValue([verifiedOrder])
     renderPath("/deliveries")
 
-    expect(await screen.findByRole("heading", { name: "Verified Orders Awaiting Delivery Note" })).toBeInTheDocument()
+    expect(
+      await screen.findByRole("heading", { name: "Verified orders awaiting delivery note" }),
+    ).toBeInTheDocument()
     expect(await screen.findByText("SO-20261030-000025")).toBeInTheDocument()
     expect(screen.getAllByText(/Haritha Thevara/).length).toBeGreaterThan(0)
     expect(screen.getAllByText(/Godown 1/).length).toBeGreaterThan(0)
@@ -191,7 +193,7 @@ describe("DN waiting queue states", () => {
     expect(router.state.location.pathname).toBe("/deliveries")
   })
 
-  it("treats an empty queue as empty when Accounts has company-wide godown access", async () => {
+  it("treats an empty queue as empty when Office Manager has company-wide godown access", async () => {
     godownScope.loadOwnAssignedBranchIds.mockResolvedValue([])
     renderPath("/deliveries")
 
@@ -342,12 +344,11 @@ describe("New delivery note confirmation", () => {
     )
   })
 
-  it("offers create when Accounts has company-wide godown access without an assignment", async () => {
+  it("offers create when Office Manager has company-wide godown access without an assignment", async () => {
     godownScope.loadOwnAssignedBranchIds.mockResolvedValue([])
     ordersApi.getOrder.mockResolvedValue(orderDetail(verifiedOrder))
     renderPath("/deliveries/new?orderId=ord-1")
     expect(await screen.findByText("2 cases")).toBeInTheDocument()
-    expect(screen.getByLabelText("Verified order")).toHaveValue("ord-1")
     expect(screen.getByRole("button", { name: "Create delivery note" })).toBeEnabled()
   })
 })

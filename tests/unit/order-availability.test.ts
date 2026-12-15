@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import {
   deliveryNoteHandoverLabel,
   describeAtpLine,
+  formatCasesAndPieces,
   isAcknowledgedDeliveryNote,
   parseAvailabilitySnapshot,
   shortageLinesFromErrorDetails,
@@ -49,6 +50,12 @@ describe("order availability snapshot", () => {
     expect(lines[0]?.shortfall_cases).toBe(4)
   })
 
+  it("formats cases with pieces (default 0) for ATP labels", () => {
+    expect(formatCasesAndPieces(2)).toBe("2 cases and 0 pieces")
+    expect(formatCasesAndPieces(118, 0)).toBe("118 cases and 0 pieces")
+    expect(formatCasesAndPieces(1, 3)).toBe("1 cases and 3 pieces")
+  })
+
   it("treats eligible equal to requested as covering even when on-hand is larger", () => {
     const covered = describeAtpLine({
       product_id: "p1",
@@ -62,6 +69,7 @@ describe("order availability snapshot", () => {
     expect(covered.covering).toBe(true)
     expect(covered.onHandExceedsEligible).toBe(true)
     expect(covered.summary).toMatch(/informational crate stock/i)
+    expect(covered.summary).toMatch(/2 cases and 0 pieces/)
 
     const failClosed = describeAtpLine({
       product_id: "p1",
@@ -73,7 +81,7 @@ describe("order availability snapshot", () => {
       blockers: ["Lot-aware picking requires dual-write to be enabled."],
     })
     expect(failClosed.covering).toBe(false)
-    expect(failClosed.summary).toMatch(/Shortfall 2/)
+    expect(failClosed.summary).toMatch(/Shortfall 2 cases and 0 pieces/)
   })
 
   it("labels acknowledged DN as the picking gate", () => {

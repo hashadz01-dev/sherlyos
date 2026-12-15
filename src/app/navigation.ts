@@ -177,18 +177,19 @@ export const navigationItems: AppNavItem[] = [
   },
 
   {
+    // Hidden: fulfilment is Delivery plan run sheets (OM → GM prior day), not a packing pool board.
     to: "/picking",
     label: "Packing",
     title: "Packing",
     description:
-      "Allocate verified orders with FEFO or FIFO, reserve crate and lot stock, and confirm warehouse packing.",
+      "Legacy FEFO/FIFO packing screens. Day-before fulfilment uses Delivery plan run sheets.",
     group: "Operations",
     icon: PackageCheck,
+    hideInSidebar: true,
     anyPermissions: [
       "picking.allocate",
       "picking.manage",
       "picking.execute",
-      "operations.monitor",
     ],
   },
   {
@@ -196,7 +197,7 @@ export const navigationItems: AppNavItem[] = [
     label: "Dispatch",
     title: "Dispatch",
     description:
-      "Office Manager assigns vehicle and delivery crew; Godown Manager confirms handover and consumes reserved carton cases exactly once.",
+      "Office Manager assigns vehicle and delivery person; Godown Manager loads the vehicle and confirms handover so stock deducts once.",
     group: "Operations",
     icon: Send,
     anyPermissions: [
@@ -257,7 +258,7 @@ export const navigationItems: AppNavItem[] = [
     label: "Delivery notes",
     title: "Delivery notes",
     description:
-      "Create delivery notes from verified orders and send them to the Office Manager for scheduling.",
+      "Office Manager creates delivery notes from verified orders; sent notes feed prior-day run sheets for the Godown Manager.",
     group: "Operations",
     icon: ScrollText,
     anyPermissions: [
@@ -268,15 +269,16 @@ export const navigationItems: AppNavItem[] = [
     ],
   },
   {
-    // Office Manager schedules notes and sends run sheets; Godown Manager receives them.
+    // OM: prior-day DNs by route/salesperson + vehicle/crew on Dispatch; GM: receive run sheets and load.
     to: "/delivery-plan",
     label: "Delivery plan",
     title: "Delivery plan",
     description:
-      "Route-day buckets for each delivery person. Send those run sheets to the Godown Manager the working day before delivery.",
+      "For Tuesday deliveries, create and send notes on Monday by shop route and salesperson. Godown Manager receives run sheets, picks, and loads the assigned vehicle.",
     group: "Operations",
     icon: CalendarClock,
     anyPermissions: [
+      "delivery_notes.issue",
       "delivery_notes.schedule",
       "delivery_runs.manage",
       "delivery_runs.receive",

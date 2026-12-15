@@ -114,11 +114,21 @@ export type VerifiedOrderWithoutDn = {
   id: string
   order_number: string
   shop_id: string
+  /** Present after OM issue migration; older payloads omit it. */
+  shop_name?: string | null
   /** Null when fulfilment godown is resolved later from stock at DN create. */
   branch_id: string | null
   status: string
   verified_at: string | null
   created_at: string
+  created_by?: string | null
+  salesperson_id?: string | null
+  salesperson_name?: string | null
+  route_id?: string | null
+  route_name?: string | null
+  route_weekday?: string | null
+  /** Shop route weekday matches tomorrow (IST). */
+  due_tomorrow?: boolean
 }
 
 /**
@@ -179,8 +189,8 @@ export function getDeliveryNotePrint(noteId: string) {
 }
 
 /**
- * One-step create from verification: insert the note, then generate so Accounts
- * lands on a usable document (not a separate draft → Generate step).
+ * One-step create for Office Manager: insert the note, then generate so the
+ * issuer lands on a usable document (not a separate draft → Generate step).
  * Generate key must stay in the clean_idempotency_key alphabet (no colon).
  */
 export async function createDeliveryNote(orderId: string, idempotencyKey: string) {
@@ -198,6 +208,23 @@ export async function createDeliveryNote(orderId: string, idempotencyKey: string
     created.delivery_note.version,
     generateKey,
   )
+}
+
+/**
+ * Prior-day plan: create + generate + send so the note auto-buckets onto
+ * tomorrow's draft run sheet for the Godown Manager.
+ */
+export async function createAndSendDeliveryNote(orderId: string, idempotencyKey: string) {
+  const ready = await createDeliveryNote(orderId, idempotencyKey)
+  const note = ready.delivery_note
+  if (note.status === "sent" || note.status === "acknowledged") {
+    return ready
+  }
+  if (note.status !== "generated") {
+    return ready
+  }
+  const sendKey = `${idempotencyKey}-send`.slice(0, 80)
+  return sendDeliveryNote(note.id, note.version, sendKey)
 }
 
 export function generateDeliveryNote(

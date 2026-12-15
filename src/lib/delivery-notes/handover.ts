@@ -1,12 +1,12 @@
 /**
- * Accounts delivery-note handover helpers.
+ * Office Manager delivery-note issue helpers.
  * Queue and create stay aligned with list_verified_orders_without_dn and
  * assert_delivery_note_issuer: verified, no active note, assigned godown.
  */
 import type { OpenDeliveryNoteSummary } from "@/lib/orders/availability"
 import type { VerifiedOrderWithoutDn } from "@/lib/delivery-notes/api"
 
-export const HANDOVER_QUEUE_TITLE = "Verified Orders Awaiting Delivery Note"
+export const HANDOVER_QUEUE_TITLE = "Verified orders awaiting delivery note"
 
 export type HandoverQueueState =
   | "loading"
@@ -38,7 +38,7 @@ export function describeHandoverQueue(input: {
     return {
       state: "unauthorized",
       title: "Not authorized",
-      message: "Only Accounts can create delivery notes from verified orders.",
+      message: "Only the Office Manager can create delivery notes from verified orders.",
     }
   }
   if (input.loading) {
@@ -76,7 +76,7 @@ export function describeHandoverQueue(input: {
     state: "empty",
     title: "No verified orders waiting",
     message:
-      "Orders appear here after Accounts verifies them and before a non-voided delivery note exists.",
+      "Orders appear here after Accounts verifies stock and before a non-voided delivery note exists. Create tomorrow's notes from the Delivery plan.",
   }
 }
 
@@ -119,7 +119,7 @@ export function describeDeliveryNoteFormBlock(input: {
   canCreate: boolean
 }) {
   if (!input.canIssue) {
-    return "Only Accounts can create delivery notes."
+    return "Only the Office Manager can create delivery notes."
   }
   if (!input.orderId) {
     return "Select a verified order."

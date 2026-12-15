@@ -59,6 +59,13 @@ describe("navigation", () => {
     ).toBeFalsy()
   })
 
+  it("keeps Packing registered but hides it from the sidebar", () => {
+    const packing = navigationItems.find((item) => item.to === "/picking")
+    expect(packing?.label).toBe("Packing")
+    expect(packing?.hideInSidebar).toBe(true)
+    expect(packing?.anyPermissions).not.toContain("operations.monitor")
+  })
+
   it("gates the Accounts verification queue on orders.verify", () => {
     expect(
       navigationItems.find((item) => item.to === "/orders/verification")?.permission,

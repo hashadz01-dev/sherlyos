@@ -279,6 +279,7 @@ export const appRouteObjects: RouteObject[] = [
           },
 
           {
+            // Not in sidebar; warehouse roles only (Office Manager uses Delivery plan).
             path: "picking",
             element: (
               <RequireAnyPermission
@@ -286,7 +287,6 @@ export const appRouteObjects: RouteObject[] = [
                   "picking.allocate",
                   "picking.manage",
                   "picking.execute",
-                  "operations.monitor",
                 ]}
               >
                 <PickingPage />
@@ -300,7 +300,6 @@ export const appRouteObjects: RouteObject[] = [
                 permissions={[
                   "picking.manage",
                   "picking.allocate",
-                  "operations.monitor",
                 ]}
               >
                 <PickingExceptionsPage />
@@ -323,7 +322,6 @@ export const appRouteObjects: RouteObject[] = [
                   "picking.allocate",
                   "picking.manage",
                   "picking.execute",
-                  "operations.monitor",
                 ]}
               >
                 <PickingDetailPage />
@@ -507,11 +505,12 @@ export const appRouteObjects: RouteObject[] = [
             ),
           },
           {
-            // Office Manager plans deliveries; the Godown Manager receives the run sheets.
+            // Office Manager issues notes and plans deliveries; the Godown Manager receives run sheets.
             path: "delivery-plan",
             element: (
               <RequireAnyPermission
                 permissions={[
+                  "delivery_notes.issue",
                   "delivery_notes.schedule",
                   "delivery_runs.manage",
                   "delivery_runs.receive",
@@ -527,6 +526,7 @@ export const appRouteObjects: RouteObject[] = [
             element: (
               <RequireAnyPermission
                 permissions={[
+                  "delivery_notes.issue",
                   "delivery_notes.schedule",
                   "delivery_runs.manage",
                   "delivery_runs.receive",

@@ -61,7 +61,7 @@ export function RoutePeoplePanel({ canEdit }: { canEdit: boolean }) {
   return (
     <div className="grid gap-3">
       <p className="text-sm text-muted-foreground">
-        Set who carries each route list (Tom, Liji, Mahin Manoj, Arun). When Accounts sends a
+        Set who carries each route list (Tom, Liji, Mahin Manoj, Arun). When the Office Manager sends a
         delivery note, that person and the shop's next route day fill in automatically and the
         note joins that day's draft run sheet. Waiting notes for this list are filled when you
         save. You can still change the person on any note.

@@ -39,7 +39,7 @@ const tone: Record<Exclude<DeliveryNoteStatus, "draft">, StatusTone> = {
 }
 
 /**
- * "sent" means the note is with the Office Manager, who gives it a delivery date; once the
+ * "sent" means the note is on the delivery plan; the Office Manager confirms the date when the
  * Godown Manager accepts the run sheet it becomes "acknowledged".
  */
 function statusLabel(
@@ -50,7 +50,7 @@ function statusLabel(
     case "generated":
       return "Ready"
     case "sent":
-      return deliveryDate ? `Scheduled ${formatDay(deliveryDate)}` : "With Office Manager"
+      return deliveryDate ? `Scheduled ${formatDay(deliveryDate)}` : "On delivery plan"
     case "acknowledged":
       return "Accepted by Godown Manager"
     case "voided":
@@ -155,7 +155,7 @@ export function DeliveryNoteDetailPage() {
     onSuccess: async () => {
       setActionError(null)
       setActionSuccess(
-        "Delivery note sent to the Office Manager. It is bucketed onto the shop's route day when the route is clear.",
+        "Delivery note sent. It is bucketed onto the shop's route day when the route is clear; run sheets go to the Godown Manager from the Delivery plan.",
       )
       setSendOpen(false)
       await refresh()
@@ -219,7 +219,7 @@ export function DeliveryNoteDetailPage() {
                 ) : null}
                 {canSend ? (
                   <Button onClick={() => setSendOpen(true)} disabled={pending}>
-                    Send to Office Manager
+                    Send to delivery plan
                   </Button>
                 ) : null}
                 {canPlan ? (
@@ -245,7 +245,7 @@ export function DeliveryNoteDetailPage() {
                 stamps={[
                   { label: "Note created", at: note.created_at },
                   { label: "Note generated", at: note.generated_at },
-                  { label: "Sent to Office Manager", at: note.sent_at },
+                  { label: "Sent to delivery plan", at: note.sent_at },
                   { label: "Delivery scheduled", at: note.scheduled_at ?? null },
                   { label: "Accepted by Godown Manager", at: note.acknowledged_at },
                 ]}
@@ -277,7 +277,7 @@ export function DeliveryNoteDetailPage() {
         open={sendOpen}
         onOpenChange={setSendOpen}
         title="Send delivery note"
-        description="Send this delivery note to the Office Manager, who sets the delivery date and delivery person."
+        description="Send this delivery note to the delivery plan. Clear shop routes auto-bucket onto tomorrow's draft run sheet for the Godown Manager."
         footer={
           <>
             <Button variant="outline" onClick={() => setSendOpen(false)} disabled={send.isPending}>

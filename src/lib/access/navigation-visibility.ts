@@ -14,7 +14,6 @@ export const ADMIN_ONLY_NAV_PATHS = [
  */
 export const ACCOUNTS_ROLE_PERMISSIONS = [
   "accounts.godowns.all",
-  "delivery_notes.issue",
   "emails.inbox.read",
   "invoices.issue",
   "invoices.review",
@@ -37,16 +36,18 @@ export const ACCOUNTS_ROLE_PERMISSIONS = [
 ] as const
 
 /**
- * Office Manager planning grants for order-to-dispatch. Vehicle/crew assign
- * before Godown Manager confirms stock consume.
+ * Office Manager planning grants for order-to-dispatch. Issues delivery notes
+ * the day before, then assigns vehicle/crew before Godown Manager confirms stock consume.
  */
 export const OFFICE_MANAGER_ROLE_PERMISSIONS = [
   "deliveries.assign",
+  "delivery_notes.issue",
   "delivery_notes.schedule",
   "delivery_runs.manage",
   "dispatch.view",
   "office_manager.godowns.all",
   "operations.monitor",
+  "products.read",
   "shops.read",
   "vehicles.view",
 ] as const

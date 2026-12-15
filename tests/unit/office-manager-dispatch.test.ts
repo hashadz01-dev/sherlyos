@@ -11,20 +11,27 @@ function officeManagerCan(permission: string) {
 }
 
 describe("Office Manager dispatch ownership", () => {
-  it("grants assign and view without confirm or warehouse stock mutations", () => {
+  it("grants assign, DN issue, and view without confirm or warehouse stock mutations", () => {
     expect(officeManagerCan("deliveries.assign")).toBe(true)
+    expect(officeManagerCan("delivery_notes.issue")).toBe(true)
+    expect(officeManagerCan("delivery_notes.schedule")).toBe(true)
     expect(officeManagerCan("dispatch.view")).toBe(true)
     expect(officeManagerCan("vehicles.view")).toBe(true)
     expect(officeManagerCan("office_manager.godowns.all")).toBe(true)
+    expect(officeManagerCan("products.read")).toBe(true)
     expect(officeManagerCan("dispatch.confirm")).toBe(false)
     expect(officeManagerCan("picking.allocate")).toBe(false)
   })
 
-  it("shows Dispatch and Delivery runs in the sidebar", () => {
-    const visible = visibleNavigationItems(navigationItems, officeManagerCan)
-    expect(visible.map((item) => item.to)).toEqual(
-      expect.arrayContaining(["/dispatch", "/delivery-runs"]),
+  it("shows Dispatch, Delivery plan, and Delivery runs in the sidebar, not Packing", () => {
+    const visible = visibleNavigationItems(navigationItems, officeManagerCan).filter(
+      (item) => !item.hideInSidebar,
     )
+    const paths = visible.map((item) => item.to)
+    expect(paths).toEqual(
+      expect.arrayContaining(["/dispatch", "/delivery-plan", "/delivery-runs", "/deliveries"]),
+    )
+    expect(paths).not.toContain("/picking")
   })
 
   it("labels preparing unassigned rows as Assign for Office Manager", () => {

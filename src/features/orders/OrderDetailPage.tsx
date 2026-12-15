@@ -5,22 +5,13 @@ import { LoadingBlock } from "@/components/shared/LoadingState"
 import { PageHeader } from "@/components/shared/PageHeader"
 import { loadWeightLabel } from "@/lib/products/weight"
 import { StatusBadge } from "@/components/shared/StatusBadge"
-import { CreateDeliveryNoteButton } from "@/features/delivery-notes/CreateDeliveryNoteButton"
 import { HoldReasonCallout } from "@/features/orders/HoldReasonCallout"
 import { Button } from "@/components/ui/button"
 import { OrderVoiceNoteField } from "@/features/orders/components/OrderVoiceNoteField"
 import { OrderVoiceNotePlayer } from "@/features/orders/components/OrderVoiceNotePlayer"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { useAccess } from "@/lib/access/use-access"
-import {
-  hasCompanyWideGodownAccess,
-  loadOwnAssignedBranchIds,
-} from "@/lib/access/godown-scope"
-import {
-  canIssueDeliveryNoteForOrder,
-  describeDeliveryNoteFormBlock,
-  isActiveDeliveryNote,
-} from "@/lib/delivery-notes/handover"
+import { isActiveDeliveryNote } from "@/lib/delivery-notes/handover"
 import { useAuth } from "@/hooks/use-auth"
 import {
   cancelOrder,
@@ -33,12 +24,13 @@ import {
   submitOrder,
   uploadOrderCancellationVoiceNote,
   getOrderLoadWeight,
+  orderLineProductLabel,
   verifyOrder,
   type AvailabilityLine,
 } from "@/lib/orders/api"
 import {
-  deliveryNoteHandoverLabel,
   describeAtpLine,
+  formatCasesAndPieces,
   isAcknowledgedDeliveryNote,
 } from "@/lib/orders/availability"
 import {
@@ -68,8 +60,7 @@ function OrderRecordPage({ mode }: { mode: OrderWorkflowMode }) {
   const isVerification = mode === "verification"
   const { orderId = "" } = useParams()
   const { session } = useAuth()
-  const { can, roles } = useAccess()
-  const companyWideGodownAccess = hasCompanyWideGodownAccess(can, roles)
+  const { can } = useAccess()
   const queryClient = useQueryClient()
   const [holdNote, setHoldNote] = useState("")
   const [cancelReason, setCancelReason] = useState("")
@@ -104,12 +95,6 @@ function OrderRecordPage({ mode }: { mode: OrderWorkflowMode }) {
     queryFn: () => getOrderLoadWeight(orderId),
     enabled: orderId !== "",
   })
-  // Used only for delivery-note issuer scope when the caller is site-scoped.
-  const assignments = useQuery({
-    queryKey: ["own-branch-assignments"],
-    queryFn: loadOwnAssignedBranchIds,
-    enabled: isVerification && can("delivery_notes.issue") && !companyWideGodownAccess,
-  })
 
   const order = detail.data?.order
   const statusActorLine = order ? orderStatusActorAttribution(order) : null
@@ -119,7 +104,7 @@ function OrderRecordPage({ mode }: { mode: OrderWorkflowMode }) {
   }, [orderId])
   useDocumentTitle(order ? order.order_number : "Order")
   const shopName = readableSiteLabel(
-    shops.data?.find((shop) => shop.id === order?.shop_id)?.name,
+    shops.data?.find((shop) => shop.id === order?.shop_id)?.name ?? order?.shop_name,
     "Shop",
   )
   const productName = new Map(
@@ -172,35 +157,7 @@ function OrderRecordPage({ mode }: { mode: OrderWorkflowMode }) {
         fulfilmentStatus: order.fulfilment_status ?? null,
       })
     : null
-  const assignedBranchIds = assignments.data ?? []
   const hasActiveDeliveryNote = isActiveDeliveryNote(openNote)
-  const canCreateDeliveryNote =
-    isVerification &&
-    (!assignments.isLoading || companyWideGodownAccess) &&
-    canIssueDeliveryNoteForOrder({
-      canIssue: can("delivery_notes.issue"),
-      orderStatus: order?.status,
-      hasActiveDeliveryNote,
-      assignedBranchIds,
-      listedInHandoverQueue: false,
-      companyWideGodownAccess,
-    })
-  const deliveryNoteBlock =
-    isVerification && order?.status === "verified"
-      ? describeDeliveryNoteFormBlock({
-          canIssue: can("delivery_notes.issue"),
-          orderId: order.id,
-          orderFound: true,
-          loading: assignments.isLoading && !companyWideGodownAccess,
-          orderStatus: order.status,
-          hasActiveDeliveryNote,
-          activeNoteNumber: openNote?.delivery_note_number ?? null,
-          assignedBranchCount: assignedBranchIds.length,
-          listedInHandoverQueue: false,
-          companyWideGodownAccess,
-          canCreate: canCreateDeliveryNote,
-        })
-      : null
   const canAllocatePicking =
     can("picking.allocate") &&
     order?.status === "verified" &&
@@ -461,21 +418,7 @@ function OrderRecordPage({ mode }: { mode: OrderWorkflowMode }) {
                 </dd>
               </div>
             ) : null}
-            <div className="sm:col-span-2">
-              <dt className="text-sm text-muted-foreground">Delivery note handover</dt>
-              <dd>
-                {openNote ? (
-                  <span>
-                    {openNote.delivery_note_number} · {deliveryNoteHandoverLabel(openNote.status)}
-                    {openNote.acknowledged_at
-                      ? ` · acknowledged ${openNote.acknowledged_at.slice(0, 19).replace("T", " ")}`
-                      : ""}
-                  </span>
-                ) : (
-                  deliveryNoteHandoverLabel(null)
-                )}
-              </dd>
-            </div>
+            {/* DN handover status belongs on Delivery notes (Accounts → Godown), not order meta. */}
             <div className="sm:col-span-2">
               <dt className="text-sm text-muted-foreground">Next permitted action</dt>
               <dd>{nextAction}</dd>
@@ -567,8 +510,10 @@ function OrderRecordPage({ mode }: { mode: OrderWorkflowMode }) {
                   key={line.id}
                   className="flex items-center justify-between gap-3 rounded-2xl bg-card px-4 py-3 text-sm ring-1 ring-border"
                 >
-                  <span>{productName.get(line.product_id) ?? line.product_id}</span>
-                  <span>{line.requested_cases} cases</span>
+                  <span>
+                    {orderLineProductLabel(line, productName.get(line.product_id))}
+                  </span>
+                  <span>{formatCasesAndPieces(line.requested_cases)}</span>
                 </li>
               ))}
             </ul>
@@ -609,10 +554,21 @@ function OrderRecordPage({ mode }: { mode: OrderWorkflowMode }) {
                       className="grid gap-1 rounded-2xl bg-card px-4 py-3 text-sm ring-1 ring-border sm:grid-cols-5"
                     >
                       <span>{productName.get(row.product_id) ?? row.product_id}</span>
-                      <span>Requested {row.requested_cases}</span>
-                      <span>On hand {row.on_hand_cases}</span>
-                      <span>Eligible {row.eligible_cases}</span>
-                      <span>Shortfall {row.shortfall_cases}</span>
+                      <span>
+                        Requested{" "}
+                        {formatCasesAndPieces(row.requested_cases, row.requested_pieces ?? 0)}
+                      </span>
+                      <span>
+                        On hand {formatCasesAndPieces(row.on_hand_cases, row.on_hand_pieces ?? 0)}
+                      </span>
+                      <span>
+                        Eligible{" "}
+                        {formatCasesAndPieces(row.eligible_cases, row.eligible_pieces ?? 0)}
+                      </span>
+                      <span>
+                        Shortfall{" "}
+                        {formatCasesAndPieces(row.shortfall_cases, row.shortfall_pieces ?? 0)}
+                      </span>
                       <span className="sm:col-span-5 text-muted-foreground">
                         {describeAtpLine(row).summary}
                         {row.blockers.length > 0 ? ` ${row.blockers.join(" ")}` : ""}
@@ -634,10 +590,21 @@ function OrderRecordPage({ mode }: { mode: OrderWorkflowMode }) {
                 {shortageRows.map((row) => (
                   <li key={row.product_id} className="grid gap-1 sm:grid-cols-5">
                     <span>{productName.get(row.product_id) ?? row.product_id}</span>
-                    <span>Requested {row.requested_cases}</span>
-                    <span>On hand {row.on_hand_cases}</span>
-                    <span>Eligible {row.eligible_cases}</span>
-                    <span>Shortfall {row.shortfall_cases}</span>
+                    <span>
+                      Requested{" "}
+                      {formatCasesAndPieces(row.requested_cases, row.requested_pieces ?? 0)}
+                    </span>
+                    <span>
+                      On hand {formatCasesAndPieces(row.on_hand_cases, row.on_hand_pieces ?? 0)}
+                    </span>
+                    <span>
+                      Eligible{" "}
+                      {formatCasesAndPieces(row.eligible_cases, row.eligible_pieces ?? 0)}
+                    </span>
+                    <span>
+                      Shortfall{" "}
+                      {formatCasesAndPieces(row.shortfall_cases, row.shortfall_pieces ?? 0)}
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -685,25 +652,12 @@ function OrderRecordPage({ mode }: { mode: OrderWorkflowMode }) {
               </Button>
             ) : null}
 
-            {isVerification && order.status === "verified" && hasActiveDeliveryNote && openNote ? (
+            {/* DN create is Office Manager prior-day planning — not Accounts verification. */}
+            {isVerification && order.status === "verified" && !hasActiveDeliveryNote ? (
               <p role="status" className="text-sm text-muted-foreground">
-                An active delivery note already exists
-                {openNote.delivery_note_number ? ` (${openNote.delivery_note_number})` : ""}. A
-                second note cannot be created for this order.
+                Verified. Office Manager allocates the delivery date and sends the delivery note.
               </p>
             ) : null}
-
-            {isVerification &&
-            order.status === "verified" &&
-            !hasActiveDeliveryNote &&
-            deliveryNoteBlock ? (
-              <p role="status" className="text-sm text-muted-foreground">
-                {deliveryNoteBlock}
-              </p>
-            ) : null}
-
-            {/* One click: creates the note and opens it, no intermediate confirm page. */}
-            {canCreateDeliveryNote ? <CreateDeliveryNoteButton orderId={order.id} /> : null}
 
             {canSubmit ? (
               <Button onClick={() => submit.mutate()} disabled={pending}>

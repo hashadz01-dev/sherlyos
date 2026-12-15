@@ -1,9 +1,9 @@
 /**
  * Delivery plan.
  *
- * Office Manager: sees delivery notes sent by Accounts, sets each one's delivery date and delivery
- * person (pre-filled from the shop's route), builds the day's run sheets and sends them to the
- * Godown Manager the working day before delivery.
+ * Office Manager: creates tomorrow's delivery notes from verified orders (by shop route and
+ * salesperson), sets dates when auto-bucket cannot decide, builds run sheets and sends them to
+ * the Godown Manager the working day before delivery.
  *
  * Godown Manager: sees only the run sheets sent to him.
  */
@@ -18,6 +18,7 @@ import { StatusBadge } from "@/components/shared/StatusBadge"
 import { Button } from "@/components/ui/button"
 import { RoutePeoplePanel } from "@/features/delivery-schedule/RoutePeoplePanel"
 import { ScheduleNoteDialog } from "@/features/delivery-schedule/ScheduleNoteDialog"
+import { TomorrowNotesPanel } from "@/features/delivery-schedule/TomorrowNotesPanel"
 import { FilterSelect, FilterToolbar } from "@/features/masters/MasterControls"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { useAccess } from "@/lib/access/use-access"
@@ -57,12 +58,13 @@ const RUN_HISTORY_DAYS = 7
 export function DeliverySchedulePage() {
   useDocumentTitle("Delivery plan")
   const { can } = useAccess()
+  const canIssue = can("delivery_notes.issue")
   const canSchedule = can("delivery_notes.schedule")
   const canManage = can("delivery_runs.manage")
   const canReceive = can("delivery_runs.receive")
-  const monitorOnly = can("operations.monitor") && !canSchedule && !canManage
+  const monitorOnly = can("operations.monitor") && !canSchedule && !canManage && !canIssue
   // The Godown Manager only works with run sheets; planners and monitors also see the notes.
-  const showPlanning = canSchedule || canManage || monitorOnly
+  const showPlanning = canSchedule || canManage || canIssue || monitorOnly
   const tabs: Tab[] = showPlanning
     ? canManage
       ? ["schedule", "runs", "routes"]
@@ -79,8 +81,8 @@ export function DeliverySchedulePage() {
         title={godownInbox ? "Run sheets" : "Delivery plan"}
         description={
           godownInbox
-            ? "Run sheets from the Office Manager, one per delivery person. Check and pack them the day before, then hand the goods over when the delivery person arrives."
-            : "Accounts notes drop into each delivery person's route-day bucket from the shop's route. Send those run sheets to the Godown Manager the working day before delivery."
+            ? "Run sheets arrive the working day before delivery. Pick the goods for each stop, load the assigned vehicle, then hand over when the delivery person arrives."
+            : "Create tomorrow's delivery notes today by shop route and salesperson, send run sheets to the Godown Manager, and assign vehicle and crew on Dispatch."
         }
       />
 
@@ -107,7 +109,11 @@ export function DeliverySchedulePage() {
       ) : null}
 
       {activeTab === "schedule" ? (
-        <SchedulePanel canSchedule={canSchedule} canManage={canManage} />
+        <SchedulePanel
+          canSchedule={canSchedule}
+          canManage={canManage}
+          canIssue={canIssue}
+        />
       ) : null}
       {activeTab === "runs" ? <RunsPanel /> : null}
       {activeTab === "routes" ? <RoutePeoplePanel canEdit={canManage} /> : null}
@@ -119,9 +125,11 @@ export function DeliverySchedulePage() {
 function SchedulePanel({
   canSchedule,
   canManage,
+  canIssue,
 }: {
   canSchedule: boolean
   canManage: boolean
+  canIssue: boolean
 }) {
   const queryClient = useQueryClient()
   const [editing, setEditing] = useState<ScheduleRow | null>(null)
@@ -162,6 +170,8 @@ function SchedulePanel({
 
   return (
     <div className="grid gap-8">
+      <TomorrowNotesPanel canIssue={canIssue} />
+
       <section aria-labelledby="waiting-heading" className="grid gap-3">
         <h2 id="waiting-heading" className="text-sm font-medium">
           Needs a route decision
@@ -174,7 +184,7 @@ function SchedulePanel({
         {waiting.length === 0 ? (
           <EmptyState
             title="Nothing waiting"
-            description="Notes with a clear shop route are bucketed automatically when Accounts sends them."
+            description="Notes with a clear shop route are bucketed automatically when the Office Manager sends them."
           />
         ) : (
           <ul className="grid gap-2">
@@ -198,7 +208,7 @@ function SchedulePanel({
         {days.length === 0 ? (
           <EmptyState
             title="No buckets yet"
-            description="When Accounts sends a note for a shop on a route, it appears here under that delivery day and delivery person."
+            description="When the Office Manager sends a note for a shop on a route, it appears here under that delivery day and delivery person."
           />
         ) : (
           days.map((day) => {

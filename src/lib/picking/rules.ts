@@ -246,7 +246,7 @@ export function nextOrderPickingAction(input: OrderPickingNextActionInput) {
     return "Lot-aware packing is blocked until dual-write cutover."
   }
   if (!input.dnStatus) {
-    return "Create and send the delivery note. The Office Manager schedules it, and stock is allocated when the Godown Manager accepts the run sheet."
+    return "Office Manager allocates the delivery date and sends the delivery note."
   }
   if (input.dnStatus !== "acknowledged") {
     return "Wait for the run sheet. Allocation is blocked until the Godown Manager accepts the run sheet that carries this delivery note."

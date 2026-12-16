@@ -1303,7 +1303,7 @@ export const appRouteObjects: RouteObject[] = [
           {
             path: "godowns",
             element: (
-              <RequirePermission permission="employees.read">
+              <RequirePermission permission="employees.manage">
                 <GodownsPage />
               </RequirePermission>
             ),
@@ -1311,7 +1311,7 @@ export const appRouteObjects: RouteObject[] = [
           {
             path: "godowns/:godownId/zones",
             element: (
-              <RequirePermission permission="employees.read">
+              <RequirePermission permission="employees.manage">
                 <GodownZonesPage />
               </RequirePermission>
             ),
@@ -1319,7 +1319,7 @@ export const appRouteObjects: RouteObject[] = [
           {
             path: "godowns/:godownId/zones/planned/:zoneKey",
             element: (
-              <RequirePermission permission="employees.read">
+              <RequirePermission permission="employees.manage">
                 <PlannedZonePreviewPage />
               </RequirePermission>
             ),
@@ -1327,7 +1327,7 @@ export const appRouteObjects: RouteObject[] = [
           {
             path: "godowns/:godownId/zones/planned/:zoneKey/crates/:slot",
             element: (
-              <RequirePermission permission="employees.read">
+              <RequirePermission permission="employees.manage">
                 <PlannedCratePreviewPage />
               </RequirePermission>
             ),
@@ -1335,7 +1335,7 @@ export const appRouteObjects: RouteObject[] = [
           {
             path: "godowns/:godownId/zones/:zoneId/crates/preview/:slot",
             element: (
-              <RequirePermission permission="employees.read">
+              <RequirePermission permission="employees.manage">
                 <PlannedCratePreviewPage />
               </RequirePermission>
             ),
@@ -1343,7 +1343,7 @@ export const appRouteObjects: RouteObject[] = [
           {
             path: "godowns/:godownId/zones/:zoneId/crates",
             element: (
-              <RequirePermission permission="employees.read">
+              <RequirePermission permission="employees.manage">
                 <ZoneCratesPage />
               </RequirePermission>
             ),
@@ -1351,7 +1351,7 @@ export const appRouteObjects: RouteObject[] = [
           {
             path: "godowns/:godownId/zones/:zoneId/crates/:crateId",
             element: (
-              <RequirePermission permission="employees.read">
+              <RequirePermission permission="employees.manage">
                 <CrateCapacityPage />
               </RequirePermission>
             ),
@@ -1363,7 +1363,7 @@ export const appRouteObjects: RouteObject[] = [
           {
             path: "users-roles",
             element: (
-              <RequirePermission permission="employees.read">
+              <RequirePermission permission="employees.manage">
                 <UsersRolesPage />
               </RequirePermission>
             ),

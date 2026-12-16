@@ -37,6 +37,7 @@ describe("Accounts verification navigation", () => {
     expect(paths).toContain("/orders")
     expect(paths).toContain("/deliveries")
     expect(paths).toContain("/invoices")
+    expect(paths).toContain("/employees")
     for (const path of ADMIN_ONLY_NAV_PATHS) {
       expect(paths).not.toContain(path)
     }
@@ -45,7 +46,7 @@ describe("Accounts verification navigation", () => {
     expect(paths).not.toContain("/inventory/opening")
     expect(accountsCan("accounts.godowns.all")).toBe(true)
     expect(accountsCan("branches.access_all")).toBe(false)
-    expect(accountsCan("employees.read")).toBe(false)
+    expect(accountsCan("employees.read")).toBe(true)
     expect(accountsCan("employees.manage")).toBe(false)
     expect(accountsCan("picking.execute")).toBe(false)
     expect(accountsCan("dispatch.confirm")).toBe(false)
@@ -57,7 +58,7 @@ describe("Accounts verification navigation", () => {
     expect(
       navigationItems.find((item) => item.to === "/employees")?.permission,
     ).toBe("employees.read")
-    expect(accountsCan("employees.read")).toBe(false)
+    expect(accountsCan("employees.read")).toBe(true)
     expect(
       canSeeNavigationItem(
         navigationItems.find((item) => item.to === "/orders/verification")!,

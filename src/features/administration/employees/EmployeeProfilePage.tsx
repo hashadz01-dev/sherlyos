@@ -1,30 +1,40 @@
 /**
  * M8.3 employee profile — banner + dense card grid (single page).
- * Login accounts stay under Users & Role.
+ * Active employees can be given a login from this page.
  */
 import { useMemo, useState, type ReactNode } from "react"
 import { Link, useParams } from "react-router"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ArrowLeft, Pencil } from "lucide-react"
+import { ArrowLeft, KeyRound, Pencil } from "lucide-react"
 import { EmptyState } from "@/components/shared/EmptyState"
 import { LoadingBlock } from "@/components/shared/LoadingState"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { useDocumentTitle } from "@/hooks/use-document-title"
+import { useAuth } from "@/hooks/use-auth"
 import { useAccess } from "@/lib/access/use-access"
 import {
   employeeKeys,
   getEmployeeProfile,
   getEmployeeStatutory,
+  provisionEmployeeLogins,
   resolveEmployeePhotoUrl,
   setHrEmployeeActive,
   upsertEmployeeStatutory,
   type EmployeeStatutory,
 } from "@/lib/employees/api"
 import {
+  loginEmailForEmployee,
+  roleCodesForDesignation,
+  starterPasswordFromName,
+} from "@/lib/employees/login"
+import {
   EMPLOYEE_MANAGE,
   EMPLOYEE_STATUTORY_MANAGE,
   EMPLOYEE_STATUTORY_READ,
+  canSeeImmigrantWorkerLabel,
+  departmentForEmployee,
+  visibleEmployeeDepartment,
   WEEKDAY_LABELS,
   employeeInitials,
   formatShiftClockTime,
@@ -115,14 +125,17 @@ function formatDateLabel(raw: string | null | undefined): string | null {
 export function EmployeeProfilePage() {
   const { employeeId = "" } = useParams<{ employeeId: string }>()
   const access = useAccess()
+  const { session } = useAuth()
   const queryClient = useQueryClient()
   const canManage = access.can(EMPLOYEE_MANAGE)
+  const canProvisionLogin = canManage && access.can("roles.assign")
   const canReadStatutory = access.can(EMPLOYEE_STATUTORY_READ)
   const canManageStatutory = access.can(EMPLOYEE_STATUTORY_MANAGE)
   const canReadLeave = access.can(LEAVE_READ)
   const leaveYear = leaveIstYear()
 
   const [statForm, setStatForm] = useState<Partial<EmployeeStatutory> | null>(null)
+  const [loginEmail, setLoginEmail] = useState("")
 
   const profile = useQuery({
     queryKey: employeeKeys.detail(employeeId),
@@ -173,6 +186,31 @@ export function EmployeeProfilePage() {
     onError: (error: Error) => notify.error(error.message),
   })
 
+  const createLogin = useMutation({
+    mutationFn: async () => {
+      const employee = profile.data?.employee
+      if (!employee) throw new Error("Employee is not loaded.")
+      if (employee.status !== "active") {
+        throw new Error("Only an active employee can get a login.")
+      }
+      return provisionEmployeeLogins({
+        employeeId,
+        email: loginEmail.trim() || undefined,
+      })
+    },
+    onSuccess: async (result) => {
+      await queryClient.invalidateQueries({ queryKey: employeeKeys.detail(employeeId) })
+      await queryClient.invalidateQueries({ queryKey: employeeKeys.all })
+      if (result.createdCount > 0) {
+        notify.success("Login created.")
+        return
+      }
+      const reason = result.failed[0]?.error || result.skipped[0]?.reason
+      notify.error(reason || "The login could not be created.")
+    },
+    onError: (error: Error) => notify.error(error.message),
+  })
+
   const saveStatutory = useMutation({
     mutationFn: async () => {
       if (!statForm) return
@@ -207,6 +245,10 @@ export function EmployeeProfilePage() {
   }
 
   const { employee, shift } = profile.data
+  const showImmigrantLabel = canSeeImmigrantWorkerLabel(
+    session?.user.id,
+    employee.auth_user_id,
+  )
   const editingStat = statForm ?? statutory.data ?? {
     employee_id: employeeId,
     pan: "",
@@ -320,9 +362,19 @@ export function EmployeeProfilePage() {
                   />
                   {employee.status === "active" ? "Active" : "Inactive"}
                 </span>
+                {showImmigrantLabel && employee.is_immigrant_worker ? (
+                  <span className="inline-flex rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800 ring-1 ring-amber-200">
+                    Immigrant worker
+                  </span>
+                ) : null}
                 {employmentTypeLabel ? (
                   <span className="inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">
                     {employmentTypeLabel}
+                  </span>
+                ) : null}
+                {employee.is_non_phone_user ? (
+                  <span className="inline-flex rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800 ring-1 ring-amber-200">
+                    Non-phone user
                   </span>
                 ) : null}
               </div>
@@ -360,8 +412,21 @@ export function EmployeeProfilePage() {
             </div>
           </div>
 
-          <dl className="mt-6 grid grid-cols-2 overflow-hidden rounded-xl bg-slate-50 ring-1 ring-slate-200/60 sm:grid-cols-4 sm:divide-x sm:divide-slate-200/80">
+          <dl className="mt-6 grid grid-cols-2 overflow-hidden rounded-xl bg-slate-50 ring-1 ring-slate-200/60 sm:grid-cols-5 sm:divide-x sm:divide-slate-200/80">
             <StatCell label="Designation" value={employee.designation} />
+            <StatCell
+              label="Department"
+              value={visibleEmployeeDepartment(
+                employee.department ||
+                  departmentForEmployee({
+                    designation: employee.designation,
+                    employmentType: employee.employment_type,
+                    isImmigrantWorker: employee.is_immigrant_worker,
+                  }),
+                session?.user.id,
+                employee.auth_user_id,
+              )}
+            />
             <StatCell label="Shift" value={shiftHours} />
             <StatCell label="Weekly off" value={weeklyOff} />
             <StatCell
@@ -376,6 +441,71 @@ export function EmployeeProfilePage() {
         </div>
       </article>
 
+      <ProfileCard title="Login" subtitle="Sign-in for this employee">
+        {employee.auth_user_id ? (
+          <FieldGrid>
+            <Field
+              label="Status"
+              value={
+                profile.data.linkedProfile?.is_active === false
+                  ? "Inactive"
+                  : "Login linked"
+              }
+            />
+            <Field
+              label="Email"
+              value={profile.data.linkedProfile?.email ?? employee.email}
+            />
+            <Field
+              label="User role"
+              value={
+                profile.data.linkedProfile?.roles.length
+                  ? profile.data.linkedProfile.roles.join(", ")
+                  : null
+              }
+            />
+          </FieldGrid>
+        ) : employee.status !== "active" ? (
+          <p className="text-sm text-slate-500">
+            Inactive employees do not get a login.
+          </p>
+        ) : canProvisionLogin ? (
+          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+            <label className="grid gap-1.5 text-sm">
+              <span className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                Login email
+              </span>
+              <Input
+                type="email"
+                value={
+                  loginEmail ||
+                  loginEmailForEmployee({
+                    email: employee.email,
+                    employeeCode: employee.employee_code,
+                  })
+                }
+                onChange={(event) => setLoginEmail(event.target.value)}
+              />
+            </label>
+            <Button
+              type="button"
+              disabled={createLogin.isPending}
+              onClick={() => createLogin.mutate()}
+            >
+              <KeyRound className="size-4" />
+              {createLogin.isPending ? "Creating…" : "Create login"}
+            </Button>
+            <p className="text-xs text-slate-500 sm:col-span-2">
+              Starter password is the first four letters of the name plus 123#
+              ({starterPasswordFromName(employee.full_name)}). Role:{" "}
+              {roleCodesForDesignation(employee.designation).join(" + ")}.
+            </p>
+          </div>
+        ) : (
+          <p className="text-sm text-slate-500">No login linked.</p>
+        )}
+      </ProfileCard>
+
       {/* Equal-height card grid */}
       <div className="grid items-stretch gap-5 lg:grid-cols-2">
         <ProfileCard title="Profile" subtitle="Contact and work details">
@@ -383,6 +513,19 @@ export function EmployeeProfilePage() {
             <Field label="Phone" value={employee.phone} />
             <Field label="Email" value={employee.email} />
             <Field label="Designation" value={employee.designation} />
+            <Field
+              label="Department"
+              value={visibleEmployeeDepartment(
+                employee.department ||
+                  departmentForEmployee({
+                    designation: employee.designation,
+                    employmentType: employee.employment_type,
+                    isImmigrantWorker: employee.is_immigrant_worker,
+                  }),
+                session?.user.id,
+                employee.auth_user_id,
+              )}
+            />
             <Field label="Employment type" value={employmentTypeLabel} />
             <Field label="Joined" value={formatDateLabel(employee.date_of_joining)} />
             <Field label="Shift" value={shiftHours} />
@@ -394,6 +537,17 @@ export function EmployeeProfilePage() {
                   : casualLeaveLabel
               }
             />
+            {/* Marked only from Edit profile; profile is read-only Yes / No. */}
+            <Field
+              label="Non-phone user"
+              value={employee.is_non_phone_user ? "Yes" : "No"}
+            />
+            {showImmigrantLabel ? (
+              <Field
+                label="Immigrant worker"
+                value={employee.is_immigrant_worker ? "Yes" : "No"}
+              />
+            ) : null}
           </FieldGrid>
         </ProfileCard>
 

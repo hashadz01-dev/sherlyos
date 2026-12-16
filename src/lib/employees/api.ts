@@ -43,6 +43,9 @@ export type EmployeeDirectoryRow = {
   date_of_joining: string | null
   /** Storage path or legacy URL; resolve with resolveEmployeePhotoUrl for display. */
   photo_path: string | null
+  /** HR-only; UI hides this from the employee's own login. */
+  is_immigrant_worker: boolean
+  department: string | null
 }
 
 export type EmployeeShift = {
@@ -66,6 +69,7 @@ export type EmployeeRecord = {
   designation_source: string | null
   employment_type: string
   status: string
+  department: string | null
   date_of_birth: string | null
   gender: string | null
   phone: string | null
@@ -81,6 +85,10 @@ export type EmployeeRecord = {
   employment_notes: string | null
   photo_path: string | null
   auth_user_id: string | null
+  /** True when this employee does not use a phone / staff app. */
+  is_non_phone_user: boolean
+  /** HR-only immigrant worker flag; hidden from the employee's own login. */
+  is_immigrant_worker: boolean
   created_at: string
   updated_at: string
 }
@@ -137,8 +145,18 @@ export type LinkedProfileHint = {
   id: string
   full_name: string
   employee_code: string | null
+  email: string | null
   is_active: boolean
   roles: string[]
+}
+
+export type ProvisionLoginResult = {
+  createdCount: number
+  skippedCount: number
+  failedCount: number
+  created: Array<{ employeeId: string; email: string; roles: string[] }>
+  skipped: Array<{ employeeId: string; reason: string }>
+  failed: Array<{ employeeId: string; error: string }>
 }
 
 export type EmployeeProfileBundle = {
@@ -197,7 +215,7 @@ export async function listEmployeeDirectory(): Promise<EmployeeDirectoryRow[]> {
       supabase
         .from("employees")
         .select(
-          "id, employee_code, full_name, designation, designation_source, employment_type, status, phone, email, branch_id, auth_user_id, date_of_joining, photo_path, branches(id, code, name)",
+          "id, employee_code, full_name, designation, designation_source, employment_type, status, department, phone, email, branch_id, auth_user_id, date_of_joining, photo_path, is_immigrant_worker, branches(id, code, name)",
         )
         // Directory shows EMP-0001… in code order (not A–Z by name)
         .order("employee_code")
@@ -229,6 +247,8 @@ export async function listEmployeeDirectory(): Promise<EmployeeDirectoryRow[]> {
         login_linked: Boolean(safe.auth_user_id),
         date_of_joining: (safe.date_of_joining as string | null) ?? null,
         photo_path: (safe.photo_path as string | null) ?? null,
+        is_immigrant_worker: Boolean(safe.is_immigrant_worker),
+        department: (safe.department as string | null) ?? null,
       }
     })
   } catch (error) {
@@ -244,7 +264,7 @@ export async function getEmployeeProfile(
   const { data, error } = await supabase
     .from("employees")
     .select(
-      "id, employee_code, full_name, designation, designation_source, employment_type, status, date_of_birth, gender, phone, email, address, emergency_contact_name, emergency_contact_phone, branch_id, work_location, reporting_manager_employee_id, date_of_joining, date_of_exit, employment_notes, photo_path, auth_user_id, created_at, updated_at, branches(id, code, name)",
+      "id, employee_code, full_name, designation, designation_source, employment_type, status, department, date_of_birth, gender, phone, email, address, emergency_contact_name, emergency_contact_phone, branch_id, work_location, reporting_manager_employee_id, date_of_joining, date_of_exit, employment_notes, photo_path, auth_user_id, is_non_phone_user, is_immigrant_worker, created_at, updated_at, branches(id, code, name)",
     )
     .eq("id", employeeId)
     .maybeSingle()
@@ -278,7 +298,7 @@ export async function getEmployeeProfile(
     const [profileRes, rolesRes] = await Promise.all([
       supabase
         .from("profiles")
-        .select("id, full_name, employee_code, is_active")
+        .select("id, full_name, employee_code, email, is_active")
         .eq("id", employee.auth_user_id)
         .maybeSingle(),
       supabase
@@ -294,6 +314,7 @@ export async function getEmployeeProfile(
         id: profileRes.data.id,
         full_name: profileRes.data.full_name,
         employee_code: profileRes.data.employee_code,
+        email: profileRes.data.email ?? null,
         is_active: profileRes.data.is_active,
         roles,
       }
@@ -309,6 +330,7 @@ export async function getEmployeeProfile(
       designation_source: employee.designation_source,
       employment_type: employee.employment_type,
       status: employee.status,
+      department: employee.department,
       date_of_birth: employee.date_of_birth,
       gender: employee.gender,
       phone: employee.phone,
@@ -324,6 +346,8 @@ export async function getEmployeeProfile(
       employment_notes: employee.employment_notes,
       photo_path: employee.photo_path,
       auth_user_id: employee.auth_user_id,
+      is_non_phone_user: Boolean(employee.is_non_phone_user),
+      is_immigrant_worker: Boolean(employee.is_immigrant_worker),
       created_at: employee.created_at,
       updated_at: employee.updated_at,
     },
@@ -338,6 +362,7 @@ export type CreateEmployeeInput = {
   full_name: string
   designation: string
   designation_source?: string | null
+  department?: string | null
   employment_type?: string
   phone?: string | null
   email?: string | null
@@ -364,8 +389,7 @@ export async function createEmployeeRecord(input: CreateEmployeeInput) {
     p_full_name: input.full_name,
     p_designation: input.designation,
     p_designation_source: input.designation_source ?? null,
-    // Department was college-only; godown HR does not collect it.
-    p_department: null,
+    p_department: input.department ?? null,
     p_employment_type: input.employment_type ?? "permanent",
     p_phone: input.phone ?? null,
     p_email: input.email ?? null,
@@ -391,6 +415,7 @@ export type UpdateEmployeeInput = {
   employee_id: string
   full_name: string
   designation: string
+  department?: string | null
   employment_type?: string
   phone?: string | null
   email?: string | null
@@ -412,8 +437,7 @@ export async function updateEmployeeRecord(input: UpdateEmployeeInput) {
     p_employee_id: input.employee_id,
     p_full_name: input.full_name,
     p_designation: input.designation,
-    // Department was college-only; godown HR does not collect it.
-    p_department: null,
+    p_department: input.department ?? null,
     p_employment_type: input.employment_type ?? "permanent",
     p_phone: input.phone ?? null,
     p_email: input.email ?? null,
@@ -435,6 +459,28 @@ export async function setHrEmployeeActive(employeeId: string, active: boolean) {
   return callRpc<void>("set_hr_employee_active", {
     p_employee_id: employeeId,
     p_active: active,
+  })
+}
+
+/** Tick / untick non-phone user on the employee profile. */
+export async function setEmployeeNonPhoneUser(
+  employeeId: string,
+  isNonPhoneUser: boolean,
+) {
+  return callRpc<void>("set_employee_non_phone_user", {
+    p_employee_id: employeeId,
+    p_is_non_phone_user: isNonPhoneUser,
+  })
+}
+
+/** Tick / untick immigrant worker from Edit profile. */
+export async function setEmployeeImmigrantWorker(
+  employeeId: string,
+  isImmigrantWorker: boolean,
+) {
+  return callRpc<void>("set_employee_immigrant_worker", {
+    p_employee_id: employeeId,
+    p_is_immigrant_worker: isImmigrantWorker,
   })
 }
 
@@ -668,6 +714,45 @@ export async function uploadEmployeePhoto(
   }
 
   return objectPath
+}
+
+async function readFunctionError(error: unknown, fallback: string) {
+  if (error && typeof error === "object" && "context" in error) {
+    const context = (error as { context?: { json?: () => Promise<unknown> } })
+      .context
+    if (context && typeof context.json === "function") {
+      try {
+        const body = (await context.json()) as { error?: unknown }
+        if (typeof body.error === "string" && body.error.length > 0) {
+          return body.error
+        }
+      } catch {
+        return fallback
+      }
+    }
+  }
+  return fallback
+}
+
+/** Create Auth logins for active employees and link them to the HR row. */
+export async function provisionEmployeeLogins(input?: {
+  employeeId?: string
+  employeeIds?: string[]
+  email?: string
+}): Promise<ProvisionLoginResult> {
+  const supabase = client()
+  const result = await supabase.functions.invoke("provision-employee-login", {
+    body: input ?? {},
+  })
+  if (result.error) {
+    throw new Error(
+      await readFunctionError(result.error, "The login could not be created."),
+    )
+  }
+  const payload = result.data as (ProvisionLoginResult & { error?: string }) | null
+  if (payload?.error) throw new Error(payload.error)
+  if (!payload) throw new Error("The login could not be created.")
+  return payload
 }
 
 /** Clear photo_path and remove the private storage object when present. */

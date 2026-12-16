@@ -177,10 +177,10 @@ test("ACC-06/17 unassigned Accounts sees the verified delivery-note queue", asyn
   await logout(page)
 })
 
-test("ACC-08/09/11 Accounts cannot open warehouse or employee administration", async ({ page }) => {
+test("ACC-08/09/11 Accounts cannot open warehouse administration", async ({ page }) => {
   await login(page, fixture.emails.accountsNone)
   await page.goto("/employees")
-  await expect(page.getByRole("heading", { name: "You do not have access to this page" })).toBeVisible({
+  await expect(page.getByRole("heading", { name: "Employees" })).toBeVisible({
     timeout: 20_000,
   })
   await page.goto("/picking")

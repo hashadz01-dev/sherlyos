@@ -35,6 +35,8 @@ function employee(
     auth_user_id: null,
     login_linked: false,
     date_of_joining: null,
+    photo_path: null,
+    is_immigrant_worker: false,
     ...partial,
   }
 }

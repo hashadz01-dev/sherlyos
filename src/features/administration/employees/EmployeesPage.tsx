@@ -1,11 +1,11 @@
 /**
  * M8.3 HR employee card directory.
- * Role/godown assignment lives on Users & Role — not here.
+ * Active employees can get a login from this directory. Role changes stay on Users & Role.
  */
 import { useMemo, useRef, useState } from "react"
 import { Link, useNavigate, useSearchParams } from "react-router"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { MoreHorizontal, Upload, UserPlus, Users } from "lucide-react"
+import { KeyRound, MoreHorizontal, Upload, UserPlus, Users } from "lucide-react"
 import { AppModal } from "@/components/shared/AppModal"
 import { EmptyState } from "@/components/shared/EmptyState"
 import { LoadingBlock } from "@/components/shared/LoadingState"
@@ -18,11 +18,13 @@ import {
   SearchField,
 } from "@/features/masters/MasterControls"
 import { useDocumentTitle } from "@/hooks/use-document-title"
+import { useAuth } from "@/hooks/use-auth"
 import { useAccess } from "@/lib/access/use-access"
 import {
   employeeKeys,
   importEmployeesBatch,
   listEmployeeDirectory,
+  provisionEmployeeLogins,
   setHrEmployeeActive,
 } from "@/lib/employees/api"
 import {
@@ -32,17 +34,24 @@ import {
   type EmployeeImportPreview,
 } from "@/lib/employees/import"
 import {
+  EMPLOYEE_DEPARTMENTS,
   EMPLOYEE_MANAGE,
+  canSeeImmigrantWorkerLabel,
+  departmentForEmployee,
   employeeInitials,
+  visibleEmployeeDepartment,
 } from "@/lib/employees/rules"
 import { notify } from "@/lib/utilities/notify"
 
 export function EmployeesPage() {
   useDocumentTitle("Employees")
   const access = useAccess()
+  const { session } = useAuth()
+  const viewerUserId = session?.user.id ?? null
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const canManage = access.can(EMPLOYEE_MANAGE)
+  const canProvisionLogin = canManage && access.can("roles.assign")
   const fileRef = useRef<HTMLInputElement>(null)
 
   const [searchParams] = useSearchParams()
@@ -50,6 +59,7 @@ export function EmployeesPage() {
   const initialStatus = searchParams.get("status")
   const [search, setSearch] = useState("")
   const [designationFilter, setDesignationFilter] = useState("all")
+  const [departmentFilter, setDepartmentFilter] = useState("all")
   const [statusFilter, setStatusFilter] = useState(
     initialStatus === "active" || initialStatus === "inactive" ? initialStatus : "all",
   )
@@ -58,6 +68,7 @@ export function EmployeesPage() {
     null,
   )
   const [importBusy, setImportBusy] = useState(false)
+  const [loginBusy, setLoginBusy] = useState(false)
 
   const directory = useQuery({
     queryKey: employeeKeys.directory("all"),
@@ -80,12 +91,23 @@ export function EmployeesPage() {
         if (designationFilter !== "all" && row.designation !== designationFilter) {
           return false
         }
+        const department =
+          row.department ||
+          departmentForEmployee({
+            designation: row.designation,
+            employmentType: row.employment_type,
+            isImmigrantWorker: row.is_immigrant_worker,
+          })
+        if (departmentFilter !== "all" && department !== departmentFilter) {
+          return false
+        }
         if (statusFilter !== "all" && row.status !== statusFilter) return false
         if (!q) return true
         const hay = [
           row.full_name,
           row.employee_code,
           row.designation,
+          department,
           row.email ?? "",
           row.phone ?? "",
         ]
@@ -98,7 +120,7 @@ export function EmployeesPage() {
       .sort((a, b) =>
         a.employee_code.localeCompare(b.employee_code, undefined, { numeric: true }),
       )
-  }, [rows, search, designationFilter, statusFilter])
+  }, [rows, search, designationFilter, departmentFilter, statusFilter])
 
   const toggleActive = useMutation({
     mutationFn: ({ id, active }: { id: string; active: boolean }) =>
@@ -165,7 +187,7 @@ export function EmployeesPage() {
     <section>
       <PageHeader
         title="Employees"
-        description="HR staff directory. Login accounts and role assignment stay under Users & Role."
+        description="HR staff directory. Active employees can be given a login here."
         action={
           canManage ? (
             <div className="flex flex-wrap gap-2">
@@ -178,6 +200,43 @@ export function EmployeesPage() {
                 <Upload className="size-4" />
                 Import
               </Button>
+              {canProvisionLogin ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={loginBusy}
+                  onClick={() => {
+                    void (async () => {
+                      setLoginBusy(true)
+                      try {
+                        const result = await provisionEmployeeLogins()
+                        await queryClient.invalidateQueries({
+                          queryKey: employeeKeys.all,
+                        })
+                        notify.success(
+                          `Created ${result.createdCount} login${result.createdCount === 1 ? "" : "s"}.`,
+                        )
+                        if (result.failedCount > 0) {
+                          notify.error(
+                            `${result.failedCount} login${result.failedCount === 1 ? "" : "s"} could not be created.`,
+                          )
+                        }
+                      } catch (error) {
+                        notify.error(
+                          error instanceof Error
+                            ? error.message
+                            : "Logins could not be created.",
+                        )
+                      } finally {
+                        setLoginBusy(false)
+                      }
+                    })()
+                  }}
+                >
+                  <KeyRound className="size-4" />
+                  {loginBusy ? "Creating logins…" : "Create logins"}
+                </Button>
+              ) : null}
               <Button type="button" onClick={() => navigate("/employees/new")}>
                 <UserPlus className="size-4" />
                 Add employee
@@ -205,6 +264,18 @@ export function EmployeesPage() {
           {designations.map((d) => (
             <option key={d} value={d}>
               {d}
+            </option>
+          ))}
+        </FilterSelect>
+        <FilterSelect
+          label="Department"
+          value={departmentFilter}
+          onChange={setDepartmentFilter}
+        >
+          <option value="all">All departments</option>
+          {EMPLOYEE_DEPARTMENTS.map((department) => (
+            <option key={department} value={department}>
+              {department}
             </option>
           ))}
         </FilterSelect>
@@ -259,12 +330,29 @@ export function EmployeesPage() {
                     <p className="truncate text-xs text-muted-foreground">
                       {row.employee_code} · {row.designation}
                     </p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {visibleEmployeeDepartment(
+                        row.department ||
+                          departmentForEmployee({
+                            designation: row.designation,
+                            employmentType: row.employment_type,
+                            isImmigrantWorker: row.is_immigrant_worker,
+                          }),
+                        viewerUserId,
+                        row.auth_user_id,
+                      )}
+                    </p>
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <StatusBadge tone={row.status === "active" ? "success" : "neutral"}>
                     {row.status === "active" ? "Active" : "Inactive"}
                   </StatusBadge>
+                  {/* Immigrant worker sits after Active; hidden on the employee's own card. */}
+                  {row.is_immigrant_worker &&
+                  canSeeImmigrantWorkerLabel(viewerUserId, row.auth_user_id) ? (
+                    <StatusBadge tone="warning">Immigrant worker</StatusBadge>
+                  ) : null}
                   {row.login_linked ? (
                     <StatusBadge tone="info">Login linked</StatusBadge>
                   ) : null}

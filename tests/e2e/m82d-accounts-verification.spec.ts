@@ -178,7 +178,7 @@ test("unassigned Accounts sees submitted salesperson orders and not Admin screen
   }
 
   await page.goto("/employees")
-  await expect(page.getByRole("heading", { name: "You do not have access to this page" })).toBeVisible({
+  await expect(page.getByRole("heading", { name: "Employees" })).toBeVisible({
     timeout: 20_000,
   })
   await page.goto("/picking")

@@ -7,6 +7,7 @@ Private operations that cannot live entirely in PostgreSQL.
 | Function | Purpose |
 |---|---|
 | `create-employee` / `update-employee` / `delete-employee` | Admin user lifecycle |
+| `provision-employee-login` | Create and link Auth logins for active HR employees |
 | `send-shop-document` | Email a queued shop ledger document via Resend |
 | `gmail-inbox` | Reads the `jeffin@hashadz.com` Gmail inbox and sends mail from it, for the Operations email screen |
 

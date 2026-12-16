@@ -660,7 +660,7 @@ export const navigationItems: AppNavItem[] = [
       "Physical warehouses. Workflow branches from the blueprint are not listed here.",
     group: "Administration",
     icon: Building2,
-    permission: "employees.read",
+    permission: "employees.manage",
   },
   {
     to: "/audit",
@@ -679,7 +679,7 @@ export const navigationItems: AppNavItem[] = [
       "People who can sign in, and the roles currently assigned to them.",
     group: "Administration",
     icon: UserRound,
-    permission: "employees.read",
+    permission: "employees.manage",
   },
 ]
 

@@ -12,9 +12,11 @@ import {
   employeeInitials,
   isAuthUserLinkedElsewhere,
   isEmployeeCodeTaken,
+  departmentForEmployee,
   normalizeDesignation,
   shiftDurationMinutes,
   stripStatutoryFromDirectoryRow,
+  visibleEmployeeDepartment,
 } from "@/lib/employees/rules"
 
 describe("shiftDurationMinutes", () => {
@@ -78,6 +80,45 @@ describe("stripStatutoryFromDirectoryRow", () => {
       designation: "Helper",
     })
     expect("pan" in safe).toBe(false)
+  })
+})
+
+describe("departmentForEmployee", () => {
+  it("puts immigrant staff in Un-registered (Immigrant)", () => {
+    expect(
+      departmentForEmployee({
+        designation: "Helper",
+        employmentType: "temporary",
+        isImmigrantWorker: true,
+      }),
+    ).toBe("Un-registered (Immigrant)")
+  })
+
+  it("puts temporary native staff in Un-registered (Native)", () => {
+    expect(
+      departmentForEmployee({
+        designation: "Helper",
+        employmentType: "temporary",
+        isImmigrantWorker: false,
+      }),
+    ).toBe("Un-registered (Native)")
+  })
+
+  it("maps permanent sales, godown, and office titles", () => {
+    expect(departmentForEmployee({ designation: "Sales Executive" })).toBe("Sales")
+    expect(departmentForEmployee({ designation: "Store Keeper" })).toBe("Godown")
+    expect(departmentForEmployee({ designation: "Helper" })).toBe("Godown")
+    expect(departmentForEmployee({ designation: "Driver" })).toBe("Godown")
+    expect(departmentForEmployee({ designation: "Accounts Assistant" })).toBe("Office")
+  })
+
+  it("hides the Immigrant department label on the employee's own login", () => {
+    expect(
+      visibleEmployeeDepartment("Un-registered (Immigrant)", "user-1", "user-1"),
+    ).toBe("Un-registered")
+    expect(
+      visibleEmployeeDepartment("Un-registered (Immigrant)", "admin-1", "user-1"),
+    ).toBe("Un-registered (Immigrant)")
   })
 })
 

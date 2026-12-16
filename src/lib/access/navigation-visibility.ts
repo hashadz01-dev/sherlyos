@@ -2,7 +2,6 @@ import type { AppNavItem } from "@/types/navigation"
 
 /** Paths that stay Admin/staff-admin unless employees.read or audit.read is granted. */
 export const ADMIN_ONLY_NAV_PATHS = [
-  "/employees",
   "/godowns",
   "/users-roles",
   "/audit",
@@ -15,6 +14,7 @@ export const ADMIN_ONLY_NAV_PATHS = [
 export const ACCOUNTS_ROLE_PERMISSIONS = [
   "accounts.godowns.all",
   "emails.inbox.read",
+  "employees.read",
   "invoices.issue",
   "invoices.review",
   "orders.capture",

@@ -18,31 +18,34 @@ import {
   createEmployeeRecord,
   employeeKeys,
   getEmployeeProfile,
-  listActiveBranches,
   listEmployeeDirectory,
   removeEmployeePhoto,
   resolveEmployeePhotoUrl,
+  setEmployeeImmigrantWorker,
+  setEmployeeNonPhoneUser,
   updateEmployeeRecord,
   uploadEmployeePhoto,
   upsertEmployeeShift,
 } from "@/lib/employees/api"
 import {
+  EMPLOYEE_DEPARTMENTS,
   EMPLOYEE_MANAGE,
   SUGGESTED_DESIGNATIONS,
   WEEKDAY_LABELS,
+  departmentForEmployee,
   employmentTypes,
   isEmployeeCodeTaken,
   normalizeDesignation,
   shiftDurationMinutes,
   employeeInitials,
 } from "@/lib/employees/rules"
-import { formatGodownLabel } from "@/lib/warehouse/labels"
 import { notify } from "@/lib/utilities/notify"
 
 type FormState = {
   employee_code: string
   full_name: string
   designation: string
+  department: string
   employment_type: string
   phone: string
   email: string
@@ -56,6 +59,8 @@ type FormState = {
   date_of_birth: string
   gender: string
   employment_notes: string
+  is_non_phone_user: boolean
+  is_immigrant_worker: boolean
   shift_label: string
   shift_start: string
   shift_end: string
@@ -68,6 +73,7 @@ const emptyForm: FormState = {
   employee_code: "",
   full_name: "",
   designation: "",
+  department: "Office",
   employment_type: "permanent",
   phone: "",
   email: "",
@@ -81,6 +87,8 @@ const emptyForm: FormState = {
   date_of_birth: "",
   gender: "",
   employment_notes: "",
+  is_non_phone_user: false,
+  is_immigrant_worker: false,
   shift_label: "Standard",
   shift_start: "08:30",
   shift_end: "17:30",
@@ -173,11 +181,6 @@ export function EmployeeFormPage({ mode }: { mode: "create" | "edit" }) {
     enabled: isEdit && Boolean(employeeId),
   })
 
-  const branches = useQuery({
-    queryKey: ["hr-employees", "branches"],
-    queryFn: listActiveBranches,
-  })
-
   const directory = useQuery({
     queryKey: employeeKeys.directory("codes"),
     queryFn: listEmployeeDirectory,
@@ -192,6 +195,13 @@ export function EmployeeFormPage({ mode }: { mode: "create" | "edit" }) {
       employee_code: e.employee_code,
       full_name: e.full_name,
       designation: e.designation,
+      department:
+        e.department ||
+        departmentForEmployee({
+          designation: e.designation,
+          employmentType: e.employment_type,
+          isImmigrantWorker: e.is_immigrant_worker,
+        }),
       employment_type: e.employment_type || "permanent",
       phone: e.phone ?? "",
       email: e.email ?? "",
@@ -205,6 +215,8 @@ export function EmployeeFormPage({ mode }: { mode: "create" | "edit" }) {
       date_of_birth: e.date_of_birth ?? "",
       gender: e.gender ?? "",
       employment_notes: e.employment_notes ?? "",
+      is_non_phone_user: Boolean(e.is_non_phone_user),
+      is_immigrant_worker: Boolean(e.is_immigrant_worker),
       shift_label: s?.shift_label ?? "Standard",
       shift_start: (s?.start_time ?? "08:30").slice(0, 5),
       shift_end: (s?.end_time ?? "17:30").slice(0, 5),
@@ -269,7 +281,18 @@ export function EmployeeFormPage({ mode }: { mode: "create" | "edit" }) {
   )
 
   function patch<K extends keyof FormState>(key: K, value: FormState[K]) {
-    setForm((prev) => ({ ...prev, [key]: value }))
+    setForm((prev) => {
+      const next = { ...prev, [key]: value }
+      // Keep department aligned with immigrant / temporary / designation unless it is being edited.
+      if (key === "designation" || key === "employment_type" || key === "is_immigrant_worker") {
+        next.department = departmentForEmployee({
+          designation: next.designation,
+          employmentType: next.employment_type,
+          isImmigrantWorker: next.is_immigrant_worker,
+        })
+      }
+      return next
+    })
     setDirty(true)
   }
 
@@ -295,12 +318,14 @@ export function EmployeeFormPage({ mode }: { mode: "create" | "edit" }) {
           employee_code: code,
           full_name: name,
           designation,
+          department: form.department,
           employment_type: form.employment_type,
           phone: form.phone || null,
           email: form.email || null,
           address: form.address || null,
           emergency_contact_name: form.emergency_contact_name || null,
           emergency_contact_phone: form.emergency_contact_phone || null,
+          // Godown is not edited here; keep the stored assignment.
           branch_id: form.branch_id || null,
           work_location: form.work_location || null,
           date_of_joining: form.date_of_joining || null,
@@ -323,6 +348,8 @@ export function EmployeeFormPage({ mode }: { mode: "create" | "edit" }) {
         } else if (removePhoto) {
           await removeEmployeePhoto(employeeId, existingPhotoPath)
         }
+        await setEmployeeNonPhoneUser(employeeId, form.is_non_phone_user)
+        await setEmployeeImmigrantWorker(employeeId, form.is_immigrant_worker)
         return employeeId
       }
 
@@ -331,6 +358,7 @@ export function EmployeeFormPage({ mode }: { mode: "create" | "edit" }) {
         full_name: name,
         designation,
         designation_source: designationSource,
+        department: form.department,
         employment_type: form.employment_type,
         phone: form.phone || null,
         email: form.email || null,
@@ -352,6 +380,12 @@ export function EmployeeFormPage({ mode }: { mode: "create" | "edit" }) {
       })
       if (photoFile) {
         await uploadEmployeePhoto(createdId, photoFile, null)
+      }
+      if (form.is_non_phone_user) {
+        await setEmployeeNonPhoneUser(createdId, true)
+      }
+      if (form.is_immigrant_worker) {
+        await setEmployeeImmigrantWorker(createdId, true)
       }
       return createdId
     },
@@ -525,7 +559,7 @@ export function EmployeeFormPage({ mode }: { mode: "create" | "edit" }) {
           save.mutate()
         }}
       >
-        <FormCard title="Identity" subtitle="Code, name, role and godown">
+        <FormCard title="Identity" subtitle="Code, name and role">
           <div className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
             <Field label="Employee code">
               <Input
@@ -569,16 +603,15 @@ export function EmployeeFormPage({ mode }: { mode: "create" | "edit" }) {
                 ))}
               </select>
             </Field>
-            <Field label="Godown">
+            <Field label="Department">
               <select
                 className={selectClass}
-                value={form.branch_id}
-                onChange={(e) => patch("branch_id", e.target.value)}
+                value={form.department}
+                onChange={(e) => patch("department", e.target.value)}
               >
-                <option value="">Not assigned</option>
-                {(branches.data ?? []).map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {formatGodownLabel({ code: b.code, name: b.name })}
+                {EMPLOYEE_DEPARTMENTS.map((department) => (
+                  <option key={department} value={department}>
+                    {department}
                   </option>
                 ))}
               </select>
@@ -625,6 +658,27 @@ export function EmployeeFormPage({ mode }: { mode: "create" | "edit" }) {
                 onChange={(e) => patch("emergency_contact_phone", e.target.value)}
               />
             </Field>
+          </div>
+          {/* Category ticks sit under the contact fields so the two-column grid stays aligned. */}
+          <div className="mt-5 grid gap-x-8 gap-y-3 border-t border-slate-100 pt-4 sm:grid-cols-2">
+            <label className="flex min-h-10 items-center gap-2 text-sm text-slate-700">
+              <input
+                type="checkbox"
+                className="size-4 rounded border-slate-300"
+                checked={form.is_non_phone_user}
+                onChange={(e) => patch("is_non_phone_user", e.target.checked)}
+              />
+              Non-phone user
+            </label>
+            <label className="flex min-h-10 items-center gap-2 text-sm text-slate-700">
+              <input
+                type="checkbox"
+                className="size-4 rounded border-slate-300"
+                checked={form.is_immigrant_worker}
+                onChange={(e) => patch("is_immigrant_worker", e.target.checked)}
+              />
+              Immigrant worker
+            </label>
           </div>
         </FormCard>
 

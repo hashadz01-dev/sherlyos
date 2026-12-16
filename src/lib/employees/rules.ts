@@ -5,6 +5,19 @@
 
 export const EMPLOYEE_READ = "employees.read"
 export const EMPLOYEE_MANAGE = "employees.manage"
+
+/**
+ * Immigrant worker labels are for admin / accounts HR viewers.
+ * The employee never sees this category on their own login.
+ */
+export function canSeeImmigrantWorkerLabel(
+  viewerUserId: string | null | undefined,
+  employeeAuthUserId: string | null | undefined,
+): boolean {
+  if (!viewerUserId) return false
+  if (employeeAuthUserId && viewerUserId === employeeAuthUserId) return false
+  return true
+}
 export const EMPLOYEE_STATUTORY_READ = "employees.statutory.read"
 export const EMPLOYEE_STATUTORY_MANAGE = "employees.statutory.manage"
 
@@ -15,6 +28,65 @@ export const employmentTypes = [
   "trainee",
   "other",
 ] as const
+
+/** HR departments used on the employee directory. */
+export const EMPLOYEE_DEPARTMENTS = [
+  "Office",
+  "Sales",
+  "Godown",
+  "Un-registered (Native)",
+  "Un-registered (Immigrant)",
+] as const
+
+export type EmployeeDepartment = (typeof EMPLOYEE_DEPARTMENTS)[number]
+
+const SALES_DESIGNATIONS = new Set(["sales executive", "salesperson", "sales person"])
+const GODOWN_DESIGNATIONS = new Set([
+  "helper",
+  "store keeper",
+  "storekeeper",
+  "driver",
+  "godown manager",
+  "packing",
+  "packer",
+])
+
+/**
+ * Department from immigrant flag, temporary type, then designation.
+ * Immigrant staff are Un-registered (Immigrant). Other temporary staff are
+ * Un-registered (Native). Remaining sales titles are Sales; helpers, store
+ * keepers, and drivers are Godown; office titles are Office.
+ */
+export function departmentForEmployee(input: {
+  designation?: string | null
+  employmentType?: string | null
+  isImmigrantWorker?: boolean | null
+}): EmployeeDepartment {
+  if (input.isImmigrantWorker) return "Un-registered (Immigrant)"
+  if ((input.employmentType ?? "").trim().toLowerCase() === "temporary") {
+    return "Un-registered (Native)"
+  }
+  const designation = (input.designation ?? "").trim().toLowerCase().replace(/\s+/g, " ")
+  if (SALES_DESIGNATIONS.has(designation)) return "Sales"
+  if (GODOWN_DESIGNATIONS.has(designation)) return "Godown"
+  return "Office"
+}
+
+/** Own login must not see the Immigrant department label. */
+export function visibleEmployeeDepartment(
+  department: string | null | undefined,
+  viewerUserId: string | null | undefined,
+  employeeAuthUserId: string | null | undefined,
+): string | null {
+  if (!department) return null
+  if (
+    department === "Un-registered (Immigrant)" &&
+    !canSeeImmigrantWorkerLabel(viewerUserId, employeeAuthUserId)
+  ) {
+    return "Un-registered"
+  }
+  return department
+}
 
 export type EmploymentType = (typeof employmentTypes)[number]
 

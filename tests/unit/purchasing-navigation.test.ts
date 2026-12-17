@@ -35,21 +35,20 @@ function visibleLabels(role: string) {
 }
 
 describe("Purchasing & Cost navigation", () => {
-  it("has exactly five entries in the agreed order", () => {
+  it("lists the visible Purchasing & Cost entries in order", () => {
     expect(purchasingItems.map((item) => item.label)).toEqual([
       "Overview",
       "Procurement",
       "Approvals",
       "Petty Cash",
-      "Recurring Costs",
     ])
     expect(purchasingItems.map((item) => item.to)).toEqual([
       "/purchasing",
       "/purchasing/tickets",
       "/purchasing/approvals",
       "/purchasing/petty-cash",
-      "/purchasing/recurring",
     ])
+    expect(navigationItems.some((item) => item.to === "/purchasing/recurring")).toBe(false)
   })
 
   it("registers the Purchasing & Cost group once, after Operations (ALM may sit between)", () => {
@@ -75,7 +74,12 @@ describe("Purchasing & Cost navigation", () => {
   })
 
   it("treats every purchasing path, including ticket detail URLs, as a known screen", () => {
-    for (const path of ["/purchasing", "/purchasing/tickets", "/purchasing/tickets/abc"]) {
+    for (const path of [
+      "/purchasing",
+      "/purchasing/tickets",
+      "/purchasing/tickets/abc",
+      "/purchasing/recurring",
+    ]) {
       expect(isKnownAppPath(path)).toBe(true)
     }
   })
@@ -92,7 +96,6 @@ describe("Purchasing & Cost navigation", () => {
       "Procurement",
       "Approvals",
       "Petty Cash",
-      "Recurring Costs",
     ])
     expect(grantsFor("admin").has(purchasingPermissions.ticketCreate)).toBe(false)
   })
@@ -102,7 +105,6 @@ describe("Purchasing & Cost navigation", () => {
       "Overview",
       "Procurement",
       "Petty Cash",
-      "Recurring Costs",
     ])
     expect(grantsFor("accounts").has(purchasingPermissions.approve)).toBe(false)
     expect(grantsFor("accounts").has(purchasingPermissions.expenseRecord)).toBe(true)

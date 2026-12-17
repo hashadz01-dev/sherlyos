@@ -79,3 +79,5 @@ Shop invoice and debit note emails still go out through Resend from `send-shop-d
 Each message is read in full (text and HTML, quoted replies removed) and checked against the product list. The answer is **Yes** when the mail names a Sherlys product **and** a quantity for it, for example "10 x Avt Tea 250g" or a table row. A named product with no quantity, marketing mail and shipping notices show **No**. The shop is detected (a `Shop:` line, the sender address, or a name from the shops list) and shown on the message page, but it is not required for Yes.
 
 Answers are stored in `email_order_checks` for one day and re-checked when `ORDER_RULES_VERSION` in `supabase/functions/_shared/order-match.ts` changes. The list shows the stored answers at once and checks the rest after it appears ("Checking..."). Creating a shop order stays manual.
+
+PDF and photo attachments can be extracted as purchase orders. See `docs/po-intake.md`. The inbox itself still does not copy mail into the database.

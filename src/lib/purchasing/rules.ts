@@ -5,7 +5,7 @@
  * The database enforces every rule here again. These helpers only shape the screens.
  */
 
-/** Sidebar group name. Exactly five entries live under it. */
+/** Sidebar group name. Recurring Costs is implemented but hidden from the sidebar for now. */
 export const PURCHASING_GROUP = "Purchasing & Cost" as const
 
 /** Permission codes granted by the M9.1 migration. */

@@ -9,8 +9,9 @@ export const EMPLOYEE_LOGIN_EMAIL_DOMAIN = "sherlysgroup.com"
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 /**
- * Designation → Auth role. Unlisted titles get the Employee role (leave only).
+ * Designation → Auth role. Unlisted titles get the leave-only Employee role.
  * Owner stays Employee so leave apply works without Admin rights.
+ * Job roles already include leave apply, so Employee is not stacked on them.
  */
 const DESIGNATION_ROLE: Record<string, string> = {
   "sales executive": "salesperson",
@@ -61,8 +62,7 @@ export function loginEmailForEmployee(input: {
   return `${code}@${EMPLOYEE_LOGIN_EMAIL_DOMAIN}`
 }
 
-/** Extra Employee role so operational staff can still apply for leave. */
+/** One Auth role per designation. Leave apply lives on that role. */
 export function roleCodesForDesignation(designation: string | null | undefined): string[] {
-  const primary = roleCodeForDesignation(designation)
-  return primary === "employee" ? ["employee"] : [primary, "employee"]
+  return [roleCodeForDesignation(designation)]
 }

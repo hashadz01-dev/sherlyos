@@ -77,8 +77,11 @@ export type EmployeePayLineInput = {
   travel: number
   food: number
   salesCommission: number
+  collectionCommission?: number
+  deliveryCommission?: number
   cleaning: number
   incentive: number
+  overtime?: number
   batta: number
   milkUnloading: number
   lop: number
@@ -128,8 +131,11 @@ export function computePayLine(
     line.travel +
     line.food +
     line.salesCommission +
+    (line.collectionCommission ?? 0) +
+    (line.deliveryCommission ?? 0) +
     line.cleaning +
     line.incentive +
+    (line.overtime ?? 0) +
     line.batta +
     line.milkUnloading
 

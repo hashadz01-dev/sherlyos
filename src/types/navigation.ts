@@ -5,6 +5,7 @@ export type NavGroup =
   | "ALM"
   | "Purchasing & Cost"
   | "Payroll"
+  | "Commission & Batta"
   | "Stock"
   | "Master data"
   | "Reports"

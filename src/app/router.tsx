@@ -53,6 +53,8 @@ import {
   DebitNoteDetailPage,
   EmailDetailPage,
   EmailInboxPage,
+  PoQueuePage,
+  PoReviewPage,
   LocationsPage,
   LotReconciliationDetailPage,
   LotReconciliationPage,
@@ -120,6 +122,8 @@ import {
   PayrollEmployeePayPage,
   PayrollQueriesPage,
   PayrollAuditPage,
+  CommissionBattaPage,
+  CommissionBattaConfigPage,
   AlmHubPage,
   PunchAttendancePage,
   DailyRegisterPage,
@@ -165,6 +169,7 @@ import {
 import { salesIntelligencePermissions } from "@/lib/sales-intelligence/access"
 import { salesCommissionPermissions } from "@/lib/sales-commission/access"
 import { emailInboxNavPermissions } from "@/lib/emails/rules"
+import { poIntakeNavPermissions } from "@/lib/po-intake/rules"
 import {
   pettyCashNavPermissions,
   purchasingApprovalPermissions,
@@ -176,6 +181,7 @@ import {
   payrollNavPermissions,
   payrollPermissions,
 } from "@/lib/payroll/rules"
+import { commissionBattaPermissions } from "@/lib/commission-batta/rules"
 import { RequireAuth } from "@/lib/auth/RequireAuth"
 import { LoginPage } from "@/pages/auth/LoginPage"
 import { RouteErrorPage } from "@/pages/errors/RouteErrorPage"
@@ -925,6 +931,22 @@ export const appRouteObjects: RouteObject[] = [
             ),
           },
           {
+            path: "commission-batta",
+            element: (
+              <RequireAnyPermission permissions={[...commissionBattaPermissions]}>
+                <CommissionBattaPage />
+              </RequireAnyPermission>
+            ),
+          },
+          {
+            path: "commission-batta/config",
+            element: (
+              <RequireAnyPermission permissions={[...commissionBattaPermissions]}>
+                <CommissionBattaConfigPage />
+              </RequireAnyPermission>
+            ),
+          },
+          {
             path: "inventory",
             element: (
               <RequirePermission permission="stock.read">
@@ -1191,6 +1213,22 @@ export const appRouteObjects: RouteObject[] = [
             element: (
               <RequireAnyPermission permissions={[...emailInboxNavPermissions]}>
                 <EmailDetailPage />
+              </RequireAnyPermission>
+            ),
+          },
+          {
+            path: "po-intake",
+            element: (
+              <RequireAnyPermission permissions={[...poIntakeNavPermissions]}>
+                <PoQueuePage />
+              </RequireAnyPermission>
+            ),
+          },
+          {
+            path: "po-intake/:documentId",
+            element: (
+              <RequireAnyPermission permissions={[...poIntakeNavPermissions]}>
+                <PoReviewPage />
               </RequireAnyPermission>
             ),
           },

@@ -10,6 +10,7 @@ Private operations that cannot live entirely in PostgreSQL.
 | `provision-employee-login` | Create and link Auth logins for active HR employees |
 | `send-shop-document` | Email a queued shop ledger document via Resend |
 | `gmail-inbox` | Reads the `jeffin@hashadz.com` Gmail inbox and sends mail from it, for the Operations email screen |
+| `po-intake` | Extracts a customer PO from a Gmail PDF or photo with Gemini, then stores a review draft |
 
 ## Shop document email secrets
 
@@ -45,4 +46,20 @@ Secrets (never `VITE_*`):
 npm run gmail:authorize
 npx supabase secrets set --env-file .env.gmail --project-ref ypkfondrkhkydkgovwup
 npx supabase functions deploy gmail-inbox --project-ref ypkfondrkhkydkgovwup
+```
+
+## Purchase-order intake
+
+`po-intake` downloads one Gmail attachment, stores it in `po-documents`, and asks Gemini for a purchase-order JSON draft. Callers need `emails.inbox.read`. Review and `create_order` stay in PostgreSQL. Setup is in `docs/po-intake.md`.
+
+Secrets (never `VITE_*`):
+
+- `GEMINI_API_KEY`
+- `GMAIL_CLIENT_ID`
+- `GMAIL_CLIENT_SECRET`
+- `GMAIL_REFRESH_TOKEN`
+
+```bash
+npx supabase secrets set GEMINI_API_KEY=your-key --remote=ypkfondrkhkydkgovwup
+npx supabase functions deploy po-intake --project-ref ypkfondrkhkydkgovwup
 ```

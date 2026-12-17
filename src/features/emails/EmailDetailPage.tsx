@@ -4,8 +4,8 @@
  * Read-only. Nothing here changes the message in Gmail.
  */
 import { useMemo } from "react"
-import { Link, useParams } from "react-router"
-import { useMutation, useQuery } from "@tanstack/react-query"
+import { Link, useNavigate, useParams } from "react-router"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ArrowLeft, Download, ExternalLink, Paperclip, Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useDocumentTitle } from "@/hooks/use-document-title"
@@ -26,9 +26,13 @@ import {
 import { notify } from "@/lib/utilities/notify"
 import { MailFrame } from "@/features/emails/MailFrame"
 import { ConversationStack } from "@/features/emails/ConversationStack"
+import { extractPoAttachment, listPoDocumentsForMessage } from "@/lib/po-intake/api"
+import { canExtractAttachment, poStatusLabel } from "@/lib/po-intake/rules"
 
 export function EmailDetailPage() {
   const { emailId = "" } = useParams()
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const message = useQuery({
     queryKey: ["gmail-message", emailId],
     queryFn: () => getGmailMessage(emailId),
@@ -42,6 +46,29 @@ export function EmailDetailPage() {
   const download = useMutation({
     mutationFn: (attachment: GmailAttachment) =>
       downloadGmailAttachment(emailId, attachment),
+    onError: (error: Error) => notify.error(error.message),
+  })
+
+  const extracts = useQuery({
+    queryKey: ["po-message", emailId],
+    queryFn: () => listPoDocumentsForMessage(emailId),
+    enabled: Boolean(emailId),
+  })
+
+  const extract = useMutation({
+    mutationFn: (attachment: GmailAttachment) =>
+      extractPoAttachment({
+        messageId: emailId,
+        attachment,
+        threadId: message.data?.threadId,
+        senderEmail: message.data ? parseSender(message.data.from).address : "",
+        subject: message.data?.subject,
+      }),
+    onSuccess: async (detail) => {
+      await queryClient.invalidateQueries({ queryKey: ["po-message", emailId] })
+      await queryClient.invalidateQueries({ queryKey: ["po-queue"] })
+      navigate(`/po-intake/${detail.document.id}`)
+    },
     onError: (error: Error) => notify.error(error.message),
   })
 
@@ -169,24 +196,55 @@ export function EmailDetailPage() {
 
       {row.attachments.length > 0 ? (
         <ul className="flex flex-wrap gap-2">
-          {row.attachments.map((attachment) => (
-            <li key={attachment.attachmentId}>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={download.isPending}
-                onClick={() => download.mutate(attachment)}
-              >
-                <Paperclip aria-hidden="true" />
-                <span className="break-all">{attachment.filename}</span>
-                <span className="text-muted-foreground">
-                  {formatFileSize(attachment.size)}
-                </span>
-                <Download aria-hidden="true" />
-              </Button>
-            </li>
-          ))}
+          {row.attachments.map((attachment) => {
+            const linked = extracts.data?.find(
+              (item) => item.gmail_attachment_id === attachment.attachmentId,
+            )
+            return (
+              <li key={attachment.attachmentId} className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={download.isPending}
+                  onClick={() => download.mutate(attachment)}
+                >
+                  <Paperclip aria-hidden="true" />
+                  <span className="break-all">{attachment.filename}</span>
+                  <span className="text-muted-foreground">
+                    {formatFileSize(attachment.size)}
+                  </span>
+                  <Download aria-hidden="true" />
+                </Button>
+                {canExtractAttachment(attachment.mimeType, attachment.filename) ? (
+                  <>
+                    {linked ? (
+                      <Button asChild size="sm" variant="outline">
+                        <Link to={`/po-intake/${linked.id}`}>
+                          {poStatusLabel(linked.status)}
+                          {linked.po_number ? ` · ${linked.po_number}` : ""}
+                        </Link>
+                      </Button>
+                    ) : null}
+                    {!linked || linked.status === "failed" ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={extract.isPending}
+                        onClick={() => extract.mutate(attachment)}
+                      >
+                        {extract.isPending
+                          ? "Reading PO…"
+                          : linked?.status === "failed"
+                            ? "Retry extract"
+                            : "Extract PO"}
+                      </Button>
+                    ) : null}
+                  </>
+                ) : null}
+              </li>
+            )
+          })}
         </ul>
       ) : null}
 

@@ -37,8 +37,8 @@
 ## Linking employee logins
 
 1. Only **active** employees can get a login. Inactive HR rows are skipped.
-2. Admin can create one login from the employee profile, or **Create logins** on `/employees` for every active unlinked employee.
+2. Admin can use **Create logins** on `/employees` for every active unlinked employee.
 3. Sign-in email is the employee email when one is stored. If none is stored, the login uses `{employee-code}@sherlysgroup.com` and that address is saved on the employee.
 4. Starter password is the first four letters of the name plus `123#` (`Jeffin Pappachan` → `jeff123#`).
-5. The Auth role follows designation (Sales Executive → Salesperson, Driver → Driver, Helper → Employee, and so on). Operational roles also get **Employee** so leave apply still works.
+5. The Auth role follows designation (Sales Executive → Salesperson, Driver → Driver, Helper → Employee, and so on). Staff job roles include leave apply. Employee is only the leave-only role for titles with no operational job role.
 6. Deactivating a non-admin employee also turns off the linked sign-in. Admin keeps Leave approvals and Holiday manage.

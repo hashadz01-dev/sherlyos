@@ -4,11 +4,6 @@ import userEvent from "@testing-library/user-event"
 import { MemoryRouter, Route, Routes } from "react-router"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { PurchasingOverviewPage } from "@/features/purchasing/PurchasingOverviewPage"
-import {
-  ApprovalsPage,
-  PettyCashPage,
-  RecurringCostsPage,
-} from "@/features/purchasing/PurchasingPlaceholderPages"
 import { TicketDetailPage } from "@/features/purchasing/TicketDetailPage"
 import { EditTicketPage, NewTicketPage } from "@/features/purchasing/TicketEditorPage"
 import { TicketsPage } from "@/features/purchasing/TicketsPage"
@@ -137,9 +132,6 @@ function renderApp(path: string) {
           <Route path="/purchasing/tickets/new" element={<NewTicketPage />} />
           <Route path="/purchasing/tickets/:ticketId/edit" element={<EditTicketPage />} />
           <Route path="/purchasing/tickets/:ticketId" element={<TicketDetailPage />} />
-          <Route path="/purchasing/approvals" element={<ApprovalsPage />} />
-          <Route path="/purchasing/petty-cash" element={<PettyCashPage />} />
-          <Route path="/purchasing/recurring" element={<RecurringCostsPage />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -343,22 +335,11 @@ describe("Ticket detail", () => {
   })
 })
 
-describe("Overview and unbuilt screens", () => {
+describe("Overview", () => {
   it("shows no totals on the overview", async () => {
     renderApp("/purchasing")
     expect(await screen.findByText("No spending figures yet")).toBeInTheDocument()
     expect(screen.queryByText(/₹/)).not.toBeInTheDocument()
     expect(screen.queryByRole("link", { name: "New ticket" })).toBeInTheDocument()
-  })
-
-  it.each([
-    ["/purchasing/approvals", "Approvals are not available yet"],
-    ["/purchasing/petty-cash", "Petty cash is not available yet"],
-    ["/purchasing/recurring", "Recurring costs are not available yet"],
-  ])("keeps %s empty with no actions", async (path, message) => {
-    renderApp(path)
-    expect(await screen.findByText(message)).toBeInTheDocument()
-    expect(screen.queryAllByRole("button")).toHaveLength(0)
-    expect(screen.queryByText(/₹|\d+ tickets?/)).not.toBeInTheDocument()
   })
 })

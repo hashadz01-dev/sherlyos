@@ -3,7 +3,7 @@
  *
  * Linking employee logins (no bulk Auth creation here):
  * 1. Create the user under Users & Role
- * 2. Assign the Employee role (leave.read + leave.apply)
+ * 2. Assign the job role from designation (leave.read + leave.apply live on staff roles)
  * 3. Link the Auth user to the HR employee via link_employee_auth_user
  * 4. Admin keeps Leave approvals nav (placeholder) and Holiday manage
  *

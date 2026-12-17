@@ -27,8 +27,10 @@ import {
   Receipt,
   Route as RouteIcon,
   Mail,
+  FileInput,
   Wallet,
   Banknote,
+  BadgeIndianRupee,
   CalendarClock,
   CalendarDays,
   Fingerprint,
@@ -48,18 +50,22 @@ import { operationsReportPermissions } from "@/lib/reports/access"
 import { salesIntelligencePermissions } from "@/lib/sales-intelligence/access"
 import { salesCommissionPermissions } from "@/lib/sales-commission/access"
 import { emailInboxNavPermissions } from "@/lib/emails/rules"
+import { poIntakeNavPermissions } from "@/lib/po-intake/rules"
 import {
   PURCHASING_GROUP,
   pettyCashNavPermissions,
   purchasingApprovalPermissions,
   purchasingNavPermissions,
-  recurringNavPermissions,
 } from "@/lib/purchasing/rules"
 import {
   PAYROLL_GROUP,
   payrollNavPermissions,
   payrollPermissions,
 } from "@/lib/payroll/rules"
+import {
+  COMMISSION_BATTA_GROUP,
+  commissionBattaPermissions,
+} from "@/lib/commission-batta/rules"
 import type { AppNavItem, NavGroup } from "@/types/navigation"
 
 export const navigationItems: AppNavItem[] = [
@@ -162,6 +168,16 @@ export const navigationItems: AppNavItem[] = [
     group: "Operations",
     icon: Mail,
     anyPermissions: [...emailInboxNavPermissions],
+  },
+  {
+    to: "/po-intake",
+    label: "Purchase orders",
+    title: "Purchase orders",
+    description:
+      "Review purchase orders extracted from email attachments, then create a draft shop order.",
+    group: "Operations",
+    icon: FileInput,
+    anyPermissions: [...poIntakeNavPermissions],
   },
   {
     to: "/orders",
@@ -400,15 +416,7 @@ export const navigationItems: AppNavItem[] = [
     icon: Banknote,
     anyPermissions: [...pettyCashNavPermissions],
   },
-  {
-    to: "/purchasing/recurring",
-    label: "Recurring Costs",
-    title: "Recurring Costs",
-    description: "Rent, utilities and other costs that repeat.",
-    group: PURCHASING_GROUP,
-    icon: CalendarClock,
-    anyPermissions: [...recurringNavPermissions],
-  },
+  // Recurring Costs stays off the sidebar until the screen is ready to reopen.
   {
     to: "/inventory",
     label: "Inventory",
@@ -596,6 +604,25 @@ export const navigationItems: AppNavItem[] = [
     permission: payrollPermissions.audit,
   },
   {
+    to: "/commission-batta",
+    label: "Commission & Batta",
+    title: "Commission & Batta",
+    description:
+      "Monthly sales, collection, delivery and overtime, calculated from deliveries and punches.",
+    group: COMMISSION_BATTA_GROUP,
+    icon: BadgeIndianRupee,
+    anyPermissions: [...commissionBattaPermissions],
+  },
+  {
+    to: "/commission-batta/config",
+    label: "Config",
+    title: "Commission & Batta config",
+    description: "Rates and shop rules used for monthly commission.",
+    group: COMMISSION_BATTA_GROUP,
+    icon: Settings,
+    anyPermissions: [...commissionBattaPermissions],
+  },
+  {
     to: "/reports",
     label: "Reports",
     title: "Reports",
@@ -688,6 +715,7 @@ export const navigationGroups: NavGroup[] = [
   "ALM",
   PURCHASING_GROUP,
   PAYROLL_GROUP,
+  COMMISSION_BATTA_GROUP,
   "Stock",
   "Master data",
   "Reports",
@@ -698,7 +726,7 @@ export const navigationGroups: NavGroup[] = [
 // /payroll/employees/:id and /payroll/runs/:id are covered by prefix matching.
 
 /** Routes that exist but are not sidebar entries. */
-const EXTRA_APP_PREFIXES = ["/branches"]
+const EXTRA_APP_PREFIXES = ["/branches", "/purchasing/recurring"]
 
 const knownAppPrefixes = [
   ...new Set(

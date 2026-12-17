@@ -60,8 +60,8 @@ function starterPasswordFromName(fullName: string) {
 
 function roleCodesForDesignation(designation: string) {
   const key = designation.trim().toLowerCase().replace(/\s+/g, " ")
-  const primary = DESIGNATION_ROLE[key] ?? "employee"
-  return primary === "employee" ? ["employee"] : [primary, "employee"]
+  // Job roles already carry leave apply; do not stack Employee on top.
+  return [DESIGNATION_ROLE[key] ?? "employee"]
 }
 
 function loginEmailForEmployee(employee: EmployeeRow, override?: string) {

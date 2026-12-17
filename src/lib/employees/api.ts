@@ -141,15 +141,6 @@ export type EmployeeEvent = {
   occurred_at: string
 }
 
-export type LinkedProfileHint = {
-  id: string
-  full_name: string
-  employee_code: string | null
-  email: string | null
-  is_active: boolean
-  roles: string[]
-}
-
 export type ProvisionLoginResult = {
   createdCount: number
   skippedCount: number
@@ -163,7 +154,6 @@ export type EmployeeProfileBundle = {
   employee: EmployeeRecord
   shift: EmployeeShift | null
   branch: { id: string; code: string; name: string } | null
-  linkedProfile: LinkedProfileHint | null
 }
 
 function client() {
@@ -293,34 +283,6 @@ export async function getEmployeeProfile(
     throw new Error(toUserRpcMessage(shiftResult.error))
   }
 
-  let linkedProfile: LinkedProfileHint | null = null
-  if (employee.auth_user_id) {
-    const [profileRes, rolesRes] = await Promise.all([
-      supabase
-        .from("profiles")
-        .select("id, full_name, employee_code, email, is_active")
-        .eq("id", employee.auth_user_id)
-        .maybeSingle(),
-      supabase
-        .from("user_roles")
-        .select("roles(code)")
-        .eq("user_id", employee.auth_user_id),
-    ])
-    if (profileRes.data) {
-      const roles = ((rolesRes.data ?? []) as { roles: { code: string } | { code: string }[] | null }[])
-        .map((row) => one(row.roles)?.code)
-        .filter((code): code is string => Boolean(code))
-      linkedProfile = {
-        id: profileRes.data.id,
-        full_name: profileRes.data.full_name,
-        employee_code: profileRes.data.employee_code,
-        email: profileRes.data.email ?? null,
-        is_active: profileRes.data.is_active,
-        roles,
-      }
-    }
-  }
-
   return {
     employee: {
       id: employee.id,
@@ -353,7 +315,6 @@ export async function getEmployeeProfile(
     },
     shift: (shiftResult.data as EmployeeShift | null) ?? null,
     branch: branch ? { id: branch.id, code: branch.code, name: branch.name } : null,
-    linkedProfile,
   }
 }
 

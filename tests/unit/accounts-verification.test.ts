@@ -33,6 +33,7 @@ describe("Accounts verification navigation", () => {
     const visible = visibleNavigationItems(navigationItems, accountsCan)
     const paths = visible.map((item) => item.to)
     expect(paths).toContain("/emails")
+    expect(paths).toContain("/po-intake")
     expect(paths).toContain("/orders/verification")
     expect(paths).toContain("/orders")
     expect(paths).toContain("/deliveries")

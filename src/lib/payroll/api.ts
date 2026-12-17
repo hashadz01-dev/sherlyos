@@ -78,8 +78,11 @@ export type PayrollRunLine = {
   travel: number
   food: number
   sales_commission: number
+  collection_commission: number
+  delivery_commission: number
   cleaning: number
   incentive: number
+  overtime: number
   batta: number
   milk_unloading: number
   lop: number
@@ -456,8 +459,11 @@ export function openPayrollRun(periodId: string, branchId?: string | null) {
 export function updatePayrollRunLine(input: {
   lineId: string
   salesCommission?: number
+  collectionCommission?: number
+  deliveryCommission?: number
   cleaning?: number
   incentive?: number
+  overtime?: number
   batta?: number
   milkUnloading?: number
   lop?: number
@@ -468,8 +474,11 @@ export function updatePayrollRunLine(input: {
   return callRpc<PayrollRunLine>("payroll_update_run_line", {
     p_line_id: input.lineId,
     p_sales_commission: input.salesCommission ?? null,
+    p_collection_commission: input.collectionCommission ?? null,
+    p_delivery_commission: input.deliveryCommission ?? null,
     p_cleaning: input.cleaning ?? null,
     p_incentive: input.incentive ?? null,
+    p_overtime: input.overtime ?? null,
     p_batta: input.batta ?? null,
     p_milk_unloading: input.milkUnloading ?? null,
     p_lop: input.lop ?? null,

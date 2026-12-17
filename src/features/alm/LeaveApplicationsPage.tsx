@@ -221,7 +221,7 @@ function ApplyLeavePanel() {
         <EmptyState
           icon={Link2Off}
           title="Login not linked to an employee"
-          description="Ask Admin to open Users & Role, assign roles, and link this login to an HR profile (Owner for admin, or Employee for staff). Leave apply stays unavailable until that link exists."
+          description="Ask Admin to open Users & Role, assign the job role, and link this login to an HR profile. Leave apply stays unavailable until that link exists."
         />
       </div>
     )

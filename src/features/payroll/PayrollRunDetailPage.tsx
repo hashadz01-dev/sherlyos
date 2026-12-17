@@ -110,8 +110,11 @@ export function PayrollRunDetailPage() {
       updatePayrollRunLine({
         lineId: editingId!,
         salesCommission: Number(draft.sales_commission ?? 0),
+        collectionCommission: Number(draft.collection_commission ?? 0),
+        deliveryCommission: Number(draft.delivery_commission ?? 0),
         cleaning: Number(draft.cleaning ?? 0),
         incentive: Number(draft.incentive ?? 0),
+        overtime: Number(draft.overtime ?? 0),
         batta: Number(draft.batta ?? 0),
         milkUnloading: Number(draft.milk_unloading ?? 0),
         lop: Number(draft.lop ?? 0),
@@ -291,8 +294,11 @@ export function PayrollRunDetailPage() {
                       {(
                         [
                           ["sales_commission", "Sales comm."],
+                          ["collection_commission", "Collection"],
+                          ["delivery_commission", "Delivery"],
                           ["cleaning", "Cleaning"],
                           ["incentive", "Incentive"],
+                          ["overtime", "OT"],
                           ["batta", "Batta"],
                           ["milk_unloading", "Unloading"],
                           ["lop", "LOP"],

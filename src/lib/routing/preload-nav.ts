@@ -10,6 +10,7 @@ type Loader = () => Promise<unknown>
 const navLoaders: Record<string, Loader> = {
   "/": () => import("@/pages/dashboard/DashboardPage"),
   "/emails": () => import("@/features/emails/EmailInboxPage"),
+  "/po-intake": () => import("@/features/po-intake/PoQueuePage"),
   "/orders": () => import("@/features/orders/OrdersPage"),
   "/orders/verification": () => import("@/features/orders/OrdersPage"),
   "/dispatch": () => import("@/features/dispatch/DispatchPage"),
@@ -30,7 +31,6 @@ const navLoaders: Record<string, Loader> = {
   "/purchasing/tickets": () => import("@/features/purchasing/TicketsPage"),
   "/purchasing/approvals": () => import("@/features/purchasing/ApprovalsPage"),
   "/purchasing/petty-cash": () => import("@/features/purchasing/PettyCashPage"),
-  "/purchasing/recurring": () => import("@/features/purchasing/PurchasingPlaceholderPages"),
   "/inventory": () => import("@/features/inventory/InventoryPage"),
   "/inventory/lots": () => import("@/features/inventory/LotStockPage"),
   "/inventory/opening": () => import("@/features/inventory/OpeningStockPage"),
@@ -50,6 +50,9 @@ const navLoaders: Record<string, Loader> = {
   "/payroll/employees": () => import("@/features/payroll/PayrollEmployeesPage"),
   "/payroll/queries": () => import("@/features/payroll/PayrollQueriesPage"),
   "/payroll/audit": () => import("@/features/payroll/PayrollAuditPage"),
+  "/commission-batta": () => import("@/features/commission-batta/CommissionBattaPage"),
+  "/commission-batta/config": () =>
+    import("@/features/commission-batta/CommissionBattaConfigPage"),
   "/reports": () => import("@/features/reports/ReportsPage"),
   "/sales-intelligence": () => import("@/features/sales-intelligence/SalesIntelligencePage"),
   "/sales-commission": () => import("@/features/sales-commission/SalesCommissionPage"),

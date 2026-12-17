@@ -1,11 +1,10 @@
 /**
  * M8.3 employee profile — banner + dense card grid (single page).
- * Active employees can be given a login from this page.
  */
 import { useMemo, useState, type ReactNode } from "react"
 import { Link, useParams } from "react-router"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ArrowLeft, KeyRound, Pencil } from "lucide-react"
+import { ArrowLeft, Pencil } from "lucide-react"
 import { EmptyState } from "@/components/shared/EmptyState"
 import { LoadingBlock } from "@/components/shared/LoadingState"
 import { Button } from "@/components/ui/button"
@@ -17,17 +16,11 @@ import {
   employeeKeys,
   getEmployeeProfile,
   getEmployeeStatutory,
-  provisionEmployeeLogins,
   resolveEmployeePhotoUrl,
   setHrEmployeeActive,
   upsertEmployeeStatutory,
   type EmployeeStatutory,
 } from "@/lib/employees/api"
-import {
-  loginEmailForEmployee,
-  roleCodesForDesignation,
-  starterPasswordFromName,
-} from "@/lib/employees/login"
 import {
   EMPLOYEE_MANAGE,
   EMPLOYEE_STATUTORY_MANAGE,
@@ -128,14 +121,12 @@ export function EmployeeProfilePage() {
   const { session } = useAuth()
   const queryClient = useQueryClient()
   const canManage = access.can(EMPLOYEE_MANAGE)
-  const canProvisionLogin = canManage && access.can("roles.assign")
   const canReadStatutory = access.can(EMPLOYEE_STATUTORY_READ)
   const canManageStatutory = access.can(EMPLOYEE_STATUTORY_MANAGE)
   const canReadLeave = access.can(LEAVE_READ)
   const leaveYear = leaveIstYear()
 
   const [statForm, setStatForm] = useState<Partial<EmployeeStatutory> | null>(null)
-  const [loginEmail, setLoginEmail] = useState("")
 
   const profile = useQuery({
     queryKey: employeeKeys.detail(employeeId),
@@ -182,31 +173,6 @@ export function EmployeeProfilePage() {
       await queryClient.invalidateQueries({ queryKey: employeeKeys.detail(employeeId) })
       await queryClient.invalidateQueries({ queryKey: employeeKeys.all })
       notify.success("Status updated")
-    },
-    onError: (error: Error) => notify.error(error.message),
-  })
-
-  const createLogin = useMutation({
-    mutationFn: async () => {
-      const employee = profile.data?.employee
-      if (!employee) throw new Error("Employee is not loaded.")
-      if (employee.status !== "active") {
-        throw new Error("Only an active employee can get a login.")
-      }
-      return provisionEmployeeLogins({
-        employeeId,
-        email: loginEmail.trim() || undefined,
-      })
-    },
-    onSuccess: async (result) => {
-      await queryClient.invalidateQueries({ queryKey: employeeKeys.detail(employeeId) })
-      await queryClient.invalidateQueries({ queryKey: employeeKeys.all })
-      if (result.createdCount > 0) {
-        notify.success("Login created.")
-        return
-      }
-      const reason = result.failed[0]?.error || result.skipped[0]?.reason
-      notify.error(reason || "The login could not be created.")
     },
     onError: (error: Error) => notify.error(error.message),
   })
@@ -440,71 +406,6 @@ export function EmployeeProfilePage() {
           </dl>
         </div>
       </article>
-
-      <ProfileCard title="Login" subtitle="Sign-in for this employee">
-        {employee.auth_user_id ? (
-          <FieldGrid>
-            <Field
-              label="Status"
-              value={
-                profile.data.linkedProfile?.is_active === false
-                  ? "Inactive"
-                  : "Login linked"
-              }
-            />
-            <Field
-              label="Email"
-              value={profile.data.linkedProfile?.email ?? employee.email}
-            />
-            <Field
-              label="User role"
-              value={
-                profile.data.linkedProfile?.roles.length
-                  ? profile.data.linkedProfile.roles.join(", ")
-                  : null
-              }
-            />
-          </FieldGrid>
-        ) : employee.status !== "active" ? (
-          <p className="text-sm text-slate-500">
-            Inactive employees do not get a login.
-          </p>
-        ) : canProvisionLogin ? (
-          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-            <label className="grid gap-1.5 text-sm">
-              <span className="text-xs font-medium uppercase tracking-wide text-slate-500">
-                Login email
-              </span>
-              <Input
-                type="email"
-                value={
-                  loginEmail ||
-                  loginEmailForEmployee({
-                    email: employee.email,
-                    employeeCode: employee.employee_code,
-                  })
-                }
-                onChange={(event) => setLoginEmail(event.target.value)}
-              />
-            </label>
-            <Button
-              type="button"
-              disabled={createLogin.isPending}
-              onClick={() => createLogin.mutate()}
-            >
-              <KeyRound className="size-4" />
-              {createLogin.isPending ? "Creating…" : "Create login"}
-            </Button>
-            <p className="text-xs text-slate-500 sm:col-span-2">
-              Starter password is the first four letters of the name plus 123#
-              ({starterPasswordFromName(employee.full_name)}). Role:{" "}
-              {roleCodesForDesignation(employee.designation).join(" + ")}.
-            </p>
-          </div>
-        ) : (
-          <p className="text-sm text-slate-500">No login linked.</p>
-        )}
-      </ProfileCard>
 
       {/* Equal-height card grid */}
       <div className="grid items-stretch gap-5 lg:grid-cols-2">

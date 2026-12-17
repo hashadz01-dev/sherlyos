@@ -551,7 +551,7 @@ export const PettyCashPage = lazy(() =>
   })),
 )
 export const RecurringCostsPage = lazy(() =>
-  import("@/features/purchasing/PurchasingPlaceholderPages").then((m) => ({
+  import("@/features/purchasing/RecurringCostsPage").then((m) => ({
     default: m.RecurringCostsPage,
   })),
 )
@@ -563,6 +563,16 @@ export const EmailInboxPage = lazy(() =>
 export const EmailDetailPage = lazy(() =>
   import("@/features/emails/EmailDetailPage").then((m) => ({
     default: m.EmailDetailPage,
+  })),
+)
+export const PoQueuePage = lazy(() =>
+  import("@/features/po-intake/PoQueuePage").then((m) => ({
+    default: m.PoQueuePage,
+  })),
+)
+export const PoReviewPage = lazy(() =>
+  import("@/features/po-intake/PoReviewPage").then((m) => ({
+    default: m.PoReviewPage,
   })),
 )
 export const PayrollHomePage = lazy(() =>
@@ -593,6 +603,16 @@ export const PayrollEmployeePayPage = lazy(() =>
 export const PayrollQueriesPage = lazy(() =>
   import("@/features/payroll/PayrollQueriesPage").then((m) => ({
     default: m.PayrollQueriesPage,
+  })),
+)
+export const CommissionBattaPage = lazy(() =>
+  import("@/features/commission-batta/CommissionBattaPage").then((m) => ({
+    default: m.CommissionBattaPage,
+  })),
+)
+export const CommissionBattaConfigPage = lazy(() =>
+  import("@/features/commission-batta/CommissionBattaConfigPage").then((m) => ({
+    default: m.CommissionBattaConfigPage,
   })),
 )
 export const PayrollAuditPage = lazy(() =>

@@ -1,13 +1,12 @@
 /**
- * Operations email inbox for jeffin@hashadz.com, with three views:
- *  - All inbox: every message in the Gmail inbox.
- *  - Order: only the messages the server's order check marked as orders.
- *  - Restock: one tile per supplier; choosing one opens a compose window addressed to that supplier.
+ * Operations email inbox for jeffin@hashadz.com, with these Show views:
+ *  - Order / Restock / Send / All inbox — Gmail (and supplier tiles for Restock).
+ *  - Purchase orders — queue of POs extracted from attachments (was its own sidebar item).
  * Messages load live through the gmail-inbox Edge Function and are not copied into the database.
  * Mail is sent through the same function (Gmail send), from the compose window.
  */
 import { useEffect, useMemo, useState, type FormEvent } from "react"
-import { Link } from "react-router"
+import { Link, useSearchParams } from "react-router"
 import {
   useInfiniteQuery,
   useQueries,
@@ -22,6 +21,7 @@ import { Input } from "@/components/ui/input"
 import { ComposeMailDialog } from "@/features/emails/ComposeMailDialog"
 import { RestockSuppliers } from "@/features/emails/RestockSuppliers"
 import { SentThreads } from "@/features/emails/SentThreads"
+import { PoQueuePanel } from "@/features/po-intake/PoQueuePage"
 import { FilterToolbar } from "@/features/masters/MasterControls"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import {
@@ -42,22 +42,29 @@ import { formatMailDate, parseSender } from "@/lib/emails/format"
 import { templateForSupplier, type RestockContext } from "@/lib/emails/restock-templates"
 
 /**
- * The views, shown as a segmented filter box in this order: Order, Restock, Send, All inbox.
- * Send lists the mail the company sent (Gmail's SENT label).
+ * The views, shown as a segmented filter box: Order, Restock, Send, All inbox, Purchase orders.
+ * Send lists the mail the company sent (Gmail's SENT label). Purchase orders is the PO queue.
+ * Persisted in ?view= so /emails?view=po and /po-intake redirects land on the same tab.
  */
-type InboxView = "order" | "restock" | "sent" | "all"
+type InboxView = "order" | "restock" | "sent" | "all" | "po"
 const VIEWS: Array<{ value: InboxView; label: string }> = [
   { value: "order", label: "Order" },
   { value: "restock", label: "Restock" },
   { value: "sent", label: "Send" },
   { value: "all", label: "All inbox" },
+  { value: "po", label: "Purchase orders" },
 ]
 
 /** Gmail label each mail view reads. Order is a filter over the received mail. */
-const VIEW_LABEL: Record<Exclude<InboxView, "restock">, "INBOX" | "SENT"> = {
+const VIEW_LABEL: Record<"order" | "sent" | "all", "INBOX" | "SENT"> = {
   all: "INBOX",
   order: "INBOX",
   sent: "SENT",
+}
+
+function parseInboxView(raw: string | null): InboxView {
+  if (raw === "restock" || raw === "sent" || raw === "all" || raw === "po") return raw
+  return "order"
 }
 
 /**
@@ -94,23 +101,33 @@ type ComposeSession = { id: number; title: string; draft: ComposeDraft; restock?
 const NEW_MAIL_POLL_MS = 30_000
 
 export function EmailInboxPage() {
-  useDocumentTitle("Email inbox")
+  const [params, setParams] = useSearchParams()
+  const view = parseInboxView(params.get("view"))
+  useDocumentTitle(view === "po" ? "Purchase orders" : "Email inbox")
+
   const [searchInput, setSearchInput] = useState("")
   const [appliedSearch, setAppliedSearch] = useState("")
   // Restock has its own search text: it filters the supplier tiles as you type, and never reaches Gmail.
   const [supplierSearch, setSupplierSearch] = useState("")
-  // Opens on Order, the first view in the filter box.
-  const [view, setView] = useState<InboxView>("order")
   const [compose, setCompose] = useState<ComposeSession | null>(null)
   const [composeOpen, setComposeOpen] = useState(false)
 
-  // Restock shows suppliers, not mail, so nothing is read from Gmail while it is open.
-  const mailActive = view !== "restock"
+  /** Keep the Show control and ?view= in sync (Order omits the param). */
+  function setView(next: InboxView) {
+    const nextParams = new URLSearchParams(params)
+    if (next === "order") nextParams.delete("view")
+    else nextParams.set("view", next)
+    setParams(nextParams, { replace: true })
+  }
+
+  // Restock / Purchase orders are not mail lists — skip Gmail while they are open.
+  const mailActive = view !== "restock" && view !== "po"
 
   // Gmail does the searching. Order is a view over the same mail, so it shares the Inbox query.
   const gmailQuery = appliedSearch
-  // Only mail views read Gmail; Restock never does, so it has no label.
-  const mailLabel = view === "restock" ? "INBOX" : VIEW_LABEL[view]
+  // Only mail views read Gmail; Restock / PO never do.
+  const mailLabel =
+    view === "order" || view === "sent" || view === "all" ? VIEW_LABEL[view] : "INBOX"
   // The Order view adds the date limit to the Gmail search, so older mail is never fetched.
   const viewQuery =
     view === "order"
@@ -300,34 +317,40 @@ export function EmailInboxPage() {
     <div className="space-y-6">
       <PageHeader
         title="Email inbox"
-        description="Mail received at jeffin@hashadz.com, read live from Gmail. Open a message to read it and check it for order enquiries, or use Restock to write to a supplier. Creating the shop order stays a manual step."
+        description={
+          view === "po"
+            ? "Purchase orders extracted from email attachments. Review the scraped lines, then create a draft shop order."
+            : "Mail received at jeffin@hashadz.com, read live from Gmail. Open a message to read it and check it for order enquiries, or use Restock to write to a supplier. Creating the shop order stays a manual step."
+        }
         action={
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Blank compose: To is empty, for writing to any address. */}
-            <Button type="button" onClick={() => openCompose("New message", EMPTY_DRAFT)}>
-              <SquarePen aria-hidden="true" />
-              Compose
-            </Button>
-            {mailActive ? (
-              <Button
-                type="button"
-                variant="outline"
-                disabled={inbox.isFetching}
-                onClick={() => void inbox.refetch()}
-              >
-                <RefreshCw
-                  className={inbox.isFetching ? "animate-spin" : undefined}
-                  aria-hidden="true"
-                />
-                Refresh
+          view === "po" ? undefined : (
+            <div className="flex flex-wrap items-center gap-2">
+              {/* Blank compose: To is empty, for writing to any address. */}
+              <Button type="button" onClick={() => openCompose("New message", EMPTY_DRAFT)}>
+                <SquarePen aria-hidden="true" />
+                Compose
               </Button>
-            ) : null}
-          </div>
+              {mailActive ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={inbox.isFetching}
+                  onClick={() => void inbox.refetch()}
+                >
+                  <RefreshCw
+                    className={inbox.isFetching ? "animate-spin" : undefined}
+                    aria-hidden="true"
+                  />
+                  Refresh
+                </Button>
+              ) : null}
+            </div>
+          )
         }
       />
 
       <FilterToolbar>
-        {/* Mail views search Gmail on submit. Restock filters the supplier tiles live. */}
+        {/* Mail views search Gmail on submit. Restock filters the supplier tiles live. PO has its own filters. */}
         {mailActive ? (
           <form
             onSubmit={submitSearch}
@@ -349,7 +372,7 @@ export function EmailInboxPage() {
               </Button>
             </div>
           </form>
-        ) : (
+        ) : view === "restock" ? (
           <div className="grid min-w-[16rem] max-w-xl flex-[1_1_16rem] gap-1.5 text-sm font-medium">
             <label htmlFor="supplier-search" className="leading-none">
               Search suppliers
@@ -362,7 +385,7 @@ export function EmailInboxPage() {
               className="h-10"
             />
           </div>
-        )}
+        ) : null}
         {/* Segmented filter box: one rounded rectangle, the chosen view filled in. */}
         <div className="grid gap-1.5 text-sm font-medium">
           <span id="inbox-view-label" className="leading-none">
@@ -371,7 +394,7 @@ export function EmailInboxPage() {
           <div
             role="group"
             aria-labelledby="inbox-view-label"
-            className="inline-flex h-10 rounded-xl border border-input bg-muted/30 p-0.5"
+            className="inline-flex h-10 max-w-full flex-wrap rounded-xl border border-input bg-muted/30 p-0.5"
           >
             {VIEWS.map((option) => (
               <button
@@ -379,7 +402,7 @@ export function EmailInboxPage() {
                 type="button"
                 aria-pressed={view === option.value}
                 onClick={() => setView(option.value)}
-                className={`rounded-[0.65rem] px-4 text-sm transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none ${
+                className={`rounded-[0.65rem] px-3 text-sm transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none sm:px-4 ${
                   view === option.value
                     ? "bg-brand font-medium text-white shadow-sm"
                     : "font-normal text-muted-foreground hover:text-foreground"
@@ -392,7 +415,9 @@ export function EmailInboxPage() {
         </div>
       </FilterToolbar>
 
-      {view === "restock" ? (
+      {view === "po" ? (
+        <PoQueuePanel />
+      ) : view === "restock" ? (
         <RestockSuppliers onCompose={composeToSupplier} search={supplierSearch} />
       ) : inbox.isLoading ? (
         // Placeholder rows keep the layout steady while Gmail answers.

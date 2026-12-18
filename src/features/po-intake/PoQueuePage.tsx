@@ -1,16 +1,15 @@
 /**
  * Queue of purchase orders captured from email attachments.
  * Accounts reviews each draft here before creating a shop order.
+ * The queue lives under Email inbox (Show → Purchase orders); /po-intake redirects there.
  */
 import { useState } from "react"
-import { Link } from "react-router"
+import { Link, Navigate } from "react-router"
 import { useQuery } from "@tanstack/react-query"
 import { EmptyState } from "@/components/shared/EmptyState"
 import { LoadingBlock } from "@/components/shared/LoadingState"
-import { PageHeader } from "@/components/shared/PageHeader"
 import { StatusBadge } from "@/components/shared/StatusBadge"
 import { FilterSelect, FilterToolbar } from "@/features/masters/MasterControls"
-import { useDocumentTitle } from "@/hooks/use-document-title"
 import { listPoQueue } from "@/lib/po-intake/api"
 import { poStatusLabel, poStatusTone } from "@/lib/po-intake/rules"
 
@@ -21,8 +20,8 @@ const FILTERS = [
   { value: "all", label: "All" },
 ] as const
 
-export function PoQueuePage() {
-  useDocumentTitle("Purchase orders")
+/** Table + status filter embedded in Email inbox — no second page chrome. */
+export function PoQueuePanel() {
   const [status, setStatus] = useState<(typeof FILTERS)[number]["value"]>("open")
   const queue = useQuery({
     queryKey: ["po-queue", status],
@@ -30,11 +29,7 @@ export function PoQueuePage() {
   })
 
   return (
-    <section className="min-w-0">
-      <PageHeader
-        title="Purchase orders"
-        description="Purchase orders extracted from email attachments. Review the scraped lines, then create a draft shop order."
-      />
+    <div className="space-y-4">
       <FilterToolbar>
         <FilterSelect label="Status" value={status} onChange={(value) => setStatus(value as typeof status)}>
           {FILTERS.map((item) => (
@@ -92,6 +87,11 @@ export function PoQueuePage() {
           </table>
         </div>
       ) : null}
-    </section>
+    </div>
   )
+}
+
+/** Legacy /po-intake URL — queue now lives on Email inbox. */
+export function PoQueuePage() {
+  return <Navigate to="/emails?view=po" replace />
 }

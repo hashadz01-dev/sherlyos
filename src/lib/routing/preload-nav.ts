@@ -23,8 +23,6 @@ const navLoaders: Record<string, Loader> = {
   "/damage": () => import("@/features/damage/DamagePage"),
   "/receiving": () => import("@/features/receiving/ReceivingPage"),
   "/stock-verification": () => import("@/features/stock-verification/StockVerificationPage"),
-  "/stock-lot-reconciliation": () =>
-    import("@/features/stock-lot-reconciliation/LotReconciliationPage"),
   "/stock-adjustments": () => import("@/features/stock-adjustments/AdjustmentsPage"),
   "/refill": () => import("@/features/refill/RefillPage"),
   "/purchasing": () => import("@/features/purchasing/PurchasingOverviewPage"),

@@ -496,7 +496,8 @@ export function planningRouteBeakerBoard<T extends ScheduleRouteRow>(args: {
       .sort((left, right) => left.sort_order - right.sort_order)
     const personName = listName ? (peopleByList[listName] ?? null) : null
 
-    const dayColumns = openDays
+    // Annotate so the unconfirmed column can join Mon–Sat without literal narrowing.
+    const dayColumns: RouteBeakerListGroup<T>["days"] = openDays
       .map((day) => {
         const date = nextWeekdayOnOrAfter(from, day.index)
         const dayRoutes = listRoutes.filter((route) => route.weekday === day.key)

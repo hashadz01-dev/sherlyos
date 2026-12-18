@@ -164,12 +164,14 @@ export const navigationItems: AppNavItem[] = [
     label: "Email inbox",
     title: "Email inbox",
     description:
-      "Mail received at jeffin@hashadz.com, read live from Gmail, to check for order enquiries.",
+      "Mail received at jeffin@hashadz.com, read live from Gmail, plus purchase orders extracted from attachments.",
     group: "Operations",
     icon: Mail,
     anyPermissions: [...emailInboxNavPermissions],
   },
   {
+    // Queue UI lives under Email inbox (Show → Purchase orders). Keep the route for
+    // review URLs and bookmarks; hide the duplicate Operations sidebar entry.
     to: "/po-intake",
     label: "Purchase orders",
     title: "Purchase orders",
@@ -178,6 +180,7 @@ export const navigationItems: AppNavItem[] = [
     group: "Operations",
     icon: FileInput,
     anyPermissions: [...poIntakeNavPermissions],
+    hideInSidebar: true,
   },
   {
     to: "/orders",
@@ -336,20 +339,8 @@ export const navigationItems: AppNavItem[] = [
     ],
   },
   {
-    to: "/stock-lot-reconciliation",
-    label: "Lot reconciliation",
-    title: "Physical lot reconciliation",
-    description:
-      "Count selected crates and record physical lot evidence. Approval does not change inventory.",
-    group: "Operations",
-    icon: ClipboardCheck,
-    anyPermissions: [
-      "stock.lots.physical_reconcile",
-      "stock.lots.legacy.reconcile",
-      "operations.monitor",
-    ],
-  },
-  {
+    // Kept off the sidebar for now — daily count / lot reconciliation cover ops
+    // counting. Routes stay for deep links from verification detail.
     to: "/stock-adjustments",
     label: "Adjustments",
     title: "Stock adjustments",
@@ -364,8 +355,11 @@ export const navigationItems: AppNavItem[] = [
       "operations.monitor",
       "stock.read",
     ],
+    hideInSidebar: true,
   },
   {
+    // Off the sidebar for now — supplier replenishment UI stays reachable by URL
+    // (/refill, /reports/refill) when you decide to reopen it.
     to: "/refill",
     label: "Refill",
     title: "Stock Refill",
@@ -374,6 +368,7 @@ export const navigationItems: AppNavItem[] = [
     group: "Operations",
     icon: RefreshCw,
     anyPermissions: ["refill.request", "refill.approve"],
+    hideInSidebar: true,
   },
   // Purchasing & Cost: exactly five entries. Categories are an inline Admin action on Tickets,
   // so there is deliberately no Settings, Vendors, Budgets or Reports entry here.
@@ -568,6 +563,7 @@ export const navigationItems: AppNavItem[] = [
     anyPermissions: [...payrollNavPermissions],
   },
   {
+    // Off the sidebar — Overview / Pay packages stay; routes remain for deep links.
     to: "/payroll/runs",
     label: "Runs",
     title: "Payroll runs",
@@ -575,6 +571,7 @@ export const navigationItems: AppNavItem[] = [
     group: PAYROLL_GROUP,
     icon: Banknote,
     anyPermissions: [...payrollNavPermissions],
+    hideInSidebar: true,
   },
   {
     to: "/payroll/employees",
@@ -593,6 +590,7 @@ export const navigationItems: AppNavItem[] = [
     group: PAYROLL_GROUP,
     icon: FileSearch,
     anyPermissions: [...payrollNavPermissions],
+    hideInSidebar: true,
   },
   {
     to: "/payroll/audit",
@@ -602,6 +600,7 @@ export const navigationItems: AppNavItem[] = [
     group: PAYROLL_GROUP,
     icon: ScrollText,
     permission: payrollPermissions.audit,
+    hideInSidebar: true,
   },
   {
     to: "/commission-batta",
@@ -643,6 +642,7 @@ export const navigationItems: AppNavItem[] = [
     anyPermissions: [...salesIntelligencePermissions],
   },
   {
+    // Off the sidebar for now; /sales-commission stays for deep links.
     to: "/sales-commission",
     label: "Sales Commission",
     title: "Sales Commission",
@@ -651,6 +651,7 @@ export const navigationItems: AppNavItem[] = [
     group: "Reports",
     icon: ChartColumn,
     anyPermissions: [...salesCommissionPermissions],
+    hideInSidebar: true,
   },
   {
     to: "/settings",

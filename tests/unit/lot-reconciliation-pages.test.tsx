@@ -277,25 +277,14 @@ describe("lot reconciliation pages", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("not authorized")
   })
 
-  it("hides lot reconciliation from store keepers", () => {
-    access.permissions = ["stock.count_assist"]
+  it("hides lot reconciliation from the sidebar even with reconcile permission", () => {
+    access.permissions = ["stock.lots.physical_reconcile", "stock.count_assist"]
     render(
       <MemoryRouter>
         <SidebarNav />
       </MemoryRouter>,
     )
     expect(screen.queryByText("Lot reconciliation")).not.toBeInTheDocument()
-  })
-
-  it("shows lot reconciliation when physical reconcile is granted", () => {
-    access.permissions = ["stock.lots.physical_reconcile"]
-    render(
-      <MemoryRouter>
-        <SidebarNav />
-      </MemoryRouter>,
-    )
-    expect(screen.getByText("Lot reconciliation")).toBeInTheDocument()
-    expect(screen.queryByText("New session")).not.toBeInTheDocument()
   })
 
   it("validates crate selection on the admin create form", async () => {

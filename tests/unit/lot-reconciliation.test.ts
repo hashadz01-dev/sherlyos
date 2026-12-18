@@ -222,15 +222,8 @@ describe("lot reconciliation rules", () => {
     expect(sessionListAction({ status: "approved", canPhysical: true, canAdmin: false })).toBe("View")
   })
 
-  it("registers a permission-aware lot reconciliation nav item", () => {
-    const item = navigationItems.find((entry) => entry.to === "/stock-lot-reconciliation")
-    expect(item?.label).toBe("Lot reconciliation")
-    expect(item?.anyPermissions).toEqual([
-      "stock.lots.physical_reconcile",
-      "stock.lots.legacy.reconcile",
-      "operations.monitor",
-    ])
-    expect(item?.anyPermissions).not.toContain("stock.verify")
-    expect(item?.anyPermissions).not.toContain("stock.count_assist")
+  it("keeps lot reconciliation off the primary sidebar", () => {
+    // Daily stock verification covers counting; lot reconciliation stays route-only.
+    expect(navigationItems.find((entry) => entry.to === "/stock-lot-reconciliation")).toBeUndefined()
   })
 })

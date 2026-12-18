@@ -98,9 +98,10 @@ function DayBeakerBody({
   })
 
   const weightsReady = weightQueries.every((query) => !query.isLoading)
-  const weightSummaries = weightQueries
-    .map((query) => query.data)
-    .filter((row): row is LoadWeightSummary => Boolean(row))
+  // RPC rows are LoadWeightSummary-compatible; avoid a type predicate that widens order_id.
+  const weightSummaries: LoadWeightSummary[] = weightQueries.flatMap((query) =>
+    query.data ? [query.data] : [],
+  )
   const routeLoad = sumLoadWeights(weightSummaries)
   const loadKg = routeLoad.total_weight_kg
 

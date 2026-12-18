@@ -88,6 +88,11 @@ export function isNavigationPathActive(itemTo: string, pathname: string, end?: b
     if (pathname === "/receiving") return true
     return pathname.startsWith("/receiving/")
   }
+  // Purchase-order review stays under /po-intake/* but the sidebar entry is Email inbox.
+  if (itemTo === "/emails") {
+    if (pathname === "/emails" || pathname.startsWith("/emails/")) return true
+    return pathname === "/po-intake" || pathname.startsWith("/po-intake/")
+  }
   if (end) return pathname === itemTo
   return pathname === itemTo || pathname.startsWith(`${itemTo}/`)
 }

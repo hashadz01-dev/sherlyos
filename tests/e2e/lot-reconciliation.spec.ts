@@ -788,7 +788,8 @@ test("admin and godown manager complete a matched physical reconciliation", asyn
   test.setTimeout(180_000)
 
   await signIn(page, "admin.m1s2qa@example.com")
-  await page.getByRole("link", { name: "Lot reconciliation" }).click()
+  // Sidebar entry removed; open the list via URL then start a session.
+  await page.goto("/stock-lot-reconciliation")
   await expect(page.getByRole("heading", { name: "Lot reconciliation" })).toBeVisible()
   await page.getByRole("link", { name: "New session" }).click()
   await createSession(page, crateA1)

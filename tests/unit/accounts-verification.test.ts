@@ -75,6 +75,14 @@ describe("Accounts verification navigation", () => {
     expect(isNavigationPathActive("/orders", "/orders/verification/abc")).toBe(false)
     expect(isNavigationPathActive("/orders", "/orders/abc")).toBe(true)
   })
+
+  it("keeps Email inbox active on purchase-order review paths", () => {
+    expect(isNavigationPathActive("/emails", "/emails")).toBe(true)
+    expect(isNavigationPathActive("/emails", "/emails/abc")).toBe(true)
+    expect(isNavigationPathActive("/emails", "/po-intake")).toBe(true)
+    expect(isNavigationPathActive("/emails", "/po-intake/abc")).toBe(true)
+    expect(navigationItems.find((item) => item.to === "/po-intake")?.hideInSidebar).toBe(true)
+  })
 })
 
 describe("verification queue helpers", () => {

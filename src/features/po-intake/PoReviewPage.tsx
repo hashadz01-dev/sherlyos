@@ -152,7 +152,7 @@ export function PoReviewPage() {
         action={
           <div className="flex flex-wrap gap-2">
             <Button asChild variant="outline" size="sm">
-              <Link to="/po-intake">Back to queue</Link>
+              <Link to="/emails?view=po">Back to queue</Link>
             </Button>
             <Button asChild variant="outline" size="sm">
               <Link to={`/emails/${doc.gmail_message_id}`}>Open email</Link>

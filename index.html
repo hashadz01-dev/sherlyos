@@ -24,6 +24,49 @@
   </head>
   <body>
     <div id="root"></div>
+    <!--
+      Localhost-only: leftover Workbox SWs (from when PWA was on in `vite`) can
+      pin an old shell and outdated /node_modules/.vite/deps/?v= hashes → blank
+      page + 504 Outdated Optimize Dep. Clear before the app module runs.
+      Production hosts skip this path. Keep main.tsx as a static entry so Vite's
+      graph stays stable even if discovery is re-enabled later.
+    -->
+    <script>
+      (function () {
+        var host = location.hostname
+        var isLocal = host === "127.0.0.1" || host === "localhost"
+        if (!isLocal || !("serviceWorker" in navigator)) return
+        if (sessionStorage.getItem("sherlys-dev-sw-cleared") === "1") return
+
+        var reloadKey = "sherlys-dev-sw-cleared"
+        navigator.serviceWorker.getRegistrations().then(function (regs) {
+          var clears = regs.map(function (reg) {
+            return reg.unregister()
+          })
+          var cacheClear =
+            "caches" in window
+              ? caches.keys().then(function (keys) {
+                  return Promise.all(keys.map(function (key) {
+                    return caches.delete(key)
+                  })).then(function () {
+                    return keys.length > 0
+                  })
+                })
+              : Promise.resolve(false)
+
+          return Promise.all(clears).then(function (unregistered) {
+            return cacheClear.then(function (cacheCleared) {
+              return unregistered.some(Boolean) || cacheCleared
+            })
+          })
+        }).then(function (cleared) {
+          sessionStorage.setItem(reloadKey, "1")
+          if (cleared) location.reload()
+        }).catch(function () {
+          sessionStorage.setItem(reloadKey, "1")
+        })
+      })()
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

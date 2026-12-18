@@ -11,7 +11,6 @@ const requiredPaths = [
   "/damage",
   "/receiving",
   "/stock-verification",
-  "/stock-lot-reconciliation",
   "/refill",
   "/inventory",
   "/masters",
@@ -63,6 +62,35 @@ describe("navigation", () => {
     expect(navigationItems.find((item) => item.to === "/picking")).toBeUndefined()
     expect(navigationItems.find((item) => item.to === "/delivery-plan")?.label).toBe(
       "Delivery plan",
+    )
+  })
+
+  it("nests Purchase orders under Email inbox in the sidebar", () => {
+    expect(navigationItems.find((item) => item.to === "/po-intake")?.hideInSidebar).toBe(true)
+    expect(navigationItems.find((item) => item.to === "/emails")?.label).toBe("Email inbox")
+  })
+
+  it("hides Stock adjustments from the sidebar", () => {
+    expect(navigationItems.find((item) => item.to === "/stock-adjustments")?.hideInSidebar).toBe(
+      true,
+    )
+  })
+
+  it("hides Stock Refill from the sidebar", () => {
+    expect(navigationItems.find((item) => item.to === "/refill")?.hideInSidebar).toBe(true)
+  })
+
+  it("keeps Payroll Overview and Pay packages; hides Runs, Queries, and Audit", () => {
+    expect(navigationItems.find((item) => item.to === "/payroll")?.hideInSidebar).toBeFalsy()
+    expect(navigationItems.find((item) => item.to === "/payroll/employees")?.hideInSidebar).toBeFalsy()
+    expect(navigationItems.find((item) => item.to === "/payroll/runs")?.hideInSidebar).toBe(true)
+    expect(navigationItems.find((item) => item.to === "/payroll/queries")?.hideInSidebar).toBe(true)
+    expect(navigationItems.find((item) => item.to === "/payroll/audit")?.hideInSidebar).toBe(true)
+  })
+
+  it("hides Sales Commission from the sidebar", () => {
+    expect(navigationItems.find((item) => item.to === "/sales-commission")?.hideInSidebar).toBe(
+      true,
     )
   })
 

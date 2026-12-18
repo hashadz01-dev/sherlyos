@@ -27,6 +27,7 @@ function employee(
     designation_source: null,
     employment_type: "permanent",
     status: "active",
+    department: null,
     phone: null,
     email: null,
     branch_id: null,

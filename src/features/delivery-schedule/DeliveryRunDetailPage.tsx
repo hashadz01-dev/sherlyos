@@ -29,6 +29,7 @@ import {
   allocationLabel,
   allocationTone,
   formatDay,
+  packingActionLabel,
   runStatusLabel,
   runStatusTone,
 } from "@/lib/delivery-schedule/rules"
@@ -66,6 +67,9 @@ export function DeliveryRunDetailPage() {
   const canManage = can("delivery_runs.manage")
   const canAccept = can("delivery_runs.receive") && can("picking.allocate")
   const canAllocate = can("picking.allocate")
+  const canOpenPacking =
+    can("picking.execute") || can("picking.manage") || can("picking.allocate")
+  const packingStops = (detail.data?.notes ?? []).filter((note) => note.picking)
 
   async function refresh() {
     await queryClient.invalidateQueries({ queryKey: deliveryScheduleKeys.run(runId) })
@@ -137,7 +141,7 @@ export function DeliveryRunDetailPage() {
           `Accepted, but ${blocked} ${blocked === 1 ? "order needs" : "orders need"} attention. See below.`,
         )
       } else {
-        notify.success("Run sheet accepted and stock held for every order.")
+        notify.success("Run sheet accepted and stock held. Start packing next.")
       }
       await refresh()
     },
@@ -156,9 +160,19 @@ export function DeliveryRunDetailPage() {
             : "Run sheet"
         }
         action={
-          <Button asChild variant="outline">
-            <Link to="/delivery-plan">Back</Link>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {/* After accept, packing is the next warehouse step and must stay visible without scrolling. */}
+            {canOpenPacking && packingStops.length === 1 && packingStops[0]?.picking ? (
+              <Button asChild>
+                <Link to={`/picking/${packingStops[0].picking.id}`}>
+                  {packingActionLabel(packingStops[0].picking.status)}
+                </Link>
+              </Button>
+            ) : null}
+            <Button asChild variant="outline">
+              <Link to="/delivery-plan">Back</Link>
+            </Button>
+          </div>
         }
       />
 
@@ -210,6 +224,39 @@ export function DeliveryRunDetailPage() {
               />
             </div>
           </div>
+
+          {canOpenPacking && packingStops.length > 0 ? (
+            <section aria-labelledby="packing-heading" className="grid gap-2">
+              <h2 id="packing-heading" className="text-sm font-medium">
+                Packing
+              </h2>
+              <p className="text-sm text-muted-foreground">
+                Stock is held. Pack each stop before dispatch.
+              </p>
+              <ul className="grid gap-2">
+                {packingStops.map((note) =>
+                  note.picking ? (
+                    <li
+                      key={note.run_note_id}
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-card p-4 ring-1 ring-border"
+                    >
+                      <span className="text-sm">
+                        <span className="font-medium">{note.shop_name}</span>
+                        <span className="text-muted-foreground">
+                          {` · ${note.picking.request_number} · ${note.total_cases} cases`}
+                        </span>
+                      </span>
+                      <Button asChild>
+                        <Link to={`/picking/${note.picking.id}`}>
+                          {packingActionLabel(note.picking.status)} {note.picking.request_number}
+                        </Link>
+                      </Button>
+                    </li>
+                  ) : null,
+                )}
+              </ul>
+            </section>
+          ) : null}
 
           <section aria-labelledby="pool-heading" className="grid gap-2">
             <h2 id="pool-heading" className="text-sm font-medium">
@@ -282,10 +329,10 @@ export function DeliveryRunDetailPage() {
                     </p>
                   ) : null}
                   <div className="mt-3 flex flex-wrap gap-2">
-                    {note.picking ? (
-                      <Button asChild variant="outline" size="sm">
+                    {canOpenPacking && note.picking ? (
+                      <Button asChild size="sm">
                         <Link to={`/picking/${note.picking.id}`}>
-                          Open packing {note.picking.request_number}
+                          {packingActionLabel(note.picking.status)} {note.picking.request_number}
                         </Link>
                       </Button>
                     ) : null}

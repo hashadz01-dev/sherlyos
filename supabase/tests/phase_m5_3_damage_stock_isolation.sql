@@ -205,7 +205,7 @@ select set_config('sherlyos.receipt', (
     jsonb_build_array(jsonb_build_object(
       'product_id', current_setting('sherlyos.product')::uuid,
       'destination_crate_id', current_setting('sherlyos.crate')::uuid,
-      'document_cases', 6, 'counted_cases', 5, 'damaged_cases', 2, 'price_per_case', 100
+      'document_cases', 6, 'counted_cases', 5, 'damaged_cases', 2, 'buying_price_per_piece', 4, 'selling_price_per_piece', 5
     ))
   ) ->> 'id'
 ), true);

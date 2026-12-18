@@ -374,7 +374,7 @@ begin
       'destination_crate_id', current_setting('sherlyos.crate')::uuid,
       'document_cases', 10,
       'counted_cases', 10,
-      'damaged_cases', 0, 'price_per_case', 100
+      'damaged_cases', 0, 'buying_price_per_piece', 4, 'selling_price_per_piece', 5
     ))
   );
   selected_receipt := (receipt ->> 'id')::uuid;
@@ -497,7 +497,7 @@ begin
       'destination_crate_id', current_setting('sherlyos.crate')::uuid,
       'document_cases', 5,
       'counted_cases', 5,
-      'damaged_cases', 0, 'price_per_case', 100
+      'damaged_cases', 0, 'buying_price_per_piece', 4, 'selling_price_per_piece', 5
     ))
   );
   select stock_receipt_lines.id into line_id

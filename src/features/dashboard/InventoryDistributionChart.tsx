@@ -24,7 +24,7 @@ type ChartRow = {
 
 /**
  * Compact stock-by-godown chart. Zero-stock authorized godowns stay visible.
- * Bar click applies the dashboard godown filter (no invented query params).
+ * The overview stays on all authorized godowns; bars are display-only here.
  */
 export function InventoryDistributionChart({
   rows,

@@ -5,6 +5,10 @@ import { useMemo, useState } from "react"
 import { Link } from "react-router"
 import { EmptyState } from "@/components/shared/EmptyState"
 import { Button } from "@/components/ui/button"
+import {
+  planOrderPackSummary,
+  type PlanOrderAvailability,
+} from "@/lib/delivery-notes/plan-availability"
 import type { BeakerPendingOrder } from "@/lib/delivery-schedule/rules"
 import {
   earliestDeliveryDay,
@@ -17,11 +21,13 @@ export function OrdersPoolPanel({
   canIssue,
   onCreateSelected,
   creating,
+  packByOrderId,
 }: {
   orders: BeakerPendingOrder[]
   canIssue: boolean
   onCreateSelected: (orderIds: string[]) => void
   creating: boolean
+  packByOrderId?: Record<string, PlanOrderAvailability>
 }) {
   const [salesperson, setSalesperson] = useState("all")
   const [selected, setSelected] = useState<Record<string, boolean>>({})
@@ -110,6 +116,7 @@ export function OrdersPoolPanel({
                 <th className="px-3 py-2.5 font-semibold">Salesperson</th>
                 <th className="px-3 py-2.5 font-semibold">Suggested day</th>
                 <th className="px-3 py-2.5 font-semibold">Verified</th>
+                <th className="px-3 py-2.5 font-semibold">Packing</th>
               </tr>
             </thead>
             <tbody>
@@ -167,6 +174,21 @@ export function OrdersPoolPanel({
                             minute: "2-digit",
                           })
                         : "—"}
+                    </td>
+                    <td className="px-3 py-2.5">
+                      {(() => {
+                        const pack = packByOrderId?.[order.id]
+                        const block = pack ? planOrderPackSummary(pack) : null
+                        if (!pack) return <span className="text-[#5a7f9f]">Checking…</span>
+                        if (block) {
+                          return (
+                            <span role="alert" className="text-destructive">
+                              {block}
+                            </span>
+                          )
+                        }
+                        return <span className="text-[#0a3f78]">Ready to pack</span>
+                      })()}
                     </td>
                   </tr>
                 )

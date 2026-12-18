@@ -210,7 +210,7 @@ export const navigationItems: AppNavItem[] = [
     label: "Dispatch",
     title: "Dispatch",
     description:
-      "Office Manager assigns vehicle and delivery person; Godown Manager loads the vehicle and confirms handover so stock deducts once.",
+      "Delivery plan crew and vehicle are used at dispatch; Godown Manager confirms handover so stock deducts once.",
     group: "Operations",
     icon: Send,
     anyPermissions: [
@@ -241,7 +241,7 @@ export const navigationItems: AppNavItem[] = [
     label: "Invoice notes",
     title: "Invoice notes",
     description:
-      "Prepare priced invoice-note drafts from confirmed dispatch, then print driver or Accounts preview copies. These are not tax invoices.",
+      "Prepare priced invoice-note drafts from confirmed dispatch, send the driver copy, then print Accounts preview copies. These are not tax invoices.",
     group: "Operations",
     icon: Receipt,
     anyPermissions: [...invoiceNavPermissions],

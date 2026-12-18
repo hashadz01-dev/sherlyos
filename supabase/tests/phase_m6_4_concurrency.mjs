@@ -217,7 +217,9 @@ function lineJson(counted = 4) {
     'destination_crate_id', '${ids.crate}'::uuid,
     'document_cases', ${counted},
     'counted_cases', ${counted},
-    'damaged_cases', 0
+    'damaged_cases', 0,
+    'buying_price_per_piece', 4,
+    'selling_price_per_piece', 5
   ))`
 }
 
@@ -254,7 +256,9 @@ async function createSubmitted(document, refillId, counted = 4) {
         'destination_crate_id', '${ids.crate}'::uuid,
         'document_cases', ${counted},
         'counted_cases', ${counted},
-        'damaged_cases', 0
+        'damaged_cases', 0,
+        'buying_price_per_piece', 4,
+        'selling_price_per_piece', 5
       )),
       '${refillId}'::uuid
     );
@@ -551,7 +555,9 @@ try {
           'destination_crate_id', '${ids.crate}'::uuid,
           'document_cases', 2,
           'counted_cases', 2,
-          'damaged_cases', 0
+          'damaged_cases', 0,
+          'buying_price_per_piece', 4,
+          'selling_price_per_piece', 5
         ))
       );
       commit;

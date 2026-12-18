@@ -1,4 +1,4 @@
-import { callRpc, loadRows } from "@/lib/masters/api"
+import { callRpc, loadRows, loadRowsIfPresent } from "@/lib/masters/api"
 import { fetchAllRows } from "@/lib/supabase/fetch-all"
 import {
   parseAvailabilitySnapshot,
@@ -174,6 +174,22 @@ export type OrderCatalogShop = {
   is_active: boolean
 }
 
+/** Geographic sales-visit route used to narrow the shop list on order capture. */
+export type OrderCatalogRoute = {
+  id: string
+  code: string
+  name: string
+  sort_order: number
+  is_active: boolean
+  route_list?: string | null
+}
+
+export type OrderShopRouteMembership = {
+  shop_id: string
+  route_id: string
+  visit_sequence: number
+}
+
 export type OrderCatalogBranch = {
   id: string
   code: string
@@ -186,6 +202,13 @@ export type OrderCatalogProduct = {
   sku: string
   name: string
   is_active: boolean
+}
+
+/** Supplier company used to narrow the product picker on order capture. */
+export type OrderProductCompany = {
+  id: string
+  name: string
+  product_count: number
 }
 
 export class InsufficientStockError extends Error {
@@ -431,12 +454,34 @@ export function loadOrderShops() {
   return loadRows<OrderCatalogShop>("shops", "id, name, is_active", "name")
 }
 
+/** Soft-fail when sales-route tables are not migrated yet. */
+export function loadOrderRoutes() {
+  return loadRowsIfPresent<OrderCatalogRoute>(
+    "sales_routes",
+    "id, code, name, sort_order, is_active, route_list",
+    "sort_order",
+  )
+}
+
+export function loadOrderShopRouteMemberships() {
+  return loadRowsIfPresent<OrderShopRouteMembership>(
+    "shop_sales_route_memberships",
+    "shop_id, route_id, visit_sequence",
+    "visit_sequence",
+  )
+}
+
 export function loadOrderBranches() {
   return loadRows<OrderCatalogBranch>("branches", "id, code, name, is_active", "name")
 }
 
 export function loadOrderProducts() {
   return loadRows<OrderCatalogProduct>("products", "id, sku, name, is_active", "name")
+}
+
+/** Companies (suppliers) that still have active SKUs — for company → product pickers. */
+export function loadOrderProductCompanies() {
+  return callRpc<OrderProductCompany[]>("list_order_product_companies", {})
 }
 
 /** RLS on order_lines already uses can_view_order, so hidden orders stay hidden. */

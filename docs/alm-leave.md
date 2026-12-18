@@ -12,6 +12,12 @@
 - Legacy `/alm/leave-approvals` redirects to `/alm/leave?tab=approvals`.
 - Applications are stored as `pending`. Approve/reject UI is not built yet.
 
+## Sidebar profile card
+
+- Shown in the ALM sidebar immediately above **Leave & Applications** for every login that can open ALM leave/attendance.
+- Loads own data via `alm_get_my_sidebar_profile` (today In/Out, casual leave balance, pending applications, shift).
+- Unlinked logins still showcase the sign-in name and role. Punch and leave figures appear after Admin links the login to an HR employee.
+
 ## Owner designation
 
 - Canonical designation **Owner** (leave-only). Excluded from ALM punch KPIs (active staff / pending punch).

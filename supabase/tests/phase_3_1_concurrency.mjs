@@ -120,7 +120,8 @@ try {
           jsonb_build_array(jsonb_build_object(
             'product_id', (select id from public.products where sku = 'p31-race-edit'),
             'destination_crate_id', (select id from public.crates where code = 'race-edit'),
-            'document_cases', 9, 'counted_cases', 9, 'damaged_cases', 0
+            'document_cases', 9, 'counted_cases', 9, 'damaged_cases', 0,
+            'buying_price_per_piece', 4, 'selling_price_per_piece', 5
           ))
         );
         raise exception 'edit during verification was accepted';
@@ -372,7 +373,8 @@ try {
           jsonb_build_array(jsonb_build_object(
             'product_id', (select id from public.products where sku = 'p31-race-verify'),
             'destination_crate_id', (select id from public.crates where code = 'race-verify'),
-            'document_cases', 1, 'counted_cases', 1, 'damaged_cases', 0
+            'document_cases', 1, 'counted_cases', 1, 'damaged_cases', 0,
+            'buying_price_per_piece', 4, 'selling_price_per_piece', 5
           ))
         );
         raise exception 'duplicate document was accepted';

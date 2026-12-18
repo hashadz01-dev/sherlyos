@@ -10,7 +10,12 @@ import { Button } from "@/components/ui/button"
 import { SearchField } from "@/features/masters/MasterControls"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { dispatchKeys, listAssignedDeliveries } from "@/lib/dispatch/api"
-import { dispatchStatusLabel, dispatchStatusTone } from "@/lib/dispatch/rules"
+import {
+  dispatchStatusLabel,
+  dispatchStatusTone,
+  driverHandoverStep,
+  driverHandoverStepLabel,
+} from "@/lib/dispatch/rules"
 import { matchesSearch } from "@/lib/masters/filters"
 
 export function DeliveryRunsPage() {
@@ -45,7 +50,7 @@ export function DeliveryRunsPage() {
             <EmptyState
               icon={Truck}
               title="No assigned deliveries"
-              description="Godown managers assign delivery personnel and a vehicle before confirming dispatch."
+              description="Deliveries appear here after the Godown Manager confirms dispatch for the driver assigned on the delivery plan."
             />
           ) : (
             <div className="overflow-x-auto rounded-2xl bg-white ring-1 ring-slate-200/80">
@@ -56,6 +61,7 @@ export function DeliveryRunsPage() {
                     <th className="px-4 py-3 font-medium">Order</th>
                     <th className="px-4 py-3 font-medium">Status</th>
                     <th className="px-4 py-3 font-medium">Assignee</th>
+                    <th className="px-4 py-3 font-medium">Next step</th>
                     <th className="px-4 py-3 font-medium">Action</th>
                   </tr>
                 </thead>
@@ -70,6 +76,16 @@ export function DeliveryRunsPage() {
                         </StatusBadge>
                       </td>
                       <td className="px-4 py-3">{row.assigned_to_name ?? "—"}</td>
+                      <td className="px-4 py-3">
+                        {driverHandoverStepLabel(
+                          driverHandoverStep({
+                            status: row.status,
+                            driverCopySentAt: row.driver_copy_sent_at,
+                            driverCopyAcknowledgedAt: row.driver_copy_acknowledged_at,
+                            stockOnboardedAt: row.stock_onboarded_at,
+                          }),
+                        ) ?? "—"}
+                      </td>
                       <td className="px-4 py-3">
                         <Button asChild size="sm" variant="outline">
                           <Link to={`/dispatch/${row.id}`}>Open</Link>

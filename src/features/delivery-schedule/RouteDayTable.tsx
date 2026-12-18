@@ -1,18 +1,24 @@
 /**
  * Core Plan tab table: one row per route for the selected delivery date, grouped by delivery person.
+ * Note status and Godown columns are omitted; create, view, then send happens from Actions.
  */
 import { useMemo, useState } from "react"
 import { ChevronDown, ChevronRight } from "lucide-react"
-import { StatusBadge } from "@/components/shared/StatusBadge"
 import { Button } from "@/components/ui/button"
+import type { DeliveryNoteRow } from "@/lib/delivery-notes/api"
+import type { ScheduleRow } from "@/lib/delivery-schedule/api"
 import type { AssignableVehicle } from "@/lib/dispatch/api"
-import { vehicleTypeLabel } from "@/lib/dispatch/rules"
+import { planVehicleOptionLabel } from "@/lib/delivery-schedule/vehicle-label"
 import {
-  PLAN_STATUS_LABEL,
-  PLAN_STATUS_TONE,
   groupPlanRowsByPerson,
   type RouteDayPlanRow,
 } from "@/lib/delivery-schedule/plan-status"
+import {
+  allReviewNotesViewed,
+  reviewNotesForRoute,
+} from "@/lib/delivery-schedule/note-review"
+import { assessPlanLoad, type PlanLoadAssessment } from "@/lib/vehicles/capacity"
+import type { LoadWeightSummary } from "@/lib/products/weight"
 import { cn } from "cn"
 
 export function RouteDayTable({
@@ -26,6 +32,10 @@ export function RouteDayTable({
   onAssignVehicle,
   creatingRouteId,
   sendingRouteId,
+  generatedNotes,
+  scheduleNotes,
+  viewedNoteIds,
+  loadByRouteKey,
 }: {
   rows: RouteDayPlanRow[]
   vehicles: AssignableVehicle[]
@@ -37,6 +47,10 @@ export function RouteDayTable({
   onAssignVehicle: (row: RouteDayPlanRow, vehicleId: string) => void
   creatingRouteId: string | null
   sendingRouteId: string | null
+  generatedNotes: DeliveryNoteRow[]
+  scheduleNotes: ScheduleRow[]
+  viewedNoteIds: ReadonlySet<string>
+  loadByRouteKey?: Record<string, LoadWeightSummary | undefined>
 }) {
   const groups = useMemo(() => groupPlanRowsByPerson(rows), [rows])
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
@@ -55,7 +69,7 @@ export function RouteDayTable({
   return (
     <div className="overflow-hidden rounded-md border border-[#c5d9ec] bg-white">
       <div className="brand-board-scroll max-h-[min(70vh,40rem)] overflow-auto">
-        <table className="w-full min-w-[64rem] border-collapse text-left text-sm">
+        <table className="w-full min-w-[56rem] border-collapse text-left text-sm">
           <thead className="sticky top-0 z-10 bg-[#eef6fc] text-xs font-semibold tracking-wide text-[#5a7f9f] uppercase">
             <tr className="border-b border-[#c5d9ec]">
               <th className="px-3 py-2.5 font-semibold">Route</th>
@@ -64,8 +78,6 @@ export function RouteDayTable({
               <th className="px-3 py-2.5 font-semibold tabular-nums">Orders</th>
               <th className="px-3 py-2.5 font-semibold">Vehicle</th>
               <th className="px-3 py-2.5 font-semibold">Load %</th>
-              <th className="px-3 py-2.5 font-semibold">Note status</th>
-              <th className="px-3 py-2.5 font-semibold">Godown</th>
               <th className="px-3 py-2.5 font-semibold">Actions</th>
             </tr>
           </thead>
@@ -90,6 +102,10 @@ export function RouteDayTable({
                   onAssignVehicle={onAssignVehicle}
                   creatingRouteId={creatingRouteId}
                   sendingRouteId={sendingRouteId}
+                  generatedNotes={generatedNotes}
+                  scheduleNotes={scheduleNotes}
+                  viewedNoteIds={viewedNoteIds}
+                  loadByRouteKey={loadByRouteKey}
                 />
               )
             })}
@@ -113,6 +129,10 @@ function GroupBlock({
   onAssignVehicle,
   creatingRouteId,
   sendingRouteId,
+  generatedNotes,
+  scheduleNotes,
+  viewedNoteIds,
+  loadByRouteKey,
 }: {
   group: ReturnType<typeof groupPlanRowsByPerson>[number]
   collapsed: boolean
@@ -126,11 +146,15 @@ function GroupBlock({
   onAssignVehicle: (row: RouteDayPlanRow, vehicleId: string) => void
   creatingRouteId: string | null
   sendingRouteId: string | null
+  generatedNotes: DeliveryNoteRow[]
+  scheduleNotes: ScheduleRow[]
+  viewedNoteIds: ReadonlySet<string>
+  loadByRouteKey?: Record<string, LoadWeightSummary | undefined>
 }) {
   return (
     <>
       <tr className="border-b border-[#d7e8f6] bg-[#f5fafd]">
-        <td colSpan={9} className="px-2 py-1.5">
+        <td colSpan={7} className="px-2 py-1.5">
           <button
             type="button"
             onClick={onToggle}
@@ -164,6 +188,10 @@ function GroupBlock({
               onAssignVehicle={onAssignVehicle}
               creating={creatingRouteId === row.routeId}
               sending={sendingRouteId === row.routeId}
+              generatedNotes={generatedNotes}
+              scheduleNotes={scheduleNotes}
+              viewedNoteIds={viewedNoteIds}
+              load={loadByRouteKey?.[row.key]}
             />
           ))
         : null}
@@ -182,6 +210,10 @@ function RouteRow({
   onAssignVehicle,
   creating,
   sending,
+  generatedNotes,
+  scheduleNotes,
+  viewedNoteIds,
+  load,
 }: {
   row: RouteDayPlanRow
   vehicles: AssignableVehicle[]
@@ -193,13 +225,25 @@ function RouteRow({
   onAssignVehicle: (row: RouteDayPlanRow, vehicleId: string) => void
   creating: boolean
   sending: boolean
+  generatedNotes: DeliveryNoteRow[]
+  scheduleNotes: ScheduleRow[]
+  viewedNoteIds: ReadonlySet<string>
+  load?: LoadWeightSummary
 }) {
-  const loadPct = loadPercent(row, vehicles)
-  const canSend =
+  const vehicle = vehicles.find((item) => item.id === row.vehicleId)
+  const assessment = assessPlanLoad({
+    vehicleAssigned: Boolean(row.vehicleId),
+    capacityKg: vehicle?.capacity_kg ?? row.vehicleCapacityKg,
+    capacityStatus: vehicle?.capacity_status ?? row.vehicleCapacityStatus,
+    load,
+  })
+  const reviewNotes = reviewNotesForRoute(row, generatedNotes, scheduleNotes)
+  const canCreateNotes = canIssue && row.pendingCount > 0
+  const canSendToGodown =
     canManage &&
-    row.noteCount > 0 &&
+    row.pendingCount === 0 &&
     (!row.runStatus || row.runStatus === "draft") &&
-    Boolean(row.runId)
+    allReviewNotesViewed(reviewNotes, viewedNoteIds)
 
   return (
     <tr
@@ -226,12 +270,7 @@ function RouteRow({
             <option value="">Select vehicle</option>
             {vehicles.map((vehicle) => (
               <option key={vehicle.id} value={vehicle.id} disabled={vehicle.in_use}>
-                {vehicle.display_name} · {vehicle.registration_number}
-                {vehicle.capacity_kg != null ? ` · ${vehicle.capacity_kg} kg` : ""}
-                {vehicle.vehicle_type
-                  ? ` · ${vehicleTypeLabel[vehicle.vehicle_type] ?? vehicle.vehicle_type}`
-                  : ""}
-                {vehicle.in_use ? " (in use)" : ""}
+                {planVehicleOptionLabel(vehicle)}
               </option>
             ))}
           </select>
@@ -240,43 +279,28 @@ function RouteRow({
         )}
       </td>
       <td className="px-3 py-2.5">
-        <LoadBar percent={loadPct} />
-      </td>
-      <td className="px-3 py-2.5">
-        <StatusBadge tone={PLAN_STATUS_TONE[row.noteStatus]}>
-          {PLAN_STATUS_LABEL[row.noteStatus]}
-        </StatusBadge>
-      </td>
-      <td className="px-3 py-2.5">
-        {row.godownStatus === "waiting" ? (
-          <StatusBadge tone="neutral">Waiting</StatusBadge>
-        ) : (
-          <StatusBadge tone={PLAN_STATUS_TONE[row.godownStatus]}>
-            {PLAN_STATUS_LABEL[row.godownStatus]}
-          </StatusBadge>
-        )}
+        <LoadBar assessment={assessment} />
       </td>
       <td className="px-3 py-2.5" onClick={(event) => event.stopPropagation()}>
         <div className="flex flex-wrap gap-1.5">
-          {canIssue && row.pendingCount > 0 ? (
+          {canCreateNotes ? (
             <Button
               type="button"
               size="sm"
-              variant="outline"
               disabled={creating}
               onClick={() => onCreateNotes(row)}
             >
-              {creating ? "Creating…" : "Create note"}
+              {creating ? "Creating…" : "Create delivery note"}
             </Button>
           ) : null}
-          {canSend ? (
+          {canSendToGodown ? (
             <Button
               type="button"
               size="sm"
               disabled={sending}
               onClick={() => onSend(row)}
             >
-              {sending ? "Sending…" : "Send to godown"}
+              {sending ? "Sending…" : "Send to Godown Manager"}
             </Button>
           ) : null}
           <Button type="button" size="sm" variant="ghost" onClick={() => onOpen(row)}>
@@ -288,30 +312,40 @@ function RouteRow({
   )
 }
 
-function loadPercent(row: RouteDayPlanRow, vehicles: AssignableVehicle[]) {
-  if (!row.vehicleId) return null
-  const vehicle = vehicles.find((item) => item.id === row.vehicleId)
-  const capacity = vehicle?.capacity_kg != null ? Number(vehicle.capacity_kg) : null
-  // Cases are a proxy until route weight is loaded in the drawer; soft estimate 1 case ≈ 1 kg placeholder avoided — show null without capacity.
-  if (capacity == null || capacity <= 0) return null
-  // Prefer cases vs capacity_cases when kg unknown on notes; fall back to cases/capacity_kg as rough UI only when capacity_cases set.
-  const caseCap = vehicle?.capacity_cases != null ? Number(vehicle.capacity_cases) : null
-  if (caseCap != null && caseCap > 0) {
-    return Math.round((row.totalCases / caseCap) * 100)
-  }
-  return null
-}
-
-function LoadBar({ percent }: { percent: number | null }) {
-  if (percent == null) {
+function LoadBar({ assessment }: { assessment: PlanLoadAssessment }) {
+  if (assessment.kind === "no_vehicle") {
     return <span className="text-xs text-[#7a9ab8]">—</span>
   }
+  if (assessment.loadPercent == null) {
+    return (
+      <span
+        className={cn(
+          "text-xs",
+          assessment.kind === "overload" ? "font-medium text-red-700" : "text-[#7a9ab8]",
+        )}
+      >
+        {assessment.label}
+      </span>
+    )
+  }
+  const percent = assessment.loadPercent
   const capped = Math.min(percent, 140)
   const tone =
-    percent > 100 ? "bg-red-500" : percent >= 85 ? "bg-amber-500" : "bg-emerald-500"
+    assessment.kind === "overload" || percent > 100
+      ? "bg-red-500"
+      : percent >= 85
+        ? "bg-amber-500"
+        : "bg-emerald-500"
   return (
     <div className="min-w-[5rem]">
-      <div className="mb-0.5 text-xs tabular-nums text-[#5a7f9f]">{percent}%</div>
+      <div
+        className={cn(
+          "mb-0.5 text-xs tabular-nums",
+          assessment.kind === "overload" ? "font-medium text-red-700" : "text-[#5a7f9f]",
+        )}
+      >
+        {assessment.label}
+      </div>
       <div className="h-1.5 overflow-hidden rounded-full bg-slate-200">
         <div className={cn("h-full rounded-full", tone)} style={{ width: `${capped}%` }} />
       </div>

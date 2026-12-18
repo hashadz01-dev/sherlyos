@@ -1,6 +1,12 @@
 import { callRpc } from "@/lib/masters/api"
+import {
+  parsePlanOrderAvailability,
+  type PlanOrderAvailability,
+} from "@/lib/delivery-notes/plan-availability"
 import { toUserRpcMessage } from "@/lib/rpc/user-error"
 import { getSupabaseBrowserClient } from "@/lib/supabase/client"
+
+export type { PlanOrderAvailability }
 
 export type DeliveryNoteStatus =
   | "draft"
@@ -176,6 +182,14 @@ export function getDeliveryNote(noteId: string) {
 
 export function listVerifiedOrdersWithoutDn() {
   return callRpc<VerifiedOrderWithoutDn[]>("list_verified_orders_without_dn", {})
+}
+
+/** Packing ATP for a verified order. Office Manager uses this before Create delivery note. */
+export async function checkPlanOrderAvailability(orderId: string) {
+  const raw = await callDnRpc<unknown>("check_plan_order_availability", {
+    target_order: orderId,
+  })
+  return parsePlanOrderAvailability(raw)
 }
 
 export function getCompanyPrintIdentity() {

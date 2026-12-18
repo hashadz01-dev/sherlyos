@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/table"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { useAccess } from "@/lib/access/use-access"
+import { sidebarProfileKeys } from "@/lib/alm/sidebar-profile"
 import { istDateKey } from "@/lib/attendance/rules"
 import {
   applyLeave,
@@ -191,7 +192,11 @@ function ApplyLeavePanel() {
     onSuccess: async () => {
       notify.success("Leave application submitted")
       setReason("")
-      await queryClient.invalidateQueries({ queryKey: leaveKeys.myApplications })
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: leaveKeys.myApplications }),
+        // Keep the ALM sidebar pending-count chip in sync after apply.
+        queryClient.invalidateQueries({ queryKey: sidebarProfileKeys.me }),
+      ])
     },
     onError: (error: Error) => notify.error(error.message),
   })

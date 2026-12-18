@@ -9,23 +9,24 @@ const wholeCases = z
   .refine((value) => Number(value) <= 1_000_000, "Quantity is too large.")
 
 /**
- * Positive INR per carton case; up to 2 decimal places.
+ * Positive INR per billed piece; up to 2 decimal places.
  * Commas (Western or Indian grouping) are stripped before validation so
  * inputs like "6,500" and "1,50,000.50" reach the API as plain numbers.
  */
-const pricePerCase = z
-  .string()
-  .trim()
-  // Accept display-style Indian/international grouping, then pass the
-  // normalized numeric string to the RPC layer.
-  .transform((value) => value.replace(/,/g, ""))
-  .pipe(
-    z
-      .string()
-      .regex(/^(0|[1-9]\d*)(\.\d{1,2})?$/, "Enter a price with up to 2 decimals.")
-      .refine((value) => Number(value) > 0, "Price per case must be greater than zero.")
-      .refine((value) => Number(value) <= 99_999_999.99, "Price is too large."),
-  )
+const piecePrice = (emptyMessage: string) =>
+  z
+    .string()
+    .trim()
+    // Accept display-style Indian/international grouping, then pass the
+    // normalized numeric string to the RPC layer.
+    .transform((value) => value.replace(/,/g, ""))
+    .pipe(
+      z
+        .string()
+        .regex(/^(0|[1-9]\d*)(\.\d{1,2})?$/, "Enter a price with up to 2 decimals.")
+        .refine((value) => Number(value) > 0, emptyMessage)
+        .refine((value) => Number(value) <= 99_999_999.99, "Price is too large."),
+    )
 
 export const receiptLineSchema = z
   .object({
@@ -35,7 +36,8 @@ export const receiptLineSchema = z
     documentCases: wholeCases,
     countedCases: wholeCases,
     damagedCases: wholeCases,
-    pricePerCase,
+    buyingPricePerPiece: piecePrice("Buying price per piece must be greater than zero."),
+    sellingPricePerPiece: piecePrice("Selling price per piece must be greater than zero."),
   })
   .refine((line) => Number(line.damagedCases) <= Number(line.countedCases), {
     path: ["damagedCases"],

@@ -84,36 +84,66 @@ export const crateSchema = z.object({
   description: optionalText(500, "Description is too long."),
 })
 
-/** Vehicle types. Capacity kg is used for load matching when both sides are known. */
-export const vehicleTypes = ["truck", "van", "two_wheeler", "other"] as const
+/** Vehicle types. Payload kg is entered per vehicle; type never fills capacity. */
+export const vehicleTypes = [
+  "pickup",
+  "light_commercial",
+  "medium_commercial",
+  "heavy_commercial",
+  "truck",
+  "van",
+  "two_wheeler",
+  "other",
+] as const
+
+export const vehicleCapacityStatuses = ["provisional", "verified"] as const
 
 /** Shared fleet: godown is chosen on the delivery run, not on this form. */
-export const vehicleSchema = z.object({
-  registrationNumber: z
-    .string()
-    .trim()
-    .min(4, "Enter a registration number.")
-    .max(32, "Registration number is too long."),
-  vehicleType: z.enum(vehicleTypes),
-  displayName: requiredName,
-  capacityCases: z
-    .string()
-    .trim()
-    .refine(
-      (value) => value.length === 0 || (/^[0-9]+$/.test(value) && Number(value) >= 1),
-      "Capacity must be a whole number of cases.",
-    ),
-  capacityKg: z
-    .string()
-    .trim()
-    .refine(
-      (value) =>
-        value.length === 0 ||
-        (/^\d+(\.\d{1,3})?$/.test(value) && Number(value) > 0),
-      "Capacity kg must be a positive number.",
-    ),
-  notes: optionalText(500, "Notes are too long."),
-})
+export const vehicleSchema = z
+  .object({
+    registrationNumber: z
+      .string()
+      .trim()
+      .min(4, "Enter a registration number.")
+      .max(32, "Registration number is too long."),
+    vehicleType: z.enum(vehicleTypes),
+    displayName: requiredName,
+    capacityCases: z
+      .string()
+      .trim()
+      .refine(
+        (value) => value.length === 0 || (/^[0-9]+$/.test(value) && Number(value) >= 1),
+        "Capacity must be a whole number of cases.",
+      ),
+    capacityKg: z
+      .string()
+      .trim()
+      .refine(
+        (value) =>
+          value.length === 0 ||
+          (/^\d+(\.\d{1,3})?$/.test(value) && Number(value) > 0 && Number(value) <= 100000),
+        "Maximum payload must be a positive number of kilograms.",
+      ),
+    capacityStatus: z.enum(vehicleCapacityStatuses),
+    verificationBasis: optionalText(500, "Verification basis is too long."),
+    notes: optionalText(500, "Notes are too long."),
+  })
+  .superRefine((values, ctx) => {
+    if (values.capacityStatus === "verified" && values.capacityKg.trim().length === 0) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["capacityKg"],
+        message: "Verified capacity needs a maximum payload.",
+      })
+    }
+    if (values.capacityStatus === "verified" && values.verificationBasis.trim().length < 3) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["verificationBasis"],
+        message: "Enter the verification basis before marking capacity verified.",
+      })
+    }
+  })
 
 export type CategoryValues = z.infer<typeof categorySchema>
 export type SupplierValues = z.infer<typeof supplierSchema>

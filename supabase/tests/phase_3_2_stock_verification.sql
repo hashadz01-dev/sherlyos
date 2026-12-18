@@ -1080,7 +1080,7 @@ select 'receipt', (public.create_stock_receipt(
     'destination_crate_id', (select id from refs where name = 'crate_a2'),
     'document_cases', 2,
     'counted_cases', 2,
-    'damaged_cases', 0, 'price_per_case', 100
+    'damaged_cases', 0, 'buying_price_per_piece', 4, 'selling_price_per_piece', 5
   ))
 ) ->> 'id')::uuid;
 

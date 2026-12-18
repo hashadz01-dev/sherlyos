@@ -174,7 +174,7 @@ begin
       'destination_crate_id', (select id from public.crates where code = 'm65_sql_c'),
       'document_cases', 5,
       'counted_cases', 5,
-      'damaged_cases', 0, 'price_per_case', 100
+      'damaged_cases', 0, 'buying_price_per_piece', 4, 'selling_price_per_piece', 5
     )),
     (live ->> 'id')::uuid
   );

@@ -240,6 +240,11 @@ export type InvoiceNoteDetail = {
   idempotency_key: string
   dispatch_id: string
   dispatch_number: string
+  dispatch_status?: string | null
+  dispatch_version?: number | null
+  driver_copy_sent_at?: string | null
+  driver_copy_acknowledged_at?: string | null
+  stock_onboarded_at?: string | null
   order_id: string
   order_number: string
   shop_id: string
@@ -363,6 +368,8 @@ export type InvoiceEligibleDispatch = {
   branch_id: string
   status: string
   dispatched_at: string
+  /** Products on this dispatch that have no selling price for the dispatch date. */
+  missing_selling_prices?: string[]
 }
 
 export function listInvoiceNotes(options: {
@@ -418,6 +425,13 @@ export function prepareInvoiceNote(options: {
     p_idempotency_key: options.idempotencyKey,
     p_expected_version: options.expectedVersion,
     p_remarks: options.remarks ?? null,
+  })
+}
+
+export function sendInvoiceNoteToDriver(noteId: string, idempotencyKey: string) {
+  return callRpc<InvoiceNoteDetail>("send_invoice_note_to_driver", {
+    p_invoice_note_id: noteId,
+    p_idempotency_key: idempotencyKey,
   })
 }
 

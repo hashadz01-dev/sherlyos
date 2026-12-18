@@ -29,15 +29,16 @@ Manual checking procedure for Branch-1 Order-to-Delivery on development cloud (`
 
 1. Salesperson (or Accounts) create + submit order  
 2. Accounts verify or hold  
-3. Accounts create → generate → send Delivery Note  
-4. Godown Manager acknowledge DN  
+3. Accounts create → generate → send Delivery Note (onto Delivery plan)  
+4. Schedule note onto a run sheet → send run → Godown Manager **Accept run sheet** (notes become acknowledged)  
 5. Godown Manager allocate picking (FEFO/FIFO reserve)  
-6. Store Keeper start pick → confirm quantities → ready for dispatch  
-7. Godown Manager confirm dispatch (**stock consume**)  
-8. Godown Manager assign vehicle + delivery person  
+6. Store Keeper start pick → confirm quantities → ready for dispatch (`/picking`, not a sidebar item)  
+7. Office Manager assigns driver, helpers, and vehicle on the delivery-plan route day; dispatch uses that crew  
+8. Godown Manager confirm dispatch (**stock consume**)  
 9. Godown Manager prepare invoice note  
-10. Accounts submit-for-review path / review draft (GST issue stays blocked)  
-11. Delivery Person start run → POD / partial / fail  
+10. Godown Manager **Send to driver**  
+11. Driver acknowledge the invoice copy → **Stock onboarded into the vehicle** → start run → POD / partial / fail  
+12. Accounts submit-for-review path / review draft (GST issue stays blocked)  
 
 Admin monitors; Admin is not the capture/verify actor for this script.
 
@@ -68,8 +69,8 @@ Run against development cloud used by port **5173**. Tick each box.
 | P7 | Godown assignment | GM and Store Keeper assigned to the fulfilling godown (e.g. Godown-1) |
 | P8 | Stock | Chosen SKU has positive lot balance in that godown (classified product, eligible crate) |
 | P9 | Selling price | Chosen SKU has an active `product_selling_prices` row (invoice note review needs it) |
-| P10 | Vehicle | ≥1 active vehicle for the godown |
-| P11 | Delivery person | `testdeliveryperson@gmail.com` can sign in and is assignable |
+| P10 | Vehicle | ≥1 **active** vehicle (assignable list is all active vehicles; `branch_id` may be null) |
+| P11 | Delivery person | A user with the **driver** role can sign in and is assignable (cloud: `testdriver@gmail.com`; the older `testdeliveryperson@gmail.com` address is not present) |
 | P12 | Passwords | Use the known test passwords for each account (not stored in this repo) |
 
 If P2–P3 fail, stop: warehouse steps cannot complete. If P8–P9 fail, Accounts can still verify ATP only when stock exists; invoice review needs prices.
@@ -86,7 +87,7 @@ If P2–P3 fail, stop: warehouse steps cannot complete. If P8–P9 fail, Account
 | Accounts | `testaccounts@gmail.com` | Orders, Order verification, Delivery notes, Invoices |
 | Godown Manager | `testgodownmanager@gmail.com` | Delivery notes (inbox), Packing/Picking, Dispatch, Invoices |
 | Store Keeper | `teststorekeeper@gmail.com` | Packing/Picking |
-| Delivery Person | `testdeliveryperson@gmail.com` | Delivery runs, assigned Dispatch |
+| Delivery Person | `testdriver@gmail.com` (driver role) | Delivery runs, assigned Dispatch |
 | Admin (monitor only) | `jeffinpappachan110@gmail.com` or `admin@sherlysgroup.com` | Overview / reports — not used as a workflow actor here |
 
 **Sign-in pattern (every role change):**
@@ -140,26 +141,29 @@ Record as you go:
 
 **Pass:** Status `verified`. Fail if verify blocked by dual-write off or ATP shortfall — fix prerequisites, do not force.
 
-### A3 — Delivery Note (extra vs Excel; required before packing)
+### A3 — Delivery Note + Delivery plan (required before packing)
+
+There is **no** per-note `acknowledge_delivery_note` RPC. Notes become **acknowledged** when the Godown Manager accepts the **run sheet** they sit on (`acknowledge_delivery_run`).
 
 | Step | Actor | Action | Expected |
 |---|---|---|---|
 | A3.1 | Accounts | On verified order, **Create delivery note** (or open existing open DN) | DN draft with ordered quantities copied |
 | A3.2 | Accounts | On DN detail: **Generate** | Status **generated** |
-| A3.3 | Accounts | **Send to godown** | Status **sent** |
+| A3.3 | Accounts | **Send** (to delivery plan) | Status **sent** |
+| A3.4 | Office Manager / Accounts with schedule rights | **Delivery plan** `/delivery-plan` — place the sent note on a run for a delivery date, then **Send** the run sheet to the godown | Run status **sent**; note still **sent** until accepted |
 
-**Pass:** DN sent to fulfilling godown. Ordered qty on DN matches order lines.
+**Pass:** DN is on a sent run sheet. Ordered qty on DN matches order lines.
 
-### A4 — Godown acknowledge + Loading Preparation (blueprint Tab 3)
+### A4 — Godown accept run sheet + Loading Preparation (blueprint Tab 3)
 
 | Step | Actor | Action | Expected |
 |---|---|---|---|
-| A4.1 | Godown Manager | Login → **Delivery notes** inbox | Sent DN visible |
-| A4.2 | GM | Open DN → **Acknowledge** | Status **acknowledged** |
-| A4.3 | GM | Open order or go to `/picking/allocate/:orderId` | Allocation preview (FEFO/FIFO) |
+| A4.1 | Godown Manager | Login → **Delivery plan** (or run detail linked from the plan) | Sent run sheet for Godown-1 visible |
+| A4.2 | GM | Open run → **Accept run sheet** | Run **acknowledged**; each note on it becomes **acknowledged** |
+| A4.3 | GM | Open order or go to `/picking/allocate/:orderId` | Allocation preview (FEFO/FIFO). Allocate stays blocked until DN is acknowledged |
 | A4.4 | GM | **Confirm reservation** | Picking request: allocated / pending packer |
 | A4.5 | GM | Assign packer to Store Keeper if prompted (`Assign`) | Store Keeper can open the request |
-| A4.6 | Store Keeper | Login → **Packing** `/picking` → open request `/picking/:requestId` | Lines show reserved cases |
+| A4.6 | Store Keeper | Login → open `/picking` directly (Packing is not a sidebar item) → request `/picking/:requestId` | Lines show reserved cases |
 | A4.7 | Store Keeper | **Start** picking if required → for each line **Confirm pick** for full reserved qty → **Confirm picked quantities** | Picked = reserved |
 | A4.8 | Store Keeper | **Ready for dispatch** | Status ready for dispatch / handoff complete |
 
@@ -170,29 +174,32 @@ Record as you go:
 | Step | Actor | Action | Expected |
 |---|---|---|---|
 | A5.1 | Godown Manager | Login → **Dispatch** `/dispatch` → open ready handoff | Dispatch detail |
-| A5.2 | GM | Confirm dispatch (modal: deducts reserved cases) | Stock consumed once; status dispatched / ready to assign |
-| A5.3 | GM | Assign **vehicle** + **Delivery Person** (`testdeliveryperson@…`) | Assignee and vehicle stored |
+| A5.2 | GM | Assign **vehicle** + **Delivery Person** (`testdriver@…` or another driver-role user) | Assignee and vehicle stored before consume |
+| A5.3 | GM | Confirm dispatch (modal: deducts reserved cases) | Stock consumed once; status dispatched |
 
-**Pass:** Lot balances reduced by dispatched cases. Driver assigned.
+**Pass:** Lot balances reduced by dispatched cases. Driver assigned before confirm.
 
 ### A6 — Invoice Note + Accounts billing draft (blueprint Tabs 4–5)
 
 | Step | Actor | Action | Expected |
 |---|---|---|---|
 | A6.1 | Godown Manager | **Invoices** `/invoices` → **Prepare draft** for the posted dispatch | Invoice note **draft**; billable cases = dispatched cases |
-| A6.2 | GM | Open note → **Submit for review** | Status **submitted** |
-| A6.3 | Accounts | Login → open `/invoices/:noteId` → **Review draft** | Status **reviewed**; watermark / copy indicates **draft / not a tax invoice** |
-| A6.4 | Accounts | Optional: open preview / handover PDF | Prices resolve; tax amount stays 0; GST issue not available |
+| A6.2 | GM | Open note → **Send to driver** | Driver copy sent; cancel is blocked after send |
+| A6.3 | GM | Open note → **Submit for review** | Status **submitted** |
+| A6.4 | Accounts | Login → open `/invoices/:noteId` → **Review draft** | Status **reviewed**; watermark / copy indicates **draft / not a tax invoice** |
+| A6.5 | Accounts | Optional: open preview / handover PDF | Prices resolve; tax amount stays 0; GST issue not available |
 
-**Pass:** Billable = loaded/dispatched. Ordered still original. No statutory GST invoice issued.
+**Pass:** Billable = loaded/dispatched. Ordered still original. Driver copy sent. No statutory GST invoice issued.
 
 ### A7 — Delivery Confirmation (blueprint Tab 6)
 
 | Step | Actor | Action | Expected |
 |---|---|---|---|
-| A7.1 | Delivery Person | Login → **Delivery runs** `/delivery-runs` → open assigned dispatch | Dispatch detail for assignee |
-| A7.2 | Driver | Start delivery if shown | Status in transit (or equivalent) |
-| A7.3 | Driver | **Record proof of delivery** → recipient name + optional proof reference → **Acknowledge delivery** | Full POD; delivered = dispatched |
+| A7.1 | Delivery Person | Login → **Delivery runs** `/delivery-runs` → open assigned dispatch | Dispatch detail for assignee; driver copy shows cases only |
+| A7.2 | Driver | **Acknowledge invoice copy** | Copy acknowledged |
+| A7.3 | Driver | **Stock onboarded into the vehicle** | Onboarded timestamp stored; stock is not moved again |
+| A7.4 | Driver | **Start delivery** | Status in transit |
+| A7.5 | Driver | **Record proof of delivery** → geo-tagged store photo + shop signature → **Acknowledge delivery** | Full POD; delivered = dispatched |
 
 **Pass:** Final status delivered. Short = 0. Ordered still original. Scenario A complete.
 

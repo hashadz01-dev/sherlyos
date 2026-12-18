@@ -160,11 +160,8 @@ describe("dashboard", () => {
     ).toBeGreaterThan(0)
     expect(screen.getByText(/Inactive \/ Historical/i)).toBeInTheDocument()
     expect(
-      screen.getByText(/include inactive godown stock/i),
-    ).toBeInTheDocument()
-    expect(
-      screen.getByRole("option", { name: "Closed godown (inactive)" }),
-    ).toBeInTheDocument()
+      screen.queryByRole("combobox", { name: /^Godown$/i }),
+    ).not.toBeInTheDocument()
     expect(screen.getByRole("heading", { name: "Stock Distribution" })).toBeInTheDocument()
     expect(screen.queryByText("Orders Today")).not.toBeInTheDocument()
     expect(screen.getAllByText(/Current Snapshot/i).length).toBeGreaterThan(0)

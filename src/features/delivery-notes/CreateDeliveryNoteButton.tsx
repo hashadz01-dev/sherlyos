@@ -1,8 +1,13 @@
 import { useRef } from "react"
 import { useNavigate } from "react-router"
-import { useMutation, useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Button } from "@/components/ui/button"
-import { createDeliveryNote, deliveryNoteIdempotencyKey } from "@/lib/delivery-notes/api"
+import {
+  checkPlanOrderAvailability,
+  createDeliveryNote,
+  deliveryNoteIdempotencyKey,
+} from "@/lib/delivery-notes/api"
+import { planOrderPackSummary } from "@/lib/delivery-notes/plan-availability"
 
 /**
  * One-click "Create delivery note" for a verified order.
@@ -37,6 +42,12 @@ export function CreateDeliveryNoteButton({
     return key
   }
 
+  const packing = useQuery({
+    queryKey: ["plan-order-availability", orderId],
+    queryFn: () => checkPlanOrderAvailability(orderId),
+  })
+  const packBlock = packing.data ? planOrderPackSummary(packing.data) : null
+
   const create = useMutation({
     mutationFn: () => createDeliveryNote(orderId, keyFor(orderId)),
     onSuccess: async (detail) => {
@@ -60,10 +71,20 @@ export function CreateDeliveryNoteButton({
         type="button"
         className={className}
         onClick={() => create.mutate()}
-        disabled={create.isPending}
+        disabled={create.isPending || packing.isLoading || Boolean(packBlock)}
       >
         {create.isPending ? "Creating delivery note…" : label}
       </Button>
+      {packBlock ? (
+        <p role="alert" className="text-sm text-destructive">
+          {packBlock}
+        </p>
+      ) : null}
+      {packing.error ? (
+        <p role="alert" className="text-sm text-destructive">
+          {packing.error.message}
+        </p>
+      ) : null}
       {create.error ? (
         <p role="alert" className="text-sm text-destructive">
           {create.error.message}

@@ -6,8 +6,10 @@ export type ReceiptLineDraft = {
   documentCases: string
   countedCases: string
   damagedCases: string
-  /** INR sell rate per carton case for this receive; empty until the keeper enters it. */
-  pricePerCase: string
+  /** INR purchase cost of one billed piece for this receive. */
+  buyingPricePerPiece: string
+  /** INR sell price of one billed piece for this receive. */
+  sellingPricePerPiece: string
 }
 
 export type ReceiptDraft = {
@@ -30,6 +32,7 @@ export function emptyReceiptLine(): ReceiptLineDraft {
     documentCases: "0",
     countedCases: "0",
     damagedCases: "0",
-    pricePerCase: "",
+    buyingPricePerPiece: "",
+    sellingPricePerPiece: "",
   }
 }

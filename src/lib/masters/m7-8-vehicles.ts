@@ -6,7 +6,16 @@
 export const VEHICLE_REGISTRATION_MAX = 32
 export const VEHICLE_NORMALIZED_MAX = 20
 
-export const VEHICLE_TYPES = ["truck", "van", "two_wheeler", "other"] as const
+export const VEHICLE_TYPES = [
+  "pickup",
+  "light_commercial",
+  "medium_commercial",
+  "heavy_commercial",
+  "truck",
+  "van",
+  "two_wheeler",
+  "other",
+] as const
 
 /**
  * Insertable fleet rows need a plate and a type. Godown stays null:

@@ -248,6 +248,8 @@ const receipt = await rpc(keeper, "create_stock_receipt", {
     document_cases: 6,
     counted_cases: 5,
     damaged_cases: 2,
+    buying_price_per_piece: 4,
+    selling_price_per_piece: 5,
   }],
 })
 const receiptLineId = receipt.lines[0].id

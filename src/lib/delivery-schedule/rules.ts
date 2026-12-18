@@ -171,6 +171,22 @@ export function allocationTone(status: AllocationStatus): StatusTone {
   }
 }
 
+/** Godown Manager packs from the accepted run sheet; the button names the next packing step. */
+export function packingActionLabel(status: string | null | undefined) {
+  switch (status) {
+    case "allocated":
+      return "Start packing"
+    case "picking":
+      return "Continue packing"
+    case "picked":
+      return "Finish packing"
+    case "ready_for_dispatch":
+      return "Open packing"
+    default:
+      return "Open packing"
+  }
+}
+
 /** One row the Office Manager works from. Mirrors list_delivery_schedule. */
 export type ScheduleRowLike = {
   delivery_date: string | null

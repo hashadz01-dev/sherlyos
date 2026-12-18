@@ -32,11 +32,12 @@ Implemented sequence today (do **not** silently replace it):
 5. Godown Manager `reserve_order_allocation` (`/picking/allocate/:orderId`)
 6. Store Keeper `start_picking` / `confirm_picking_quantity` (`/picking/:requestId`)
 7. Optional short-shipment: GM confirm, Accounts `approve_short_shipment` (UI constant remains false)
-8. Godown Manager `confirm_dispatch` — **stock writer** (`/dispatch`)
-9. Godown Manager `assign_dispatch_delivery` (vehicle + driver)
+8. Office Manager / Godown Manager `assign_dispatch_delivery` (vehicle + driver)
+9. Godown Manager `confirm_dispatch` — **stock writer** (`/dispatch`)
 10. Godown Manager `prepare_invoice_note` from **posted DISPATCH** (`/invoices`)
-11. Accounts `review_invoice_note`; GST preview; statutory issuance blocked
-12. Delivery Person POD / partial / fail (`/delivery-runs`); returns via `post_delivery_return`
+11. Godown Manager `send_invoice_note_to_driver`; driver `acknowledge_driver_copy` then `confirm_stock_onboarded`
+12. Accounts `review_invoice_note`; GST preview; statutory issuance blocked
+13. Delivery Person start / POD / partial / fail (`/delivery-runs`); returns via `post_delivery_return`
 
 ### Stage-by-stage matrix
 
@@ -47,7 +48,7 @@ Implemented sequence today (do **not** silently replace it):
 | 3 Loading preparation | Store Keeper prepares FEFO/FIFO by crate | `/picking` Packing | picking: pending_allocation → allocated → picking → picked → ready_for_dispatch | `preview_order_allocation`, `reserve_order_allocation`, `assign_picking_request`, `start_picking`, `confirm_picking_quantity`, `complete_picking`, `confirm_picking_handoff` | Allocate/manage: Admin, GM. Execute: assigned Store Keeper | **Acknowledged DN required** before allocate. Dual-write required. Reserve is a hold, not a debit. | `stock_picking_events` | **GM allocates; SK executes.** Extra DN paperwork stage is not in the six-stage list. Picking is blocked on development cloud. |
 | 4 Invoice note from loaded cases | Store Keeper confirms loaded cases; billable := loaded; ordered stays | No SK invoice-note screen | Invoice notes: `draft → submitted → reviewed \| cancelled` | `prepare_invoice_note` **after** `confirm_dispatch` | `invoice_notes.prepare`: **Godown Manager** | Billable snapshot is DISPATCH consume qty (full reserved, or approved short-ship lots). `order_lines.requested_cases` is never rewritten. | `invoice_note_events` | **Store Keeper cannot prepare invoice notes.** Loaded confirmation is picking + GM dispatch, not a SK→Accounts document. Invoice is after stock consume, not after physical load confirmation alone. |
 | 5 Accounts billing | Review loaded-case pricing; GST off | `/invoices/:noteId`, `/preview`, GST preview, handover PDF | reviewed draft | `review_invoice_note`, `get_invoice_note_preview`, tax preview RPCs | `invoices.review`: Accounts, Admin | Re-resolves prices as-of dispatch; fingerprint mismatch fails closed. `tax_amount` stays 0. Watermark `DRAFT INVOICE NOTE — NOT A TAX INVOICE`. No issue/finalize/allocate RPCs. | invoice events | Matches “GST stays disabled”. Does **not** produce a legal invoice for the driver to carry. |
-| 6 Delivery confirmation | Delivered / returned / short, receiver, POD | `/delivery-runs`, `/dispatch/:id` | dispatch: dispatched → in_transit → delivered \| exception | `start_dispatch_delivery`, `acknowledge_dispatch_delivery`, `record_partial_dispatch_delivery`, `report_dispatch_delivery_exception`, `post_delivery_return` | Execute: assigned Delivery Person. Assign: GM. Return post: GM path | Full POD: delivered = dispatched. Partial/fail does not restock until `post_delivery_return`. Proof is a string reference, not a photo. | dispatch / return events | Can run **before or after** invoice-note review. BPM wants invoice in-hand before leaving; implemented invoice is independent after dispatch. |
+| 6 Delivery confirmation | Delivered / returned / short, receiver, POD | `/delivery-runs`, `/dispatch/:id` | dispatch: dispatched → in_transit → delivered \| exception | `send_invoice_note_to_driver`, `acknowledge_driver_copy`, `confirm_stock_onboarded`, `start_dispatch_delivery`, `acknowledge_dispatch_delivery`, `record_partial_dispatch_delivery`, `report_dispatch_delivery_exception`, `post_delivery_return` | Execute: assigned Delivery Person. Assign: GM. Return post: GM path | Start requires a sent and acknowledged driver copy plus stock onboarded. Full POD: delivered = dispatched. Partial/fail does not restock until `post_delivery_return`. Proof is geo-tagged photo + shop signature. | dispatch / return events | Driver copy is sent before start. Accounts review can still happen after dispatch. Historical in-transit runs keep the old start path. |
 
 Admin: `operations.monitor` plus opening-stock, employees, locations. Admin is **not** a capture/verify actor.
 
@@ -62,7 +63,7 @@ Do **not** patch these without owner approval. Stock and financial writers stay 
 3. **Allocator vs loader.** Six-stage gives Store Keeper loading preparation. Implemented GM allocate + SK execute. Proposed: keep split; UAT script uses both roles.
 4. **Billable quantity source.** Six-stage: SK confirms loaded cases, then Accounts bills. Implemented: GM `confirm_dispatch` consume, then GM `prepare_invoice_note` from DISPATCH. Changing the snapshot to `picked_cases` before consume would bill goods still in the crate. **Do not change.**
 5. **Short load (Scenario B).** Ordered 12 / load 11 is the short-shipment workflow (`order_shipments`, backorder). `SHORT_SHIPMENT_OPERATIONAL` stays false, so the UI must not claim live warehouse short-shipment. RPCs exist. Dispatch of a shortage without an approved shipment still fails closed.
-6. **Invoice-in-hand before transit.** Not enforced. Driver can start delivery with no reviewed invoice note.
+6. **Invoice-in-hand before transit.** Enforced for new dispatches: Godown Manager sends the driver copy, the driver acknowledges it, and stock onboarded is confirmed before start. Accounts review is still independent. Runs already in transit keep the previous start path.
 7. **Partial delivery vs invoice.** Invoice-at-load bills van contents. Returns create internal credit-adjustment previews, not GST credit notes.
 
 ---

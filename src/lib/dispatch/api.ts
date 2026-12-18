@@ -88,6 +88,7 @@ export type AssignableVehicle = {
   vehicle_type: string
   capacity_cases?: number | null
   capacity_kg?: number | string | null
+  capacity_status?: string | null
   in_use: boolean
 }
 
@@ -116,6 +117,9 @@ export type DispatchQueueRow = {
   assigned_to?: string | null
   assigned_to_name?: string | null
   created_at: string
+  driver_copy_sent_at?: string | null
+  driver_copy_acknowledged_at?: string | null
+  stock_onboarded_at?: string | null
 }
 
 export type DispatchPreview = {
@@ -197,6 +201,8 @@ export type DispatchDetail = {
   assigned_to_name: string | null
   /** Active crew on the dispatch (primary first). */
   active_assignees?: { id: string; full_name: string }[]
+  /** Helpers planned on the route-day. Delivery execution stays with the driver. */
+  helpers?: { id: string; full_name: string }[]
   assigned_at: string | null
   vehicle_id?: string | null
   vehicle_registration?: string | null
@@ -211,6 +217,25 @@ export type DispatchDetail = {
   recipient_name: string | null
   acknowledgement_notes: string | null
   acknowledged_at: string | null
+  invoice_note_id?: string | null
+  invoice_note_number?: string | null
+  invoice_note_status?: string | null
+  driver_copy_sent_at?: string | null
+  driver_copy_acknowledged_at?: string | null
+  stock_onboarded_at?: string | null
+  driver_copy?: {
+    note_number: string
+    shop_name: string | null
+    shop_address: string | null
+    dispatch_number: string
+    lines: {
+      product_sku: string
+      product_name: string
+      shipped_cases: number
+      billing_unit: string
+      billed_quantity: number | string
+    }[]
+  } | null
   cancelled_at: string | null
   cancellation_reason: string | null
   created_by: string
@@ -315,6 +340,22 @@ export function assignDispatchDelivery(input: {
     idempotency_key: input.idempotency_key,
     target_vehicle: input.target_vehicle ?? null,
   })
+}
+
+export function acknowledgeDriverCopy(input: {
+  target_dispatch: string
+  expected_version: number
+  idempotency_key: string
+}) {
+  return dispatchRpc<DispatchDetail>("acknowledge_driver_copy", input)
+}
+
+export function confirmStockOnboarded(input: {
+  target_dispatch: string
+  expected_version: number
+  idempotency_key: string
+}) {
+  return dispatchRpc<DispatchDetail>("confirm_stock_onboarded", input)
 }
 
 export function startDispatchDelivery(input: {
@@ -438,6 +479,13 @@ export function listAssignableVehicles(targetBranch: string) {
   return dispatchRpc<AssignableVehicle[]>("list_assignable_vehicles", {
     target_branch: targetBranch,
   }).then((rows) => asList<AssignableVehicle>(rows))
+}
+
+/** Active fleet for Delivery plan, including max kg, even when the day has no notes yet. */
+export function listPlanVehicles() {
+  return dispatchRpc<AssignableVehicle[]>("list_plan_vehicles", {}).then((rows) =>
+    asList<AssignableVehicle>(rows),
+  )
 }
 
 /**

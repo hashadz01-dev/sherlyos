@@ -236,7 +236,18 @@ export function ReceiptForm({
                   <SelectField
                     label="Product"
                     value={line.productId}
-                    onChange={(event) => updateLine(line.key, { productId: event.target.value })}
+                    onChange={(event) => {
+                      const productId = event.target.value
+                      const product = products.find((row) => row.id === productId)
+                      const catalogSell = formatPiecePriceInput(
+                        product?.current_selling_price_per_piece,
+                      )
+                      updateLine(line.key, {
+                        productId,
+                        // Prefill the current default piece sell rate; keepers can still edit it.
+                        sellingPricePerPiece: catalogSell || line.sellingPricePerPiece,
+                      })
+                    }}
                   >
                     <option value="">Choose a product</option>
                     {products.map((product) => (
@@ -290,11 +301,32 @@ export function ReceiptForm({
                     onChange={(event) => updateLine(line.key, { damagedCases: event.target.value })}
                   />
                   <TextField
-                    label="Price per case (INR)"
+                    label="Buying price per piece (INR)"
                     inputMode="decimal"
-                    value={line.pricePerCase}
-                    onChange={(event) => updateLine(line.key, { pricePerCase: event.target.value })}
+                    value={line.buyingPricePerPiece}
+                    onChange={(event) =>
+                      updateLine(line.key, { buyingPricePerPiece: event.target.value })
+                    }
                   />
+                  <TextField
+                    label="Selling price per piece (INR)"
+                    inputMode="decimal"
+                    value={line.sellingPricePerPiece}
+                    onChange={(event) =>
+                      updateLine(line.key, { sellingPricePerPiece: event.target.value })
+                    }
+                  />
+                  {(() => {
+                    const product = products.find((row) => row.id === line.productId)
+                    const pack = Number(product?.billed_units_per_case)
+                    if (!product || !Number.isFinite(pack) || pack <= 0) return null
+                    return (
+                      <p className="text-xs font-normal text-muted-foreground md:col-span-2">
+                        {pack} {product.billing_unit || "pieces"} per case. Buying and selling
+                        prices are recorded per piece at receive time.
+                      </p>
+                    )
+                  })()}
                   {/* Match SelectField/TextField label + control rhythm so the read-only cell aligns. */}
                   <div className="grid gap-2 text-sm font-medium leading-none">
                     Accepted cases
@@ -343,6 +375,14 @@ export function ReceiptForm({
       ) : null}
     </form>
   )
+}
+
+/** Catalog amounts may arrive with 4 decimals; receiving stores 2. */
+function formatPiecePriceInput(value: number | string | null | undefined) {
+  if (value == null || value === "") return ""
+  const amount = Number(value)
+  if (!Number.isFinite(amount) || amount <= 0) return ""
+  return amount.toFixed(2)
 }
 
 function SelectField({

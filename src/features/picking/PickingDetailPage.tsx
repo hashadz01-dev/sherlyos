@@ -62,6 +62,10 @@ export function PickingDetailPage() {
 
   // The Godown Manager packs his own run sheets: no packer has to be assigned first.
   const canPerformPacking = can("picking.execute")
+  // Packing is off the sidebar. Godown Managers return to the run sheet they packed from.
+  const packingBack = can("delivery_runs.receive")
+    ? { to: "/delivery-plan", label: "Back to delivery plan" }
+    : { to: "/picking", label: "Back to queue" }
 
   async function refresh() {
     await queryClient.invalidateQueries({ queryKey: pickingKeys.detail(requestId) })
@@ -197,7 +201,7 @@ export function PickingDetailPage() {
         description={request ? `Order ${request.order_number}` : "Warehouse packing task"}
         action={
           <Button asChild variant="outline">
-            <Link to="/picking">Back to queue</Link>
+            <Link to={packingBack.to}>{packingBack.label}</Link>
           </Button>
         }
       />

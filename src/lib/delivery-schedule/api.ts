@@ -18,6 +18,9 @@ export const deliveryScheduleKeys = {
   suggestion: (noteId: string) => ["delivery-schedule-suggestion", noteId] as const,
   routePeople: ["route-delivery-persons"] as const,
   persons: ["delivery-persons"] as const,
+  helpers: ["plan-helpers"] as const,
+  vehicles: ["plan-vehicles"] as const,
+  crew: (date: string) => ["route-day-crew", date] as const,
 }
 
 /** A sent delivery note waiting with the Office Manager, scheduled or not. */
@@ -190,6 +193,60 @@ export type DeliveryPersonOption = { id: string; full_name: string }
 export function listDeliveryPersons() {
   return callRpc<DeliveryPersonOption[] | null>("list_delivery_persons", {}).then((rows) =>
     asList<DeliveryPersonOption>(rows),
+  )
+}
+
+export type PlanHelperOption = { id: string; full_name: string }
+
+export type RouteDayCrewHelper = { id: string; full_name: string }
+
+/** Saved vehicle, driver, and helpers for one route on one delivery date. */
+export type RouteDayCrewRow = {
+  route_id: string
+  vehicle_id: string | null
+  vehicle_label: string | null
+  capacity_kg: number | string | null
+  capacity_status?: string | null
+  driver_id: string | null
+  driver_name: string | null
+  helpers: RouteDayCrewHelper[]
+}
+
+export function listPlanHelpers() {
+  return callRpc<PlanHelperOption[] | null>("list_plan_helpers", {}).then((rows) =>
+    asList<PlanHelperOption>(rows),
+  )
+}
+
+export function listRouteDayCrew(targetDate: string) {
+  return callRpc<RouteDayCrewRow[] | null>("list_route_day_crew", {
+    target_date: targetDate,
+  }).then((rows) =>
+    asList<RouteDayCrewRow>(rows).map((row) => ({
+      ...row,
+      helpers: asList<RouteDayCrewHelper>(row.helpers),
+    })),
+  )
+}
+
+export function setRouteDayCrew(input: {
+  deliveryDate: string
+  routeId: string
+  vehicleId: string | null
+  driverId: string | null
+  helperIds: string[]
+}) {
+  return callRpc<RouteDayCrewRow[] | null>("set_route_day_crew", {
+    target_date: input.deliveryDate,
+    target_route: input.routeId,
+    target_vehicle: input.vehicleId,
+    target_driver: input.driverId,
+    helper_ids: input.helperIds,
+  }).then((rows) =>
+    asList<RouteDayCrewRow>(rows).map((row) => ({
+      ...row,
+      helpers: asList<RouteDayCrewHelper>(row.helpers),
+    })),
   )
 }
 

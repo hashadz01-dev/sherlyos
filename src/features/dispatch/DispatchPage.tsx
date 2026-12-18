@@ -53,7 +53,7 @@ export function DispatchPage() {
     <section className="min-w-0">
       <PageHeader
         title="Dispatch"
-        description="Office Manager assigns delivery personnel and vehicle by load weight. Godown Manager then confirms dispatch to consume stock."
+        description="Driver, helpers, and vehicle come from the delivery plan. Godown Manager then confirms dispatch to consume stock."
       />
       {queue.isLoading ? <LoadingBlock label="Loading dispatch queue" /> : null}
       {queue.error ? (

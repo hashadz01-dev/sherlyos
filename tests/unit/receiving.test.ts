@@ -41,7 +41,8 @@ function receipt(lines: Array<Record<string, string>>) {
       documentCases: "1",
       countedCases: "1",
       damagedCases: "0",
-      pricePerCase: "120.50",
+      buyingPricePerPiece: "80.00",
+      sellingPricePerPiece: "120.50",
       ...line,
     })),
   }
@@ -172,25 +173,31 @@ describe("receiving form", () => {
     ).toBe(false)
   })
 
-  it("requires a positive price per case with at most two decimals", () => {
-    expect(receiptFormSchema.safeParse(receipt([{ pricePerCase: "" }])).success).toBe(false)
-    expect(receiptFormSchema.safeParse(receipt([{ pricePerCase: "0" }])).success).toBe(false)
-    expect(receiptFormSchema.safeParse(receipt([{ pricePerCase: "12.345" }])).success).toBe(false)
-    expect(receiptFormSchema.safeParse(receipt([{ pricePerCase: "99.99" }])).success).toBe(true)
+  it("requires positive buying and selling prices per piece with at most two decimals", () => {
+    expect(receiptFormSchema.safeParse(receipt([{ buyingPricePerPiece: "" }])).success).toBe(false)
+    expect(receiptFormSchema.safeParse(receipt([{ sellingPricePerPiece: "0" }])).success).toBe(false)
+    expect(receiptFormSchema.safeParse(receipt([{ buyingPricePerPiece: "12.345" }])).success).toBe(
+      false,
+    )
+    expect(
+      receiptFormSchema.safeParse(
+        receipt([{ buyingPricePerPiece: "80.00", sellingPricePerPiece: "99.99" }]),
+      ).success,
+    ).toBe(true)
   })
 
-  it("accepts comma-grouped price amounts and stores them without commas", () => {
-    const western = receiptFormSchema.safeParse(receipt([{ pricePerCase: "6,500" }]))
+  it("accepts comma-grouped piece prices and stores them without commas", () => {
+    const western = receiptFormSchema.safeParse(receipt([{ sellingPricePerPiece: "6,500" }]))
     expect(western.success).toBe(true)
-    if (western.success) expect(western.data.lines[0]?.pricePerCase).toBe("6500")
+    if (western.success) expect(western.data.lines[0]?.sellingPricePerPiece).toBe("6500")
 
-    const indian = receiptFormSchema.safeParse(receipt([{ pricePerCase: "1,50,000.50" }]))
+    const indian = receiptFormSchema.safeParse(receipt([{ buyingPricePerPiece: "1,50,000.50" }]))
     expect(indian.success).toBe(true)
-    if (indian.success) expect(indian.data.lines[0]?.pricePerCase).toBe("150000.50")
+    if (indian.success) expect(indian.data.lines[0]?.buyingPricePerPiece).toBe("150000.50")
 
-    const grouped = receiptFormSchema.safeParse(receipt([{ pricePerCase: "10,500.00" }]))
+    const grouped = receiptFormSchema.safeParse(receipt([{ sellingPricePerPiece: "10,500.00" }]))
     expect(grouped.success).toBe(true)
-    if (grouped.success) expect(grouped.data.lines[0]?.pricePerCase).toBe("10500.00")
+    if (grouped.success) expect(grouped.data.lines[0]?.sellingPricePerPiece).toBe("10500.00")
   })
 })
 

@@ -211,7 +211,7 @@ export function DispatchPreparePage() {
     <section className="min-w-0">
       <PageHeader
         title={data ? `Dispatch ${data.order_number}` : "Dispatch"}
-        description="Office Manager assigns delivery personnel and vehicle by load weight and shop route. Godown Manager confirms handover — inventory deducts only then."
+        description="Dispatch uses the driver, helpers, and vehicle already assigned on the delivery plan. Godown Manager confirms handover — inventory deducts only then."
         action={
           <Button asChild variant="outline">
             <Link to="/dispatch">Back</Link>
@@ -270,6 +270,14 @@ export function DispatchPreparePage() {
             <div>
               <dt className="text-slate-500">Assigned to</dt>
               <dd>{document?.assigned_to_name ?? "Unassigned"}</dd>
+            </div>
+            <div>
+              <dt className="text-slate-500">Helpers</dt>
+              <dd>
+                {(document?.helpers ?? []).length > 0
+                  ? (document?.helpers ?? []).map((helper) => helper.full_name).join(", ")
+                  : "None"}
+              </dd>
             </div>
             <div>
               <dt className="text-slate-500">Vehicle</dt>
@@ -379,8 +387,8 @@ export function DispatchPreparePage() {
 
           {document?.status === "preparing" && !assignmentReady && canManage && !canAssign ? (
             <p role="status" className="text-sm text-slate-600">
-              Waiting for Office Manager to assign delivery personnel and a vehicle before you can
-              confirm dispatch.
+              Waiting for the delivery plan to have a driver and vehicle before you can confirm
+              dispatch.
             </p>
           ) : null}
           {document?.status === "preparing" && !assignmentReady && canAssign ? (

@@ -39,6 +39,9 @@ export const dispatchEventLabel: Record<string, string> = {
   cancelled: "Dispatch cancelled",
   dispatched: "Stock consumed",
   assigned: "Delivery assigned",
+  driver_copy_sent: "Invoice copy sent to driver",
+  driver_copy_acknowledged: "Driver acknowledged invoice copy",
+  stock_onboarded: "Stock onboarded into the vehicle",
   in_transit: "Out for delivery",
   delivered: "Delivery acknowledged",
   exception_recorded: "Delivery exception",
@@ -82,26 +85,14 @@ export const deliveryReturnEventLabel: Record<string, string> = {
 }
 
 export const vehicleTypeLabel: Record<string, string> = {
+  pickup: "Pickup",
+  light_commercial: "Light Commercial Vehicle",
+  medium_commercial: "Medium Commercial Vehicle",
+  heavy_commercial: "Heavy Commercial Vehicle",
   truck: "Truck",
   van: "Van",
   two_wheeler: "Two-wheeler",
-  other: "Other",
-}
-
-/**
- * Placeholder payload kg by vehicle model/type until real rated capacity is entered.
- * Keep in sync with app_private.dummy_vehicle_capacity_kg.
- */
-export const dummyVehicleCapacityKg: Record<string, number> = {
-  truck: 3000,
-  van: 800,
-  two_wheeler: 50,
-  other: 500,
-}
-
-export function dummyCapacityKgForVehicleType(vehicleType: string | null | undefined) {
-  const key = (vehicleType ?? "").trim().toLowerCase()
-  return dummyVehicleCapacityKg[key] ?? dummyVehicleCapacityKg.other
+  other: "Other Goods Carrier",
 }
 
 export const DISPATCH_ASSIGNEE_EMPTY_MESSAGE =
@@ -122,7 +113,7 @@ export function dispatchDetailBackLink(input: {
   return { to: "/dispatch", label: "Back to dispatch" }
 }
 
-/** Queue CTA: GM prepares/confirms; Office Manager assigns crew + vehicle. */
+/** Queue CTA: GM prepares/confirms after the delivery-plan crew is on the dispatch. */
 export function dispatchQueueActionLabel(input: {
   kind: "handoff" | "dispatch"
   status: DispatchRequestStatus
@@ -165,13 +156,60 @@ export function canReassignDelivery(
   return canAssignDeliveryBeforeConfirm(status, stockConsumed)
 }
 
-/** Start requires a posted dispatch plus an assigned driver and vehicle. */
+/** Start requires a posted dispatch, assigned crew, acknowledged invoice copy, and onboarded stock. */
 export function canStartDelivery(input: {
   status: DispatchRequestStatus
   assignedTo: string | null
   vehicleId: string | null
+  driverCopyAcknowledgedAt?: string | null
+  stockOnboardedAt?: string | null
 }) {
-  return input.status === "dispatched" && Boolean(input.assignedTo) && Boolean(input.vehicleId)
+  return (
+    input.status === "dispatched" &&
+    Boolean(input.assignedTo) &&
+    Boolean(input.vehicleId) &&
+    Boolean(input.driverCopyAcknowledgedAt) &&
+    Boolean(input.stockOnboardedAt)
+  )
+}
+
+export type DriverHandoverStep =
+  | "waiting_send"
+  | "acknowledge"
+  | "onboard"
+  | "start"
+  | "continue"
+
+/** Next driver action before the existing start / POD path. */
+export function driverHandoverStep(input: {
+  status: DispatchRequestStatus
+  driverCopySentAt?: string | null
+  driverCopyAcknowledgedAt?: string | null
+  stockOnboardedAt?: string | null
+}): DriverHandoverStep | null {
+  if (input.status === "in_transit") return "continue"
+  if (input.status !== "dispatched") return null
+  if (!input.driverCopySentAt) return "waiting_send"
+  if (!input.driverCopyAcknowledgedAt) return "acknowledge"
+  if (!input.stockOnboardedAt) return "onboard"
+  return "start"
+}
+
+export function driverHandoverStepLabel(step: DriverHandoverStep | null) {
+  switch (step) {
+    case "waiting_send":
+      return "Waiting for invoice copy"
+    case "acknowledge":
+      return "Acknowledge invoice copy"
+    case "onboard":
+      return "Stock onboarded into the vehicle"
+    case "start":
+      return "Start delivery"
+    case "continue":
+      return "Continue delivery"
+    default:
+      return null
+  }
 }
 
 export function isStaleDispatchVersion(error: { message: string; code?: string }) {

@@ -101,7 +101,12 @@ function stopOrphanViteDevServers() {
   }
 }
 
-stopOrphanViteDevServers()
+// Only when starting the dev server. `vite build` must not kill a running `npm run dev`.
+const viteCliArgs = process.argv.slice(2)
+const viteSubcommand = viteCliArgs.find((arg) => !arg.startsWith("-"))
+if (!viteSubcommand || viteSubcommand === "serve") {
+  stopOrphanViteDevServers()
+}
 
 /** Top-level folders excluded from every mirror (absolute — not bare names). */
 function mirrorExcludeArgs(projectRoot) {

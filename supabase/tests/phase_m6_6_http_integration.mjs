@@ -247,6 +247,8 @@ function line(product, counted, damaged = 0) {
     document_cases: counted,
     counted_cases: counted,
     damaged_cases: damaged,
+    buying_price_per_piece: 4,
+    selling_price_per_piece: 5,
   }
 }
 

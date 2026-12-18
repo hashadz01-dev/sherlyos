@@ -9,10 +9,12 @@ import { useDocumentTitle } from "@/hooks/use-document-title"
 import { useAccess } from "@/lib/access/use-access"
 import { hasCompanyWideGodownAccess, loadOwnAssignedBranchIds } from "@/lib/access/godown-scope"
 import {
+  checkPlanOrderAvailability,
   createDeliveryNote,
   deliveryNoteIdempotencyKey,
   listVerifiedOrdersWithoutDn,
 } from "@/lib/delivery-notes/api"
+import { planOrderPackSummary } from "@/lib/delivery-notes/plan-availability"
 import {
   canIssueDeliveryNoteForOrder,
   describeDeliveryNoteFormBlock,
@@ -60,6 +62,12 @@ export function NewDeliveryNotePage() {
     queryFn: () => getOrder(orderId),
     enabled: orderId !== "" && canIssue,
   })
+  const packing = useQuery({
+    queryKey: ["plan-order-availability", orderId],
+    queryFn: () => checkPlanOrderAvailability(orderId),
+    enabled: orderId !== "" && canIssue,
+  })
+  const packBlock = packing.data ? planOrderPackSummary(packing.data) : null
 
   const shopName = useMemo(
     () => new Map((shops.data ?? []).map((shop) => [shop.id, shop.name])),
@@ -152,6 +160,8 @@ export function NewDeliveryNotePage() {
     detailsReady &&
     !create.isPending &&
     !orderDetail.isLoading &&
+    !packing.isLoading &&
+    !packBlock &&
     (listedInHandoverQueue || companyWideGodownAccess || !assignments.isLoading)
 
   return (
@@ -214,6 +224,12 @@ export function NewDeliveryNotePage() {
         {block && !hasActiveDeliveryNote ? (
           <p role="alert" className="text-sm text-destructive">
             {block}
+          </p>
+        ) : null}
+
+        {packBlock ? (
+          <p role="alert" className="text-sm text-destructive">
+            {packBlock}
           </p>
         ) : null}
 

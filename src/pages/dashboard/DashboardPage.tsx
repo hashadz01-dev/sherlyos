@@ -13,7 +13,7 @@ import { InventoryAvailability } from "@/features/dashboard/InventoryAvailabilit
 import { InventoryDistributionChart } from "@/features/dashboard/InventoryDistributionChart"
 import { OperationsModuleGrid } from "@/features/dashboard/OperationsModuleGrid"
 import { OrderPipeline } from "@/features/dashboard/OrderPipeline"
-import { useReportBranchFilter } from "@/features/reports/use-report-branch-filter"
+import { useStockLocations } from "@/features/inventory/location-options"
 import { useAuth } from "@/hooks/use-auth"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { useAccess } from "@/lib/access/use-access"
@@ -42,30 +42,28 @@ export function DashboardPage() {
   )
   const access = useAccess()
   const { session } = useAuth()
-  const { branchId, setBranchId, branches } = useReportBranchFilter()
+  // Chart labels still need the authorized godown list; the overview itself is unfiltered.
+  const branches = useStockLocations().branches.data ?? []
 
   const canReport = canAny(access, operationsReportPermissions)
   const canDamage = access.can("damage.read")
 
   const dashboard = useQuery({
-    queryKey: reportKeys.dashboard(session?.user.id, branchId),
-    queryFn: () => getOperationsDashboard(branchId || null),
+    // Empty branch key matches report pages: unfiltered authorized snapshot.
+    queryKey: reportKeys.dashboard(session?.user.id, ""),
+    queryFn: () => getOperationsDashboard(null),
     enabled: canReport,
   })
 
   const damage = useQuery({
-    queryKey: reportKeys.damageDashboard(session?.user.id, branchId),
-    queryFn: () => getDamageDashboard(branchId || null),
+    queryKey: reportKeys.damageDashboard(session?.user.id, ""),
+    queryFn: () => getDamageDashboard(null),
     enabled: canDamage,
   })
 
   function refresh() {
     void dashboard.refetch()
     if (canDamage) void damage.refetch()
-  }
-
-  function clearFilters() {
-    setBranchId("")
   }
 
   return (
@@ -77,10 +75,6 @@ export function DashboardPage() {
         refreshing={dashboard.isFetching || damage.isFetching}
         onRefresh={refresh}
         showFilters={canReport || canDamage}
-        branchId={branchId}
-        onBranch={setBranchId}
-        branches={branches}
-        onClear={clearFilters}
         cutoverOff={Boolean(
           dashboard.data && !dashboard.data.cutover.dual_write_enabled,
         )}
@@ -115,8 +109,6 @@ export function DashboardPage() {
         <DashboardBody
           data={dashboard.data}
           branches={branches}
-          branchId={branchId}
-          onSelectBranch={setBranchId}
           damage={damage.data ?? null}
           damageError={damage.error?.message ?? null}
           onRetryDamage={() => void damage.refetch()}
@@ -152,8 +144,6 @@ export function DashboardPage() {
 function DashboardBody({
   data,
   branches,
-  branchId,
-  onSelectBranch,
   damage,
   damageError,
   onRetryDamage,
@@ -161,8 +151,6 @@ function DashboardBody({
 }: {
   data: OperationsDashboard
   branches: { id: string; name: string; code?: string; is_active: boolean }[]
-  branchId: string
-  onSelectBranch: (branchId: string) => void
   damage: import("@/lib/damage/api").DamageDashboard | null
   damageError: string | null
   onRetryDamage: () => void
@@ -196,12 +184,7 @@ function DashboardBody({
             <AttentionQueue items={attention} />
           </div>
           <div className="xl:col-span-5">
-            <InventoryDistributionChart
-              rows={stockRows}
-              branches={branches}
-              selectedBranchId={branchId}
-              onSelectBranch={onSelectBranch}
-            />
+            <InventoryDistributionChart rows={stockRows} branches={branches} />
           </div>
           <div className="xl:col-span-3">
             <InventoryAvailability

@@ -72,6 +72,20 @@ export function invoiceAwaitingQueueCopy(canPrepare: boolean) {
  * Awaiting dispatches have no invoice-note status yet. Draft / Submitted /
  * Reviewed / Cancelled must not keep listing SO rows that are only waiting.
  */
+/**
+ * Stable send key for one invoice note. The ledger rejects keys longer than 80
+ * characters, so the note id is not combined with a second UUID.
+ */
+export function driverCopyIdempotencyKey(noteId: string) {
+  return `driver-copy-${noteId}`
+}
+
+/** Operator text when a confirmed dispatch cannot be drafted without a catalog price. */
+export function missingSellingPriceMessage(products: string[] | null | undefined) {
+  if (!products || products.length === 0) return null
+  return `Selling price is missing for ${products.join(", ")}. Accounts must add the piece price before Prepare draft.`
+}
+
 export function shouldShowInvoiceAwaitingQueue(statusFilter: string) {
   return statusFilter === "all"
 }

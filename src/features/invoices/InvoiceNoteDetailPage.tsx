@@ -20,9 +20,11 @@ import {
   invoiceKeys,
   prepareCreditAdjustment,
   reviewInvoiceNote,
+  sendInvoiceNoteToDriver,
   submitInvoiceNote,
 } from "@/lib/invoices/api"
 import {
+  driverCopyIdempotencyKey,
   invoiceNoteStatusLabel,
   invoiceNoteStatusTone,
 } from "@/lib/invoices/rules"
@@ -122,6 +124,16 @@ export function InvoiceNoteDetailPage() {
     },
     onError: (error: Error) => setActionError(error.message),
   })
+  const sendDriver = useMutation({
+    mutationFn: () =>
+      sendInvoiceNoteToDriver(noteId, driverCopyIdempotencyKey(noteId)),
+    onSuccess: async () => {
+      notify.success("Invoice copy sent to the driver.")
+      setActionError(null)
+      await refresh()
+    },
+    onError: (error: Error) => setActionError(error.message),
+  })
   const prepareCredit = useMutation({
     mutationFn: (candidate: { return_id: string; version?: number }) =>
       prepareCreditAdjustment({
@@ -138,11 +150,18 @@ export function InvoiceNoteDetailPage() {
     onError: (error: Error) => setActionError(error.message),
   })
 
+  const canSendDriver =
+    can("invoice_notes.prepare") &&
+    note != null &&
+    note.status !== "cancelled" &&
+    note.dispatch_status === "dispatched" &&
+    !note.driver_copy_sent_at
   const canSubmit = can("invoice_notes.prepare") && note?.status === "draft"
   const canReview = can("invoices.review") && note?.status === "submitted"
   const canCancel =
     note != null &&
     note.status !== "cancelled" &&
+    !note.driver_copy_sent_at &&
     ((can("invoice_notes.prepare") && (note.status === "draft" || note.status === "submitted")) ||
       (can("invoices.review") && (note.status === "submitted" || note.status === "reviewed")))
   const canPrepareCredit = can("invoices.review") && note?.status === "reviewed"
@@ -205,6 +224,15 @@ export function InvoiceNoteDetailPage() {
                 {invoiceNoteStatusLabel[note.status]}
               </StatusBadge>
               <div className="flex flex-wrap gap-2">
+                {canSendDriver ? (
+                  <Button
+                    type="button"
+                    onClick={() => sendDriver.mutate()}
+                    disabled={sendDriver.isPending}
+                  >
+                    {sendDriver.isPending ? "Sending" : "Send to driver"}
+                  </Button>
+                ) : null}
                 {canSubmit ? (
                   <Button type="button" onClick={() => submit.mutate()} disabled={submit.isPending}>
                     Submit for review
@@ -256,6 +284,9 @@ export function InvoiceNoteDetailPage() {
               { label: "Invoice note generated", at: note.created_at },
               { label: "Submitted for review", at: note.submitted_at },
               { label: "Reviewed", at: note.reviewed_at },
+              { label: "Sent to driver", at: note.driver_copy_sent_at ?? null },
+              { label: "Driver acknowledged", at: note.driver_copy_acknowledged_at ?? null },
+              { label: "Stock onboarded", at: note.stock_onboarded_at ?? null },
             ]}
           />
 

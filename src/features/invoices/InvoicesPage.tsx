@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { Link } from "react-router"
+import { Link, useNavigate } from "react-router"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { EmptyState } from "@/components/shared/EmptyState"
 import { LoadingBlock } from "@/components/shared/LoadingState"
@@ -24,6 +24,7 @@ import {
   invoiceNoteStatusTone,
   invoiceNoteStatuses,
   invoiceNotesEmptyCopy,
+  missingSellingPriceMessage,
   shouldShowInvoiceAwaitingQueue,
 } from "@/lib/invoices/rules"
 import { matchesSearch } from "@/lib/masters/filters"
@@ -32,6 +33,7 @@ import { notify } from "@/lib/utilities/notify"
 export function InvoicesPage() {
   useDocumentTitle("Invoice notes")
   const { can } = useAccess()
+  const navigate = useNavigate()
   const queryClient = useQueryClient()
   const canPrepare = can("invoice_notes.prepare")
   const awaitingCopy = invoiceAwaitingQueueCopy(canPrepare)
@@ -60,6 +62,8 @@ export function InvoicesPage() {
       notify.success(`Draft ${note.note_number} prepared. This is not a tax invoice.`)
       await queryClient.invalidateQueries({ queryKey: ["invoice-notes"] })
       await queryClient.invalidateQueries({ queryKey: invoiceKeys.eligible })
+      // Godown Manager sends the driver copy from the note, so open it immediately.
+      navigate(`/invoices/${note.id}`)
     },
     onError: (error: Error) => notify.error(error.message),
   })
@@ -134,15 +138,22 @@ export function InvoicesPage() {
                   key={row.dispatch_id}
                   className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between"
                 >
-                  <Link
-                    to={`/orders/${row.order_id}`}
-                    className="text-sm"
-                  >
-                    <span className="font-medium">{row.order_number}</span>
-                    <span className="text-muted-foreground">
-                      {` · ${row.dispatch_number} · ${row.shop_name}`}
-                    </span>
-                  </Link>
+                  <div className="min-w-0">
+                    <Link
+                      to={`/orders/${row.order_id}`}
+                      className="text-sm"
+                    >
+                      <span className="font-medium">{row.order_number}</span>
+                      <span className="text-muted-foreground">
+                        {` · ${row.dispatch_number} · ${row.shop_name}`}
+                      </span>
+                    </Link>
+                    {missingSellingPriceMessage(row.missing_selling_prices) ? (
+                      <p role="status" className="mt-1 text-sm text-destructive">
+                        {missingSellingPriceMessage(row.missing_selling_prices)}
+                      </p>
+                    ) : null}
+                  </div>
                   <span className="flex items-center gap-2">
                     <StatusBadge tone="info">
                       {invoiceEligibleDispatchStatusLabel[row.status] ?? row.status}
@@ -151,7 +162,10 @@ export function InvoicesPage() {
                       <Button
                         type="button"
                         onClick={() => prepare.mutate(row.dispatch_id)}
-                        disabled={prepare.isPending}
+                        disabled={
+                          prepare.isPending ||
+                          (row.missing_selling_prices?.length ?? 0) > 0
+                        }
                       >
                         Prepare draft
                       </Button>

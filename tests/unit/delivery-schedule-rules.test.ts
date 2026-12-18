@@ -17,6 +17,7 @@ import {
   isSunday,
   nextWeekdayOnOrAfter,
   notesWaitingForRunSheet,
+  packingActionLabel,
   planningBeakerWeek,
   calendarWeekContaining,
   cutoffUrgency,
@@ -148,6 +149,12 @@ describe("labels", () => {
     expect(runStatusLabel("draft")).toBe("Not sent yet")
     expect(runStatusLabel("sent")).toBe("With Godown Manager")
     expect(allocationLabel("blocked")).toBe("Needs attention")
+  })
+
+  it("names the next packing step on an accepted run sheet", () => {
+    expect(packingActionLabel("allocated")).toBe("Start packing")
+    expect(packingActionLabel("picking")).toBe("Continue packing")
+    expect(packingActionLabel("picked")).toBe("Finish packing")
   })
 })
 

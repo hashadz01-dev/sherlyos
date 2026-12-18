@@ -12,6 +12,9 @@ import {
   clearOrderVoiceNote,
   createOrder,
   getOrder,
+  loadOrderProductCompanies,
+  loadOrderRoutes,
+  loadOrderShopRouteMemberships,
   loadOrderShops,
   setOrder,
   uploadOrderVoiceNote,
@@ -38,6 +41,15 @@ export function NewOrderPage() {
   const { can } = useAccess()
   const simplified = can("orders.capture") && !can("orders.verify")
   const shops = useQuery({ queryKey: ["order-shops"], queryFn: loadOrderShops })
+  const routes = useQuery({ queryKey: ["order-routes"], queryFn: loadOrderRoutes })
+  const memberships = useQuery({
+    queryKey: ["order-shop-route-memberships"],
+    queryFn: loadOrderShopRouteMemberships,
+  })
+  const companies = useQuery({
+    queryKey: ["order-product-companies"],
+    queryFn: loadOrderProductCompanies,
+  })
   const create = useMutation({
     mutationFn: async (values: OrderFormValues) => {
       const created = await createOrder({
@@ -60,14 +72,20 @@ export function NewOrderPage() {
     return null
   }
 
+  const catalogLoading =
+    shops.isLoading || routes.isLoading || memberships.isLoading || companies.isLoading
+  const catalogError =
+    shops.error ?? routes.error ?? memberships.error ?? companies.error
+  const catalogReady = shops.data && routes.data && memberships.data && companies.data
+
   return (
     <section className="min-w-0">
       <PageHeader
         title="New order"
         description={
           simplified
-            ? "Choose the shop and products. Enter cases, pieces, or both. Notes are optional. Stock is not reserved."
-            : "Save a draft request for an authorized shop. Stock is not reserved."
+            ? "Choose the route and shop, then company and products. Enter cases, pieces, or both. Notes are optional. Stock is not reserved."
+            : "Pick a route, shop, and product company. Stock is not reserved."
         }
         action={
           <Button asChild variant="outline">
@@ -75,15 +93,18 @@ export function NewOrderPage() {
           </Button>
         }
       />
-      {shops.isLoading ? <LoadingBlock label="Loading catalog" /> : null}
-      {shops.error ? (
+      {catalogLoading ? <LoadingBlock label="Loading catalog" /> : null}
+      {catalogError ? (
         <p role="alert" className="text-sm text-destructive">
-          {shops.error.message}
+          {catalogError.message}
         </p>
       ) : null}
-      {shops.data ? (
+      {catalogReady ? (
         <OrderForm
           shops={shops.data}
+          routes={routes.data}
+          memberships={memberships.data}
+          companies={companies.data}
           products={[]}
           simplified={simplified}
           initial={{
@@ -118,6 +139,15 @@ export function EditOrderPage() {
     enabled: orderId !== "",
   })
   const shops = useQuery({ queryKey: ["order-shops"], queryFn: loadOrderShops })
+  const routes = useQuery({ queryKey: ["order-routes"], queryFn: loadOrderRoutes })
+  const memberships = useQuery({
+    queryKey: ["order-shop-route-memberships"],
+    queryFn: loadOrderShopRouteMemberships,
+  })
+  const companies = useQuery({
+    queryKey: ["order-product-companies"],
+    queryFn: loadOrderProductCompanies,
+  })
   const save = useMutation({
     mutationFn: async (values: OrderFormValues) => {
       if (!detail.data) {
@@ -146,6 +176,11 @@ export function EditOrderPage() {
     order &&
     session?.user.id === order.created_by &&
     (order.status === "draft" || order.status === "held")
+  const catalogLoading =
+    shops.isLoading || routes.isLoading || memberships.isLoading || companies.isLoading
+  const catalogError =
+    shops.error ?? routes.error ?? memberships.error ?? companies.error
+  const catalogReady = shops.data && routes.data && memberships.data && companies.data
 
   return (
     <section className="min-w-0">
@@ -153,8 +188,8 @@ export function EditOrderPage() {
         title={order ? `Edit ${order.order_number}` : "Edit order"}
         description={
           simplified
-            ? "Update the shop and product lines. Status stays the same."
-            : "Replace the shop, source, and product lines. Status stays the same."
+            ? "Update the route, shop, company, and product lines. Status stays the same."
+            : "Replace the route, shop, company, source, and product lines. Status stays the same."
         }
         action={
           <Button asChild variant="outline">
@@ -164,12 +199,12 @@ export function EditOrderPage() {
           </Button>
         }
       />
-      {detail.isLoading || shops.isLoading ? (
+      {detail.isLoading || catalogLoading ? (
         <LoadingBlock label="Loading order" />
       ) : null}
-      {detail.error || shops.error ? (
+      {detail.error || catalogError ? (
         <p role="alert" className="text-sm text-destructive">
-          {(detail.error ?? shops.error)?.message}
+          {(detail.error ?? catalogError)?.message}
         </p>
       ) : null}
       {order && !editable ? (
@@ -181,9 +216,12 @@ export function EditOrderPage() {
       {editable && detail.data ? (
         <HoldReasonCallout order={detail.data.order} events={detail.data.events} className="mb-4" />
       ) : null}
-      {editable && detail.data && shops.data ? (
+      {editable && detail.data && catalogReady ? (
         <OrderForm
           shops={shops.data}
+          routes={routes.data}
+          memberships={memberships.data}
+          companies={companies.data}
           products={[]}
           simplified={simplified}
           existingVoiceNotePath={order.voice_note_path ?? null}

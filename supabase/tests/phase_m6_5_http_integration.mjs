@@ -262,6 +262,8 @@ try {
         document_cases: 4,
         counted_cases: 4,
         damaged_cases: 0,
+        buying_price_per_piece: 4,
+        selling_price_per_piece: 5,
       },
     ],
     target_refill_request: open.id,

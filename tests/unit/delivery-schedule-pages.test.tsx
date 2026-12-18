@@ -70,6 +70,9 @@ vi.mock("@/lib/delivery-schedule/api", () => ({
     suggestion: (id: string) => ["delivery-schedule-suggestion", id],
     routePeople: ["route-delivery-persons"],
     persons: ["delivery-persons"],
+    helpers: ["plan-helpers"],
+    vehicles: ["plan-vehicles"],
+    crew: (date: string) => ["route-day-crew", date],
   },
   scheduleIdempotencyKey: (prefix: string) => `${prefix}-test-key-0001`,
   listDeliverySchedule: () => api.listDeliverySchedule(),
@@ -84,10 +87,14 @@ vi.mock("@/lib/delivery-schedule/api", () => ({
   acknowledgeDeliveryRun: (...args: unknown[]) => api.acknowledgeDeliveryRun(...args),
   listRouteDeliveryPersons: () => api.listRouteDeliveryPersons(),
   setRouteListDeliveryPerson: (...args: unknown[]) => api.setRouteListDeliveryPerson(...args),
+  listRouteDayCrew: () => Promise.resolve([]),
+  listPlanHelpers: () => Promise.resolve([]),
+  listPlanVehicles: () => Promise.resolve([]),
 }))
 
 vi.mock("@/lib/dispatch/api", () => ({
   listAssignableVehicles: () => Promise.resolve([]),
+  listPlanVehicles: () => Promise.resolve([]),
   listDispatchAssignees: () => Promise.resolve([]),
 }))
 
@@ -115,6 +122,8 @@ vi.mock("@/lib/orders/api", () => ({
 vi.mock("@/lib/delivery-notes/api", () => ({
   listVerifiedOrdersWithoutDn: () => Promise.resolve([]),
   createAndSendDeliveryNote: vi.fn(),
+  createDeliveryNote: vi.fn(),
+  checkPlanOrderAvailability: vi.fn(),
   deliveryNoteIdempotencyKey: (prefix: string) => `${prefix}-test-key-0001`,
 }))
 
@@ -396,7 +405,8 @@ describe("Godown Manager run sheets", () => {
     )
     access.permissions = ["delivery_runs.receive", "picking.allocate"]
     renderAt("/delivery-plan/runs/run-1")
-    expect(await screen.findByRole("link", { name: /Open packing/ })).toHaveAttribute(
+    expect(await screen.findAllByRole("link", { name: /Start packing/ })).not.toHaveLength(0)
+    expect(screen.getAllByRole("link", { name: /Start packing/ })[0]).toHaveAttribute(
       "href",
       "/picking/pick-1",
     )

@@ -162,7 +162,7 @@ select public.create_stock_receipt(
   jsonb_build_array(jsonb_build_object(
     'product_id', (select id from public.products where sku = 'p31-race-verify'),
     'destination_crate_id', (select id from public.crates where code = 'race-verify'),
-    'document_cases', 6, 'counted_cases', 6, 'damaged_cases', 1, 'price_per_case', 100
+    'document_cases', 6, 'counted_cases', 6, 'damaged_cases', 1, 'buying_price_per_piece', 4, 'selling_price_per_piece', 5
   ))
 );
 select public.submit_stock_receipt((select id from public.stock_receipts where document_reference = 'RACE-VERIFY'));
@@ -174,7 +174,7 @@ select public.create_stock_receipt(
   jsonb_build_array(jsonb_build_object(
     'product_id', (select id from public.products where sku = 'p31-race-edit'),
     'destination_crate_id', (select id from public.crates where code = 'race-edit'),
-    'document_cases', 4, 'counted_cases', 4, 'damaged_cases', 1, 'price_per_case', 100
+    'document_cases', 4, 'counted_cases', 4, 'damaged_cases', 1, 'buying_price_per_piece', 4, 'selling_price_per_piece', 5
   ))
 );
 select public.submit_stock_receipt((select id from public.stock_receipts where document_reference = 'RACE-EDIT'));
@@ -186,7 +186,7 @@ select public.create_stock_receipt(
   jsonb_build_array(jsonb_build_object(
     'product_id', (select id from public.products where sku = 'p31-race-cancel'),
     'destination_crate_id', (select id from public.crates where code = 'race-cancel'),
-    'document_cases', 2, 'counted_cases', 2, 'damaged_cases', 0, 'price_per_case', 100
+    'document_cases', 2, 'counted_cases', 2, 'damaged_cases', 0, 'buying_price_per_piece', 4, 'selling_price_per_piece', 5
   ))
 );
 select public.submit_stock_receipt((select id from public.stock_receipts where document_reference = 'RACE-CANCEL'));
@@ -198,7 +198,7 @@ select public.create_stock_receipt(
   jsonb_build_array(jsonb_build_object(
     'product_id', (select id from public.products where sku = 'p31-race-add'),
     'destination_crate_id', (select id from public.crates where code = 'race-add'),
-    'document_cases', 4, 'counted_cases', 4, 'damaged_cases', 0, 'price_per_case', 100
+    'document_cases', 4, 'counted_cases', 4, 'damaged_cases', 0, 'buying_price_per_piece', 4, 'selling_price_per_piece', 5
   ))
 );
 select public.submit_stock_receipt((select id from public.stock_receipts where document_reference = 'RACE-ADD-1'));
@@ -210,7 +210,7 @@ select public.create_stock_receipt(
   jsonb_build_array(jsonb_build_object(
     'product_id', (select id from public.products where sku = 'p31-race-add'),
     'destination_crate_id', (select id from public.crates where code = 'race-add'),
-    'document_cases', 5, 'counted_cases', 5, 'damaged_cases', 0, 'price_per_case', 100
+    'document_cases', 5, 'counted_cases', 5, 'damaged_cases', 0, 'buying_price_per_piece', 4, 'selling_price_per_piece', 5
   ))
 );
 select public.submit_stock_receipt((select id from public.stock_receipts where document_reference = 'RACE-ADD-2'));
@@ -222,7 +222,7 @@ select public.create_stock_receipt(
   jsonb_build_array(jsonb_build_object(
     'product_id', (select id from public.products where sku = 'p31-race-crate'),
     'destination_crate_id', (select id from public.crates where code = 'race-crate'),
-    'document_cases', 2, 'counted_cases', 2, 'damaged_cases', 0, 'price_per_case', 100
+    'document_cases', 2, 'counted_cases', 2, 'damaged_cases', 0, 'buying_price_per_piece', 4, 'selling_price_per_piece', 5
   ))
 );
 select public.submit_stock_receipt((select id from public.stock_receipts where document_reference = 'RACE-CRATE'));
@@ -234,7 +234,7 @@ select public.create_stock_receipt(
   jsonb_build_array(jsonb_build_object(
     'product_id', (select id from public.products where sku = 'p31-race-dead'),
     'destination_crate_id', (select id from public.crates where code = 'race-dead'),
-    'document_cases', 1, 'counted_cases', 1, 'damaged_cases', 0, 'price_per_case', 100
+    'document_cases', 1, 'counted_cases', 1, 'damaged_cases', 0, 'buying_price_per_piece', 4, 'selling_price_per_piece', 5
   ))
 );
 select public.submit_stock_receipt((select id from public.stock_receipts where document_reference = 'RACE-DEAD'));
@@ -246,7 +246,7 @@ select public.create_stock_receipt(
   jsonb_build_array(jsonb_build_object(
     'product_id', (select id from public.products where sku = 'p31-race-zone'),
     'destination_crate_id', (select id from public.crates where code = 'race-zone'),
-    'document_cases', 3, 'counted_cases', 3, 'damaged_cases', 0, 'price_per_case', 100
+    'document_cases', 3, 'counted_cases', 3, 'damaged_cases', 0, 'buying_price_per_piece', 4, 'selling_price_per_piece', 5
   ))
 );
 select public.submit_stock_receipt((select id from public.stock_receipts where document_reference = 'RACE-ZONE'));
@@ -258,7 +258,7 @@ select public.create_stock_receipt(
   jsonb_build_array(jsonb_build_object(
     'product_id', (select id from public.products where sku = 'p31-race-zempty'),
     'destination_crate_id', (select id from public.crates where code = 'race-zempty'),
-    'document_cases', 1, 'counted_cases', 1, 'damaged_cases', 0, 'price_per_case', 100
+    'document_cases', 1, 'counted_cases', 1, 'damaged_cases', 0, 'buying_price_per_piece', 4, 'selling_price_per_piece', 5
   ))
 );
 select public.submit_stock_receipt((select id from public.stock_receipts where document_reference = 'RACE-ZONE-OFF'));
@@ -270,7 +270,7 @@ select public.create_stock_receipt(
   jsonb_build_array(jsonb_build_object(
     'product_id', (select id from public.products where sku = 'p31-race-product'),
     'destination_crate_id', (select id from public.crates where code = 'race-product'),
-    'document_cases', 4, 'counted_cases', 4, 'damaged_cases', 1, 'price_per_case', 100
+    'document_cases', 4, 'counted_cases', 4, 'damaged_cases', 1, 'buying_price_per_piece', 4, 'selling_price_per_piece', 5
   ))
 );
 select public.submit_stock_receipt((select id from public.stock_receipts where document_reference = 'RACE-PRODUCT'));
@@ -282,7 +282,7 @@ select public.create_stock_receipt(
   jsonb_build_array(jsonb_build_object(
     'product_id', (select id from public.products where sku = 'p31-race-supplier'),
     'destination_crate_id', (select id from public.crates where code = 'race-supplier'),
-    'document_cases', 2, 'counted_cases', 2, 'damaged_cases', 0, 'price_per_case', 100
+    'document_cases', 2, 'counted_cases', 2, 'damaged_cases', 0, 'buying_price_per_piece', 4, 'selling_price_per_piece', 5
   ))
 );
 select public.submit_stock_receipt((select id from public.stock_receipts where document_reference = 'RACE-SUPPLIER'));
@@ -490,7 +490,7 @@ begin
     jsonb_build_array(jsonb_build_object(
       'product_id', (select id from public.products where sku = 'p31-race-verify'),
       'destination_crate_id', (select id from public.crates where code = 'race-verify'),
-      'document_cases', 1, 'counted_cases', 1, 'damaged_cases', 0, 'price_per_case', 100
+      'document_cases', 1, 'counted_cases', 1, 'damaged_cases', 0, 'buying_price_per_piece', 4, 'selling_price_per_piece', 5
     ))
   );
   perform pg_catalog.pg_sleep(3);

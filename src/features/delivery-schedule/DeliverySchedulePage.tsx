@@ -4,9 +4,9 @@
  * Verified orders → route-day notes → send to Godown Manager (day before delivery) →
  * assign vehicle/crew → Godown picks & loads → Dispatch/delivery unchanged.
  */
-import { useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Link } from "react-router"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ChevronLeft, ChevronRight } from "lucide-react"
 import { cn } from "cn"
 import { AppModal } from "@/components/shared/AppModal"
@@ -27,22 +27,46 @@ import { FilterSelect, FilterToolbar } from "@/features/masters/MasterControls"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { useAccess } from "@/lib/access/use-access"
 import {
+  checkPlanOrderAvailability,
   createAndSendDeliveryNote,
+  createDeliveryNote,
   deliveryNoteIdempotencyKey,
+  listDeliveryNotes,
   listVerifiedOrdersWithoutDn,
 } from "@/lib/delivery-notes/api"
 import {
+  planOrderPackSummary,
+  type PlanOrderAvailability,
+} from "@/lib/delivery-notes/plan-availability"
+import {
   buildDeliveryRuns,
   deliveryScheduleKeys,
+  listDeliveryPersons,
   listDeliveryRuns,
   listDeliverySchedule,
+  listPlanHelpers,
+  listRouteDayCrew,
   listRouteDeliveryPersons,
   scheduleIdempotencyKey,
   sendDeliveryRun,
+  setRouteDayCrew,
   type DeliveryRunRow,
   type ScheduleRow,
 } from "@/lib/delivery-schedule/api"
-import { buildRouteDayPlanRows, type RouteDayPlanRow } from "@/lib/delivery-schedule/plan-status"
+import {
+  applyRouteDayCrew,
+  buildRouteDayPlanRows,
+  type RouteDayPlanRow,
+} from "@/lib/delivery-schedule/plan-status"
+import {
+  allReviewNotesViewed,
+  generatedNotesForRoute,
+  markDeliveryNoteViewed,
+  readViewedDeliveryNotes,
+  reviewNotesForRoute,
+  unscheduledSentNotesForRoute,
+} from "@/lib/delivery-schedule/note-review"
+import { sendRouteDayToGodownManager } from "@/lib/delivery-schedule/send-route-day"
 import {
   addDays,
   beakerOrderCount,
@@ -64,7 +88,9 @@ import {
   readPlannedVehicle,
   writePlannedVehicle,
 } from "@/lib/delivery-schedule/vehicle-plan"
-import { listAssignableVehicles } from "@/lib/dispatch/api"
+import { listPlanVehicles } from "@/lib/dispatch/api"
+import { getOrderLoadWeight } from "@/lib/orders/api"
+import { sumLoadWeights, type LoadWeightSummary } from "@/lib/products/weight"
 import { loadRows, loadRowsIfPresent } from "@/lib/masters/api"
 import { ROUTE_LIST_ORDER } from "@/lib/masters/route-lists"
 import type { SalesRouteRow, ShopRouteMembership } from "@/lib/masters/shop-routes"
@@ -115,8 +141,10 @@ export function DeliverySchedulePage() {
   const [editing, setEditing] = useState<ScheduleRow | null>(null)
   const [drawerRow, setDrawerRow] = useState<RouteDayPlanRow | null>(null)
   const [sendAllOpen, setSendAllOpen] = useState(false)
+  const [sendConfirmRow, setSendConfirmRow] = useState<RouteDayPlanRow | null>(null)
   const [creatingRouteId, setCreatingRouteId] = useState<string | null>(null)
   const [sendingRouteId, setSendingRouteId] = useState<string | null>(null)
+  const [viewedNoteIds, setViewedNoteIds] = useState(() => readViewedDeliveryNotes())
   const [vehicleTick, setVehicleTick] = useState(0)
   const idempotencyKeys = useRef(new Map<string, string>())
 
@@ -168,6 +196,11 @@ export function DeliverySchedulePage() {
     queryFn: listVerifiedOrdersWithoutDn,
     enabled: canIssue || showPlanning,
   })
+  const generatedNotes = useQuery({
+    queryKey: ["delivery-notes", "generated"],
+    queryFn: () => listDeliveryNotes({ status: "generated" }),
+    enabled: canIssue,
+  })
 
   const rows = useMemo(() => schedule.data ?? [], [schedule.data])
   const waiting = useMemo(() => unscheduledRows(rows), [rows])
@@ -185,6 +218,27 @@ export function DeliverySchedulePage() {
       verified_at: order.verified_at,
     }))
   }, [pendingQueue.data])
+
+  // Packing ATP for every verified order still waiting on a note, not only today.
+  const packQueries = useQueries({
+    queries: pendingOrders.map((order) => ({
+      queryKey: ["plan-order-availability", order.id] as const,
+      queryFn: () => checkPlanOrderAvailability(order.id),
+      enabled: canIssue,
+    })),
+  })
+  const packByOrderId = useMemo(() => {
+    const map: Record<string, PlanOrderAvailability> = {}
+    pendingOrders.forEach((order, index) => {
+      const data = packQueries[index]?.data
+      if (data) map[order.id] = data
+    })
+    return map
+  }, [pendingOrders, packQueries])
+  const blockedPending = pendingOrders.filter((order) => {
+    const pack = packByOrderId[order.id]
+    return Boolean(pack && !pack.can_pack)
+  })
 
   const routeSources = useMemo((): BeakerRouteSource[] => {
     const shopById = new Map((shops.data ?? []).map((shop) => [shop.id, shop]))
@@ -265,21 +319,104 @@ export function DeliverySchedulePage() {
     return map
   }, [selectedBeakers, selectedDate, vehicleTick])
 
-  const planRows = useMemo(
-    () => buildRouteDayPlanRows({ beakers: selectedBeakers, vehicleByPerson }),
-    [selectedBeakers, vehicleByPerson],
-  )
-
-  const branchForVehicles =
-    planRows.find((row) => row.rows[0]?.branch_id)?.rows[0]?.branch_id ??
-    rows.find((row) => row.branch_id)?.branch_id ??
-    ""
-
-  const vehicles = useQuery({
-    queryKey: ["assignable-vehicles", branchForVehicles],
-    queryFn: () => listAssignableVehicles(branchForVehicles),
-    enabled: Boolean(branchForVehicles) && showPlanning,
+  const crew = useQuery({
+    queryKey: deliveryScheduleKeys.crew(selectedDate),
+    queryFn: () => listRouteDayCrew(selectedDate),
+    enabled: Boolean(selectedDate) && showPlanning,
   })
+  const drivers = useQuery({
+    queryKey: deliveryScheduleKeys.persons,
+    queryFn: listDeliveryPersons,
+    enabled: showPlanning && canManage,
+  })
+  const helpers = useQuery({
+    queryKey: deliveryScheduleKeys.helpers,
+    queryFn: listPlanHelpers,
+    enabled: showPlanning && canManage,
+  })
+  const vehicles = useQuery({
+    queryKey: deliveryScheduleKeys.vehicles,
+    queryFn: listPlanVehicles,
+    enabled: showPlanning,
+  })
+
+  const planRows = useMemo(() => {
+    const base = buildRouteDayPlanRows({ beakers: selectedBeakers, vehicleByPerson })
+    const withCrew = applyRouteDayCrew(base, crew.data ?? [])
+    // Generated notes leave the pending queue before they are sent onto the schedule.
+    return withCrew.map((row) => {
+      const extras =
+        generatedNotesForRoute(generatedNotes.data ?? [], row).length +
+        unscheduledSentNotesForRoute(rows, row).length
+      if (extras === 0) return row
+      return {
+        ...row,
+        orderCount: row.orderCount + extras,
+      }
+    })
+  }, [selectedBeakers, vehicleByPerson, crew.data, generatedNotes.data, rows])
+
+  // Unique order ids on the selected day so Load % uses live product weights.
+  const planOrderIds = useMemo(() => {
+    const ids = new Set<string>()
+    for (const row of planRows) {
+      for (const order of row.pendingOrders) ids.add(order.id)
+      for (const note of row.rows) ids.add(note.order_id)
+      for (const note of generatedNotesForRoute(generatedNotes.data ?? [], row)) {
+        ids.add(note.order_id)
+      }
+    }
+    return [...ids]
+  }, [planRows, generatedNotes.data])
+
+  const planWeightQueries = useQueries({
+    queries: planOrderIds.map((orderId) => ({
+      queryKey: ["order-load-weight", orderId] as const,
+      queryFn: () => getOrderLoadWeight(orderId),
+      enabled: showPlanning && Boolean(selectedDate),
+    })),
+  })
+
+  const loadByRouteKey = useMemo(() => {
+    const byOrder = new Map<string, LoadWeightSummary>()
+    planOrderIds.forEach((orderId, index) => {
+      const data = planWeightQueries[index]?.data
+      if (data) byOrder.set(orderId, data)
+    })
+    const map: Record<string, LoadWeightSummary | undefined> = {}
+    for (const row of planRows) {
+      const ids = [
+        ...row.pendingOrders.map((order) => order.id),
+        ...row.rows.map((note) => note.order_id),
+      ]
+      const unique = [...new Set(ids)]
+      if (unique.length === 0) {
+        map[row.key] = {
+          line_count: 0,
+          total_weight_grams: 0,
+          total_weight_kg: 0,
+          complete: true,
+          missing_product_weights: false,
+        }
+        continue
+      }
+      const summaries = unique.flatMap((id) => {
+        const summary = byOrder.get(id)
+        return summary ? [summary] : []
+      })
+      map[row.key] =
+        summaries.length === unique.length ? sumLoadWeights(summaries) : undefined
+    }
+    return map
+  }, [planOrderIds, planRows, planWeightQueries])
+
+  // Keep an open route modal aligned with saved crew after refresh.
+  useEffect(() => {
+    setDrawerRow((current) => {
+      if (!current) return current
+      return planRows.find((row) => row.key === current.key) ?? current
+    })
+  }, [planRows])
 
   const weekStats = useMemo(() => {
     const week = calendarWeekContaining(selectedDate)
@@ -347,6 +484,13 @@ export function DeliverySchedulePage() {
     await queryClient.invalidateQueries({ queryKey: ["delivery-notes"] })
   }
 
+  const handleNoteViewed = useCallback((noteId: string) => {
+    setViewedNoteIds((current) => {
+      if (current.has(noteId)) return current
+      return markDeliveryNoteViewed(noteId)
+    })
+  }, [])
+
   function keyFor(orderId: string) {
     let key = idempotencyKeys.current.get(orderId)
     if (!key) {
@@ -356,31 +500,17 @@ export function DeliverySchedulePage() {
     return key
   }
 
-  const createNotes = useMutation({
-    mutationFn: async (row: RouteDayPlanRow) => {
-      setCreatingRouteId(row.routeId)
-      const results: string[] = []
-      for (const order of row.pendingOrders) {
-        await createAndSendDeliveryNote(order.id, keyFor(order.id))
-        results.push(order.order_number)
-      }
-      return results
-    },
-    onSuccess: async (numbers) => {
-      setCreatingRouteId(null)
-      notify.success(
-        `Created and sent ${numbers.length} delivery ${numbers.length === 1 ? "note" : "notes"}.`,
-      )
-      await refreshAll()
-    },
-    onError: (error: Error) => {
-      setCreatingRouteId(null)
-      notify.error(error.message)
-    },
-  })
-
   const createPool = useMutation({
     mutationFn: async (orderIds: string[]) => {
+      const blockers: string[] = []
+      for (const id of orderIds) {
+        const pack = packByOrderId[id] ?? (await checkPlanOrderAvailability(id))
+        const summary = planOrderPackSummary(pack)
+        if (summary) blockers.push(summary)
+      }
+      if (blockers.length > 0) {
+        throw new Error(blockers.join(" "))
+      }
       for (const id of orderIds) {
         await createAndSendDeliveryNote(id, keyFor(id))
       }
@@ -393,32 +523,70 @@ export function DeliverySchedulePage() {
     onError: (error: Error) => notify.error(error.message),
   })
 
+  /**
+   * Step 1: create and generate notes so the Office Manager can view them.
+   * Notes stay generated until Send, so they are not yet on the Godown sheet.
+   */
+  const createNotes = useMutation({
+    mutationFn: async (row: RouteDayPlanRow) => {
+      setCreatingRouteId(row.routeId)
+      if (!canIssue) {
+        throw new Error("You do not have permission to create delivery notes.")
+      }
+      if (row.pendingOrders.length === 0) {
+        throw new Error("There are no verified orders waiting for a delivery note.")
+      }
+      const blockers: string[] = []
+      for (const order of row.pendingOrders) {
+        const pack = packByOrderId[order.id] ?? (await checkPlanOrderAvailability(order.id))
+        const summary = planOrderPackSummary(pack)
+        if (summary) blockers.push(summary)
+      }
+      if (blockers.length > 0) {
+        throw new Error(blockers.join(" "))
+      }
+      for (const order of row.pendingOrders) {
+        await createDeliveryNote(order.id, keyFor(order.id))
+      }
+      return row
+    },
+    onSuccess: async (row) => {
+      setCreatingRouteId(null)
+      setDrawerRow(row)
+      notify.success("Delivery note created. View it, then send to the Godown Manager.")
+      await refreshAll()
+    },
+    onError: (error: Error) => {
+      setCreatingRouteId(null)
+      notify.error(error.message)
+    },
+  })
+
+  /**
+   * Step 2: after the notes have been viewed, send them onto the draft run
+   * sheet and hand that sheet to the Godown Manager.
+   */
   const sendOne = useMutation({
     mutationFn: async (row: RouteDayPlanRow) => {
       setSendingRouteId(row.routeId)
-      let runId = row.runId
-      if (!runId) {
-        await buildDeliveryRuns(row.deliveryDate)
+      if (!canManage) {
+        throw new Error("You do not have permission to send the run sheet to the Godown Manager.")
       }
-      const runs = await listDeliveryRuns({
-        from: row.deliveryDate,
-        to: row.deliveryDate,
-        status: "draft",
-      })
-      const detail =
-        (runId ? runs.find((item) => item.id === runId) : null) ??
-        runs.find((item) => item.delivery_person_id === row.deliveryPersonId) ??
-        runs[0]
-      if (!detail) throw new Error("Could not find a draft run sheet for this route.")
-      return sendDeliveryRun({
-        runId: detail.id,
-        expectedVersion: detail.version,
-        idempotencyKey: scheduleIdempotencyKey("dr-send"),
-      })
+      if (row.pendingOrders.length > 0) {
+        throw new Error("Create and view the delivery notes before sending to the Godown Manager.")
+      }
+      const generated = generatedNotes.data ?? (await listDeliveryNotes({ status: "generated" }))
+      const reviewNotes = reviewNotesForRoute(row, generated, rows)
+      if (!allReviewNotesViewed(reviewNotes, readViewedDeliveryNotes())) {
+        throw new Error("View the delivery note before sending to the Godown Manager.")
+      }
+      return sendRouteDayToGodownManager(row, keyFor)
     },
     onSuccess: async () => {
       setSendingRouteId(null)
-      notify.success("Run sheet sent to the Godown Manager.")
+      setSendConfirmRow(null)
+      setDrawerRow(null)
+      notify.success("Delivery note sent to the Godown Manager.")
       await refreshAll()
     },
     onError: (error: Error) => {
@@ -456,34 +624,66 @@ export function DeliverySchedulePage() {
     onError: (error: Error) => notify.error(error.message),
   })
 
+  const saveCrew = useMutation({
+    mutationFn: (input: {
+      row: RouteDayPlanRow
+      vehicleId: string | null
+      driverId: string | null
+      helperIds: string[]
+    }) =>
+      setRouteDayCrew({
+        deliveryDate: input.row.deliveryDate,
+        routeId: input.row.routeId,
+        vehicleId: input.vehicleId,
+        driverId: input.driverId,
+        helperIds: input.helperIds,
+      }),
+    onSuccess: async (rows, input) => {
+      queryClient.setQueryData(deliveryScheduleKeys.crew(input.row.deliveryDate), rows)
+      const match = (vehicles.data ?? []).find((item) => item.id === input.vehicleId)
+      // Keep printed-note vehicle labels working until Dispatch confirms the vehicle.
+      writePlannedVehicle(
+        input.row.deliveryDate,
+        input.driverId ?? input.row.deliveryPersonId,
+        match
+          ? {
+              id: match.id,
+              label: `${match.display_name} · ${match.registration_number}`,
+            }
+          : null,
+      )
+      setVehicleTick((value) => value + 1)
+      const planned = rows.find((item) => item.route_id === input.row.routeId)
+      setDrawerRow((current) =>
+        current && current.key === input.row.key
+          ? {
+              ...current,
+              deliveryPersonId: planned?.driver_id ?? current.deliveryPersonId,
+              deliveryPersonName: planned?.driver_name?.trim() || current.deliveryPersonName,
+              vehicleId: planned?.vehicle_id ?? null,
+              vehicleLabel: planned?.vehicle_label ?? null,
+              vehicleCapacityKg: planned?.capacity_kg ?? null,
+              vehicleCapacityStatus: planned?.capacity_status ?? null,
+              helpers: planned?.helpers ?? [],
+              noteStatus:
+                planned?.vehicle_id &&
+                (current.runStatus === "sent" || current.runStatus === "acknowledged")
+                  ? "vehicle_assigned"
+                  : current.noteStatus,
+            }
+          : current,
+      )
+    },
+    onError: (error: Error) => notify.error(error.message),
+  })
+
   function assignVehicle(row: RouteDayPlanRow, vehicleId: string) {
-    const match = (vehicles.data ?? []).find((item) => item.id === vehicleId)
-    writePlannedVehicle(
-      row.deliveryDate,
-      row.deliveryPersonId,
-      match
-        ? {
-            id: match.id,
-            label: `${match.display_name} · ${match.registration_number}`,
-          }
-        : null,
-    )
-    setVehicleTick((value) => value + 1)
-    setDrawerRow((current) =>
-      current && current.key === row.key
-        ? {
-            ...current,
-            vehicleId: match?.id ?? null,
-            vehicleLabel: match
-              ? `${match.display_name} · ${match.registration_number}`
-              : null,
-            noteStatus:
-              match && (current.runStatus === "sent" || current.runStatus === "acknowledged")
-                ? "vehicle_assigned"
-                : current.noteStatus,
-          }
-        : current,
-    )
+    saveCrew.mutate({
+      row,
+      vehicleId: vehicleId || null,
+      driverId: row.deliveryPersonId,
+      helperIds: row.helpers.map((helper) => helper.id),
+    })
   }
 
   function shiftDate(delta: number) {
@@ -513,7 +713,7 @@ export function DeliverySchedulePage() {
               disabled={readyToSend.length === 0 || sendAll.isPending}
               onClick={() => setSendAllOpen(true)}
             >
-              Send all notes to godown ({readyToSend.length})
+              Send all notes to Godown Manager ({readyToSend.length})
             </Button>
           ) : null
         }
@@ -553,6 +753,25 @@ export function DeliverySchedulePage() {
 
       {activeTab === "plan" && showPlanning ? (
         <div className="mt-4 grid gap-4">
+          {canIssue && blockedPending.length > 0 ? (
+            <div
+              role="status"
+              className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm text-amber-950"
+            >
+              <p className="font-medium">
+                {blockedPending.length === 1
+                  ? "1 verified order cannot be packed"
+                  : `${blockedPending.length} verified orders cannot be packed`}
+              </p>
+              <ul className="mt-1 grid gap-1">
+                {blockedPending.map((order) => (
+                  <li key={order.id}>
+                    {planOrderPackSummary(packByOrderId[order.id]!) ?? order.order_number}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
           <DateToolbar
             selectedDate={selectedDate}
             onSelect={setSelectedDate}
@@ -584,10 +803,14 @@ export function DeliverySchedulePage() {
               canIssue={canIssue}
               onOpen={setDrawerRow}
               onCreateNotes={(row) => createNotes.mutate(row)}
-              onSend={(row) => sendOne.mutate(row)}
+              onSend={(row) => setSendConfirmRow(row)}
               onAssignVehicle={assignVehicle}
               creatingRouteId={creatingRouteId}
               sendingRouteId={sendingRouteId}
+              generatedNotes={generatedNotes.data ?? []}
+              scheduleNotes={rows}
+              viewedNoteIds={viewedNoteIds}
+              loadByRouteKey={loadByRouteKey}
             />
           )}
 
@@ -608,6 +831,7 @@ export function DeliverySchedulePage() {
             orders={pendingOrders}
             canIssue={canIssue}
             creating={createPool.isPending}
+            packByOrderId={packByOrderId}
             onCreateSelected={(ids) => createPool.mutate(ids)}
           />
         </div>
@@ -624,16 +848,69 @@ export function DeliverySchedulePage() {
           if (!open) setDrawerRow(null)
         }}
         vehicles={vehicles.data ?? []}
+        drivers={drivers.data ?? []}
+        helpers={helpers.data ?? []}
         canManage={canManage}
-        onAssignVehicle={assignVehicle}
+        canIssue={canIssue}
+        pending={saveCrew.isPending}
+        creating={Boolean(drawerRow && creatingRouteId === drawerRow.routeId)}
+        sending={Boolean(drawerRow && sendingRouteId === drawerRow.routeId)}
+        generatedNotes={generatedNotes.data ?? []}
+        scheduleNotes={rows}
+        viewedNoteIds={viewedNoteIds}
+        onNoteViewed={handleNoteViewed}
+        onSaveCrew={(input) => saveCrew.mutateAsync(input)}
+        onCreateNotes={(row) => createNotes.mutate(row)}
+        onSendToGodown={(row) => setSendConfirmRow(row)}
+        packByOrderId={packByOrderId}
+        load={drawerRow ? loadByRouteKey[drawerRow.key] : undefined}
       />
 
       <ScheduleNoteDialog row={editing} onClose={() => setEditing(null)} />
 
       <AppModal
+        open={Boolean(sendConfirmRow)}
+        onOpenChange={(open) => {
+          if (!open && !sendOne.isPending) setSendConfirmRow(null)
+        }}
+        title="Send to Godown Manager"
+        description={
+          sendConfirmRow
+            ? `Send ${sendConfirmRow.routeName} notes for ${formatDay(sendConfirmRow.deliveryDate)} to the Godown Manager.`
+            : "Send this route day's notes to the Godown Manager."
+        }
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setSendConfirmRow(null)}
+              disabled={sendOne.isPending}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              disabled={sendOne.isPending || !sendConfirmRow}
+              onClick={() => {
+                if (sendConfirmRow) sendOne.mutate(sendConfirmRow)
+              }}
+            >
+              {sendOne.isPending ? "Sending…" : "Confirm send"}
+            </Button>
+          </div>
+        }
+      >
+        <p className="text-sm text-muted-foreground">
+          Stock does not change on send. Stock is held when the Godown Manager accepts the run
+          sheet the day before delivery.
+        </p>
+      </AppModal>
+
+      <AppModal
         open={sendAllOpen}
         onOpenChange={setSendAllOpen}
-        title="Send all notes to godown"
+        title="Send all notes to Godown Manager"
         description={`Send draft run sheets for ${formatDay(selectedDate)} to the Godown Manager. ${cutoff.label}.`}
         footer={
           <div className="flex justify-end gap-2">
@@ -645,7 +922,7 @@ export function DeliverySchedulePage() {
               disabled={sendAll.isPending || readyToSend.length === 0}
               onClick={() => sendAll.mutate()}
             >
-              {sendAll.isPending ? "Sending…" : `Send ${readyToSend.length}`}
+              {sendAll.isPending ? "Sending…" : "Confirm send"}
             </Button>
           </div>
         }

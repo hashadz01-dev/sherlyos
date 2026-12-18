@@ -19,9 +19,14 @@ import {
   generateDeliveryNote,
   getCompanyPrintIdentity,
   getDeliveryNote,
-  sendDeliveryNote,
   type DeliveryNoteStatus,
 } from "@/lib/delivery-notes/api"
+import { sendDeliveryNoteToGodownManager } from "@/lib/delivery-notes/send-to-godown"
+import {
+  deliveryScheduleKeys,
+  listDeliverySchedule,
+  scheduleIdempotencyKey,
+} from "@/lib/delivery-schedule/api"
 import { formatDay } from "@/lib/delivery-schedule/rules"
 import { plannedVehicleLabel } from "@/lib/delivery-schedule/vehicle-plan"
 import { getDeliveryNoteLoadWeight } from "@/lib/orders/api"
@@ -40,18 +45,20 @@ const tone: Record<Exclude<DeliveryNoteStatus, "draft">, StatusTone> = {
 }
 
 /**
- * "sent" means the note is on the delivery plan; the Office Manager confirms the date when the
- * Godown Manager accepts the run sheet it becomes "acknowledged".
+ * Note status "sent" only means the note was issued. The Godown Manager sees it
+ * after the matching run sheet is sent.
  */
 function statusLabel(
   status: Exclude<DeliveryNoteStatus, "draft">,
   deliveryDate?: string | null,
+  withGodown = false,
 ) {
   switch (status) {
     case "generated":
       return "Ready"
     case "sent":
-      return deliveryDate ? `Scheduled ${formatDay(deliveryDate)}` : "On delivery plan"
+      if (!withGodown) return "Ready to send"
+      return deliveryDate ? `With Godown Manager · ${formatDay(deliveryDate)}` : "With Godown Manager"
     case "acknowledged":
       return "Accepted by Godown Manager"
     case "voided":
@@ -71,6 +78,15 @@ export function DeliveryNoteDetailPage() {
     queryKey: ["delivery-note", noteId],
     queryFn: () => getDeliveryNote(noteId),
     enabled: noteId !== "",
+  })
+  // Sent notes stay "sent" after the run sheet goes out, so the plan row tells us
+  // whether the Godown Manager already has this note.
+  const schedule = useQuery({
+    queryKey: deliveryScheduleKeys.schedule,
+    queryFn: listDeliverySchedule,
+    enabled:
+      detail.data?.delivery_note.status === "sent" &&
+      (can("delivery_runs.manage") || can("delivery_notes.schedule")),
   })
   const loadWeight = useQuery({
     queryKey: ["delivery-note-load-weight", noteId],
@@ -113,12 +129,26 @@ export function DeliveryNoteDetailPage() {
     null
 
   const canIssue = can("delivery_notes.issue")
+  const canManage = can("delivery_runs.manage")
   const canSchedule = can("delivery_notes.schedule")
   // Legacy notes created before one-step generate may still be draft.
   const canGenerate = canIssue && note?.status === "draft"
-  const canSend = canIssue && note?.status === "generated"
-  // The Office Manager continues from here in the delivery plan.
-  const canPlan = canSchedule && note?.status === "sent"
+  const scheduleRow = schedule.data?.find((row) => row.delivery_note_id === note?.id)
+  const runWithGodown =
+    can("delivery_runs.receive") ||
+    scheduleRow?.run_status === "sent" ||
+    scheduleRow?.run_status === "acknowledged"
+  // Generated notes, and sent notes whose run sheet never reached the Godown Manager.
+  const canSend =
+    canIssue &&
+    canManage &&
+    (note?.status === "generated" ||
+      (note?.status === "sent" && schedule.isFetched && !runWithGodown))
+  // The Office Manager continues from here in the delivery plan after the handoff.
+  const canPlan =
+    canSchedule &&
+    note?.status === "sent" &&
+    (runWithGodown || schedule.isError)
   const canPrint = note != null && ["generated", "sent", "acknowledged"].includes(note.status)
 
   async function refresh() {
@@ -126,6 +156,8 @@ export function DeliveryNoteDetailPage() {
     await queryClient.invalidateQueries({ queryKey: ["delivery-note", noteId] })
     await queryClient.invalidateQueries({ queryKey: ["verified-orders-without-dn"] })
     await queryClient.invalidateQueries({ queryKey: ["company-print-identity"] })
+    await queryClient.invalidateQueries({ queryKey: deliveryScheduleKeys.schedule })
+    await queryClient.invalidateQueries({ queryKey: deliveryScheduleKeys.runsAll })
   }
 
   const generate = useMutation({
@@ -151,13 +183,17 @@ export function DeliveryNoteDetailPage() {
   const send = useMutation({
     mutationFn: () => {
       if (!note) throw new Error("Delivery note is not loaded.")
-      return sendDeliveryNote(note.id, note.version, deliveryNoteIdempotencyKey("dn-send"))
+      return sendDeliveryNoteToGodownManager({
+        noteId: note.id,
+        status: note.status,
+        version: note.version,
+        sendKey: deliveryNoteIdempotencyKey("dn-send"),
+        runKey: scheduleIdempotencyKey("dr-send"),
+      })
     },
     onSuccess: async () => {
       setActionError(null)
-      setActionSuccess(
-        "Delivery note sent. It is bucketed onto the shop's route day when the route is clear; run sheets go to the Godown Manager from the Delivery plan.",
-      )
+      setActionSuccess("Delivery note sent to the Godown Manager.")
       setSendOpen(false)
       await refresh()
     },
@@ -208,7 +244,7 @@ export function DeliveryNoteDetailPage() {
               <div className="flex flex-wrap items-center gap-3">
                 {note.status !== "draft" ? (
                   <StatusBadge tone={tone[note.status]}>
-                    {statusLabel(note.status, note.delivery_date)}
+                    {statusLabel(note.status, note.delivery_date, runWithGodown)}
                   </StatusBadge>
                 ) : null}
               </div>
@@ -220,7 +256,7 @@ export function DeliveryNoteDetailPage() {
                 ) : null}
                 {canSend ? (
                   <Button onClick={() => setSendOpen(true)} disabled={pending}>
-                    Send to delivery plan
+                    Send to Godown Manager
                   </Button>
                 ) : null}
                 {canPlan ? (
@@ -267,7 +303,10 @@ export function DeliveryNoteDetailPage() {
                 stamps={[
                   { label: "Note created", at: note.created_at },
                   { label: "Note generated", at: note.generated_at },
-                  { label: "Sent to delivery plan", at: note.sent_at },
+                  {
+                    label: "Sent to Godown Manager",
+                    at: runWithGodown ? note.sent_at : null,
+                  },
                   { label: "Delivery scheduled", at: note.scheduled_at ?? null },
                   { label: "Accepted by Godown Manager", at: note.acknowledged_at },
                 ]}
@@ -300,8 +339,8 @@ export function DeliveryNoteDetailPage() {
       <AppModal
         open={sendOpen}
         onOpenChange={setSendOpen}
-        title="Send delivery note"
-        description="Send this delivery note to the delivery plan. Clear shop routes auto-bucket onto tomorrow's draft run sheet for the Godown Manager."
+        title="Send to Godown Manager"
+        description="Send this delivery note to the Godown Manager. Clear shop routes put it on that day's run sheet."
         footer={
           <>
             <Button variant="outline" onClick={() => setSendOpen(false)} disabled={send.isPending}>

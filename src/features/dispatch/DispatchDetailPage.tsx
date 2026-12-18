@@ -11,9 +11,11 @@ import { useDocumentTitle } from "@/hooks/use-document-title"
 import { useAccess } from "@/lib/access/use-access"
 import {
   acknowledgeDispatchDelivery,
+  acknowledgeDriverCopy,
   assignDispatchDelivery,
   cancelDispatch,
   confirmDispatch,
+  confirmStockOnboarded,
   dispatchKeys,
   getDispatchRequest,
   listAssignableVehicles,
@@ -37,6 +39,7 @@ import {
   StorePhotoCapture,
   type PodGeoTag,
 } from "@/features/dispatch/StorePhotoCapture"
+import { invoiceNavPermissions } from "@/lib/invoices/rules"
 import { getOrderLoadWeight } from "@/lib/orders/api"
 import {
   loadWeightLabel,
@@ -47,6 +50,8 @@ import {
   canAssignDeliveryBeforeConfirm,
   canStartDelivery,
   deliveryReturnStatusLabel,
+  driverHandoverStep,
+  driverHandoverStepLabel,
   dispatchDetailBackLink,
   dispatchEventLabel,
   dispatchStatusLabel,
@@ -185,6 +190,26 @@ export function DispatchDetailPage() {
     onSuccess: onActionSuccess,
     onError,
   })
+  const acknowledgeCopy = useMutation({
+    mutationFn: () =>
+      acknowledgeDriverCopy({
+        target_dispatch: dispatchId,
+        expected_version: request?.version ?? 1,
+        idempotency_key: nextKey("ds-ack-copy"),
+      }),
+    onSuccess: onActionSuccess,
+    onError,
+  })
+  const onboard = useMutation({
+    mutationFn: () =>
+      confirmStockOnboarded({
+        target_dispatch: dispatchId,
+        expected_version: request?.version ?? 1,
+        idempotency_key: nextKey("ds-onboard"),
+      }),
+    onSuccess: onActionSuccess,
+    onError,
+  })
   const start = useMutation({
     mutationFn: () =>
       startDispatchDelivery({
@@ -264,6 +289,8 @@ export function DispatchDetailPage() {
     confirm.isPending ||
     cancel.isPending ||
     assign.isPending ||
+    acknowledgeCopy.isPending ||
+    onboard.isPending ||
     start.isPending ||
     acknowledge.isPending ||
     fail.isPending ||
@@ -273,7 +300,7 @@ export function DispatchDetailPage() {
     <section className="min-w-0">
       <PageHeader
         title={request ? request.request_number : "Dispatch"}
-        description="Office Manager assigns crew and vehicle; Godown Manager confirms handover. Stock consumes exactly once. Delivery acknowledgement does not change inventory."
+        description="Crew and vehicle come from the delivery plan. Godown Manager confirms handover. Stock consumes exactly once. Delivery acknowledgement does not change inventory."
         action={
           <Button asChild variant="outline">
             <Link to={backLink.to}>{backLink.label}</Link>
@@ -307,6 +334,8 @@ export function DispatchDetailPage() {
           onConfirm={() => setConfirmOpen(true)}
           onCancel={() => setCancelOpen(true)}
           onAssign={() => assign.mutate()}
+          onAcknowledgeCopy={() => acknowledgeCopy.mutate()}
+          onOnboard={() => onboard.mutate()}
           onStart={() => start.mutate()}
           onAck={() => {
             setActionError(null)
@@ -556,6 +585,8 @@ function DispatchBody({
   onConfirm,
   onCancel,
   onAssign,
+  onAcknowledgeCopy,
+  onOnboard,
   onStart,
   onAck,
   onFail,
@@ -580,6 +611,8 @@ function DispatchBody({
   onConfirm: () => void
   onCancel: () => void
   onAssign: () => void
+  onAcknowledgeCopy: () => void
+  onOnboard: () => void
   onStart: () => void
   onAck: () => void
   onFail: () => void
@@ -589,7 +622,16 @@ function DispatchBody({
   // Same gate as /orders/:orderId — warehouse roles must not land on No Access.
   const canOpenOrder =
     can("orders.capture") || can("orders.verify") || can("operations.monitor")
-  const deliveryReady = request.stock_consumed && ["dispatched", "in_transit"].includes(request.status)
+  const canOpenInvoice = invoiceNavPermissions.some((permission) => can(permission))
+  const canPrepareInvoice = can("invoice_notes.prepare")
+  // Proof stays on the existing photo/signature path, after Start delivery.
+  const deliveryReady = request.stock_consumed && request.status === "in_transit"
+  const handoverStep = driverHandoverStep({
+    status: request.status,
+    driverCopySentAt: request.driver_copy_sent_at,
+    driverCopyAcknowledgedAt: request.driver_copy_acknowledged_at,
+    stockOnboardedAt: request.stock_onboarded_at,
+  })
   const canAssignNow =
     canAssign && canAssignDeliveryBeforeConfirm(request.status, request.stock_consumed)
   const assignmentReady = Boolean(request.assigned_to && request.vehicle_id)
@@ -600,6 +642,8 @@ function DispatchBody({
     status: request.status,
     assignedTo: request.assigned_to,
     vehicleId: request.vehicle_id ?? null,
+    driverCopyAcknowledgedAt: request.driver_copy_acknowledged_at,
+    stockOnboardedAt: request.stock_onboarded_at,
   })
   const loadKg = loadWeight?.total_weight_kg ?? null
   const loadComplete = loadWeight?.complete === true
@@ -654,6 +698,21 @@ function DispatchBody({
           </dd>
         </div>
         <div>
+          <dt className="text-slate-500">Invoice note</dt>
+          <dd>
+            {request.invoice_note_id && canOpenInvoice ? (
+              <Link className="underline" to={`/invoices/${request.invoice_note_id}`}>
+                {request.invoice_note_number ?? "Open invoice note"}
+                {request.invoice_note_status ? ` (${request.invoice_note_status})` : ""}
+              </Link>
+            ) : request.invoice_note_id ? (
+              request.invoice_note_number ?? "Prepared"
+            ) : (
+              "None"
+            )}
+          </dd>
+        </div>
+        <div>
           <dt className="text-slate-500">Shipment document</dt>
           <dd>
             {request.shipment_number
@@ -692,6 +751,14 @@ function DispatchBody({
         <div>
           <dt className="text-slate-500">Assigned to</dt>
           <dd>{request.assigned_to_name ?? "Unassigned"}</dd>
+        </div>
+        <div>
+          <dt className="text-slate-500">Helpers</dt>
+          <dd>
+            {(request.helpers ?? []).length > 0
+              ? (request.helpers ?? []).map((helper) => helper.full_name).join(", ")
+              : "None"}
+          </dd>
         </div>
         <div>
           <dt className="text-slate-500">Vehicle</dt>
@@ -764,12 +831,76 @@ function DispatchBody({
           { label: "Dispatch prepared", at: request.created_at },
           { label: "Crew / vehicle assigned", at: request.assigned_at },
           { label: "Godown dispatch time", at: request.dispatched_at },
+          { label: "Invoice copy sent to driver", at: request.driver_copy_sent_at ?? null },
+          { label: "Driver acknowledged invoice copy", at: request.driver_copy_acknowledged_at ?? null },
+          { label: "Stock onboarded into the vehicle", at: request.stock_onboarded_at ?? null },
           { label: "In transit", at: request.in_transit_at },
           { label: "Shop delivery time", at: request.delivered_at },
           { label: "POD acknowledged", at: request.acknowledged_at },
           { label: "POD photo captured", at: request.pod_captured_at },
         ]}
       />
+
+      {request.driver_copy ? (
+        <section className="rounded-2xl bg-white p-4 ring-1 ring-slate-200/80">
+          <h2 className="text-base font-semibold">Driver invoice copy</h2>
+          <p className="mt-1 text-sm text-slate-600">
+            {request.driver_copy.note_number} · {request.driver_copy.shop_name ?? "Shop"}
+            {request.driver_copy.shop_address ? ` · ${request.driver_copy.shop_address}` : ""}
+          </p>
+          <p className="mt-1 text-xs text-slate-500">
+            Cases only. Prices and GST stay off this copy. This is not a tax invoice.
+          </p>
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-min min-w-full text-left text-sm">
+              <thead className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
+                <tr>
+                  <th className="px-3 py-2 font-medium">Product</th>
+                  <th className="px-3 py-2 font-medium">Cases</th>
+                  <th className="px-3 py-2 font-medium">Billing units</th>
+                </tr>
+              </thead>
+              <tbody>
+                {request.driver_copy.lines.map((line) => (
+                  <tr key={`${line.product_sku}-${line.product_name}`} className="border-b border-slate-100 last:border-0">
+                    <td className="px-3 py-2">
+                      {line.product_sku} · {line.product_name}
+                    </td>
+                    <td className="px-3 py-2">{line.shipped_cases}</td>
+                    <td className="px-3 py-2">
+                      {String(line.billed_quantity)} {line.billing_unit}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ) : null}
+
+      {canExecute && handoverStep === "waiting_send" ? (
+        <p role="status" className="text-sm text-slate-600">
+          Waiting for the Godown Manager to send the invoice copy. Delivery stays blocked until you acknowledge it and confirm stock onboarded.
+        </p>
+      ) : null}
+      {canPrepareInvoice && request.status === "dispatched" && !request.invoice_note_id ? (
+        <p role="status" className="text-sm text-slate-600">
+          Prepare the invoice note, then send the driver copy. The driver cannot start until that copy is acknowledged and stock is onboarded.
+        </p>
+      ) : null}
+      {canPrepareInvoice &&
+      request.status === "dispatched" &&
+      request.invoice_note_id &&
+      !request.driver_copy_sent_at ? (
+        <p role="status" className="text-sm text-slate-600">
+          Open the invoice note and send the driver copy before the driver starts delivery.
+        </p>
+      ) : null}
+      {driverHandoverStepLabel(handoverStep) && request.status === "dispatched" ? (
+        <p role="status" className="text-sm text-slate-600">
+          Next step: {driverHandoverStepLabel(handoverStep)}.
+        </p>
+      ) : null}
 
       {actionError ? (
         <p role="alert" className="text-sm text-destructive">
@@ -782,7 +913,7 @@ function DispatchBody({
       !request.stock_consumed &&
       !assignmentReady ? (
         <p role="status" className="text-sm text-slate-600">
-          Waiting for Office Manager to assign delivery personnel and a vehicle before confirm.
+          Waiting for the delivery plan to have a driver and vehicle before confirm.
         </p>
       ) : null}
       {canAssignNow && !canConfirm ? (
@@ -802,9 +933,32 @@ function DispatchBody({
             Cancel before consumption
           </Button>
         ) : null}
+        {canExecute && handoverStep === "acknowledge" ? (
+          <Button type="button" onClick={onAcknowledgeCopy} disabled={pending}>
+            {pending ? "Updating" : "Acknowledge invoice copy"}
+          </Button>
+        ) : null}
+        {canExecute && handoverStep === "onboard" ? (
+          <Button type="button" onClick={onOnboard} disabled={pending}>
+            {pending ? "Updating" : "Stock onboarded into the vehicle"}
+          </Button>
+        ) : null}
         {startReady ? (
           <Button type="button" onClick={onStart} disabled={pending}>
             {pending ? "Updating" : "Start delivery"}
+          </Button>
+        ) : null}
+        {canPrepareInvoice && request.stock_consumed && !request.invoice_note_id ? (
+          <Button asChild variant="outline">
+            <Link to="/invoices">Prepare invoice note</Link>
+          </Button>
+        ) : null}
+        {canOpenInvoice &&
+        request.invoice_note_id &&
+        request.status === "dispatched" &&
+        !request.driver_copy_sent_at ? (
+          <Button asChild>
+            <Link to={`/invoices/${request.invoice_note_id}`}>Send to driver</Link>
           </Button>
         ) : null}
         {canExecute && deliveryReady ? (

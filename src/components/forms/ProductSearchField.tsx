@@ -10,6 +10,7 @@ import {
 /**
  * Searchable product picker. Results come from search_products, not a 1,000-row dump.
  * Duplicate names stay distinct because options are keyed by id and labeled with SKU.
+ * Pass supplierId to browse one company's full active catalog (up to the RPC cap).
  */
 export function ProductSearchField({
   label,
@@ -19,6 +20,10 @@ export function ProductSearchField({
   activeOnly = true,
   supplierId = null,
   disabled = false,
+  /** When false, only aria-label is set — avoids a stacked duplicate under a fieldset legend. */
+  showLabel = true,
+  /** Extra classes on the combobox input (e.g. order-form cube borders). */
+  inputClassName,
   error,
 }: {
   label: string
@@ -28,6 +33,8 @@ export function ProductSearchField({
   activeOnly?: boolean
   supplierId?: string | null
   disabled?: boolean
+  showLabel?: boolean
+  inputClassName?: string
   error?: string
 }) {
   const listId = useId()
@@ -35,6 +42,8 @@ export function ProductSearchField({
   const [typed, setTyped] = useState("")
   const [debounced, setDebounced] = useState("")
   const [open, setOpen] = useState(false)
+  // Company-scoped browse needs the full page; unscoped search stays small.
+  const resultLimit = supplierId ? 200 : 50
 
   useEffect(() => {
     const handle = window.setTimeout(() => setDebounced(typed.trim()), 200)
@@ -60,12 +69,13 @@ export function ProductSearchField({
   })
 
   const matches = useQuery({
-    queryKey: ["product-search", debounced, activeOnly, supplierId],
+    queryKey: ["product-search", debounced, activeOnly, supplierId, resultLimit],
     queryFn: () =>
       searchProducts({
         query: debounced,
         activeOnly,
         supplierId,
+        limit: resultLimit,
       }),
     enabled: open && !disabled,
   })
@@ -73,12 +83,17 @@ export function ProductSearchField({
   const selectedLabel = selected.data ? productSearchLabel(selected.data) : ""
   const display = open ? typed : selectedLabel
   const rows = matches.data ?? []
+  const placeholder = disabled
+    ? "Select a company first"
+    : supplierId
+      ? "Type a SKU or name, or scroll the list"
+      : "Type a SKU or name"
 
   return (
     // Dropdown is absolutely positioned so sibling Cases/Pieces cells do not stretch.
     <div ref={rootRef} className="relative grid gap-1">
       <label className="grid gap-1 text-sm">
-        {label}
+        {showLabel ? label : null}
         <input
           role="combobox"
           aria-label={label}
@@ -88,10 +103,14 @@ export function ProductSearchField({
           autoComplete="off"
           disabled={disabled}
           required={required && value === ""}
-          className="h-10 rounded-lg border border-input bg-transparent px-2.5 text-sm"
+          className={
+            inputClassName ??
+            "h-10 rounded-lg border border-input bg-transparent px-2.5 text-sm"
+          }
           value={display}
-          placeholder="Type a SKU or name"
+          placeholder={placeholder}
           onFocus={() => {
+            if (disabled) return
             setTyped((current) => (open ? current : selectedLabel))
             setOpen(true)
           }}
@@ -102,11 +121,11 @@ export function ProductSearchField({
           }}
         />
       </label>
-      {open ? (
+      {open && !disabled ? (
         <ul
           id={listId}
           role="listbox"
-          className="absolute left-0 right-0 top-full z-30 mt-1 max-h-48 overflow-auto rounded-lg border border-input bg-card text-sm shadow-sm"
+          className="absolute left-0 right-0 top-full z-30 mt-1 max-h-60 overflow-auto rounded-lg border border-input bg-card text-sm shadow-sm"
           onMouseDown={(event) => event.preventDefault()}
           onWheel={(event) => event.stopPropagation()}
         >

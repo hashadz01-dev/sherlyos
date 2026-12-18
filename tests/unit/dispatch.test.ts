@@ -4,6 +4,7 @@ import {
   canReassignDelivery,
   dispatchDetailBackLink,
   canStartDelivery,
+  driverHandoverStep,
   cutoverBlocksDeliveryReturn,
   cutoverBlocksDispatch,
   isStaleDispatchVersion,
@@ -65,14 +66,51 @@ describe("dispatch rules", () => {
         status: "dispatched",
         assignedTo: "driver",
         vehicleId: "vehicle",
+        driverCopyAcknowledgedAt: "2026-12-19T00:00:00Z",
+        stockOnboardedAt: "2026-12-19T00:05:00Z",
       }),
     ).toBe(true)
     expect(
       canStartDelivery({
         status: "dispatched",
         assignedTo: "driver",
-        vehicleId: null,
+        vehicleId: "vehicle",
       }),
     ).toBe(false)
+    expect(
+      canStartDelivery({
+        status: "dispatched",
+        assignedTo: "driver",
+        vehicleId: null,
+        driverCopyAcknowledgedAt: "2026-12-19T00:00:00Z",
+        stockOnboardedAt: "2026-12-19T00:05:00Z",
+      }),
+    ).toBe(false)
+  })
+
+  it("orders driver handover before the existing start and proof path", () => {
+    expect(driverHandoverStep({ status: "dispatched" })).toBe("waiting_send")
+    expect(
+      driverHandoverStep({
+        status: "dispatched",
+        driverCopySentAt: "2026-12-19T00:00:00Z",
+      }),
+    ).toBe("acknowledge")
+    expect(
+      driverHandoverStep({
+        status: "dispatched",
+        driverCopySentAt: "2026-12-19T00:00:00Z",
+        driverCopyAcknowledgedAt: "2026-12-19T00:01:00Z",
+      }),
+    ).toBe("onboard")
+    expect(
+      driverHandoverStep({
+        status: "dispatched",
+        driverCopySentAt: "2026-12-19T00:00:00Z",
+        driverCopyAcknowledgedAt: "2026-12-19T00:01:00Z",
+        stockOnboardedAt: "2026-12-19T00:02:00Z",
+      }),
+    ).toBe("start")
+    expect(driverHandoverStep({ status: "in_transit" })).toBe("continue")
   })
 })

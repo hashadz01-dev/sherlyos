@@ -149,7 +149,9 @@ async function setup() {
           'destination_crate_id', crate_id,
           'document_cases', 4,
           'counted_cases', 3,
-          'damaged_cases', 2
+          'damaged_cases', 2,
+          'buying_price_per_piece', 4,
+          'selling_price_per_piece', 5
         ))
       ) ->> 'id')::uuid;
       perform public.submit_stock_receipt(posted_receipt);

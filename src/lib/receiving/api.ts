@@ -18,6 +18,10 @@ export type ReceivingOptions = {
     sku: string
     name: string
     expiry_policy: "expiry_controlled" | "non_expiring" | null
+    billing_unit?: string | null
+    billed_units_per_case?: number | string | null
+    /** Current default catalog sell rate per billed piece, if one is active. */
+    current_selling_price_per_piece?: number | string | null
   }[]
   zones: { id: string; branch_id: string; code: string; name: string }[]
   crates: { id: string; zone_id: string; code: string; name: string | null }[]
@@ -49,6 +53,12 @@ export type ReceiptLine = {
   accepted_cases: number
   /** INR sell price per carton case at receive time; null on legacy lines. */
   price_per_case: number | string | null
+  /** INR purchase cost of one billed piece; null on legacy lines. */
+  buying_price_per_piece: number | string | null
+  /** INR sell price of one billed piece; null on legacy lines. */
+  selling_price_per_piece: number | string | null
+  /** Pack conversion snapshotted at receiving. */
+  billed_units_per_case: number | string | null
   lot_attributions: ReceiptLotAttribution[]
 }
 
@@ -131,7 +141,8 @@ export type ReceiptLinePayload = {
   document_cases: number
   counted_cases: number
   damaged_cases: number
-  price_per_case: number
+  buying_price_per_piece: number
+  selling_price_per_piece: number
 }
 
 export function listReceivingOptions() {

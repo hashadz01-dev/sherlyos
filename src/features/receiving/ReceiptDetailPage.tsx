@@ -155,7 +155,8 @@ function ReceiptDetail({ receipt }: { receipt: StockReceipt }) {
           document_cases: Number(line.documentCases),
           counted_cases: Number(line.countedCases),
           damaged_cases: Number(line.damagedCases),
-          price_per_case: Number(line.pricePerCase),
+          buying_price_per_piece: Number(line.buyingPricePerPiece),
+          selling_price_per_piece: Number(line.sellingPricePerPiece),
         })),
         target_refill_request: values.refillRequestId || null,
       }),
@@ -230,11 +231,15 @@ function ReceiptDetail({ receipt }: { receipt: StockReceipt }) {
       documentCases: String(line.document_cases),
       countedCases: String(line.counted_cases),
       damagedCases: String(line.damaged_cases),
-      // Legacy lines may be null until the draft is saved again with a rate.
-      pricePerCase:
-        line.price_per_case == null || line.price_per_case === ""
+      // Legacy lines may be null until the draft is saved again with piece prices.
+      buyingPricePerPiece:
+        line.buying_price_per_piece == null || line.buying_price_per_piece === ""
           ? ""
-          : String(line.price_per_case),
+          : String(line.buying_price_per_piece),
+      sellingPricePerPiece:
+        line.selling_price_per_piece == null || line.selling_price_per_piece === ""
+          ? ""
+          : String(line.selling_price_per_piece),
     })),
   }
 
@@ -672,7 +677,8 @@ function ReceiptLines({ receipt }: { receipt: StockReceipt }) {
             <th className="px-4 py-3 text-right font-medium">Counted Cases</th>
             <th className="px-4 py-3 text-right font-medium">Damaged Cases</th>
             <th className="px-4 py-3 text-right font-medium">Accepted Cases</th>
-            <th className="px-4 py-3 text-right font-medium">Price per case</th>
+            <th className="px-4 py-3 text-right font-medium">Buy / piece</th>
+            <th className="px-4 py-3 text-right font-medium">Sell / piece</th>
           </tr>
         </thead>
         <tbody>
@@ -690,9 +696,16 @@ function ReceiptLines({ receipt }: { receipt: StockReceipt }) {
               <td className="px-4 py-3 text-right">{line.damaged_cases}</td>
               <td className="px-4 py-3 text-right">{line.accepted_cases}</td>
               <td className="px-4 py-3 text-right">
-                {line.price_per_case == null || line.price_per_case === ""
+                {line.buying_price_per_piece == null || line.buying_price_per_piece === ""
                   ? "—"
-                  : formatInr(line.price_per_case)}
+                  : formatInr(line.buying_price_per_piece)}
+              </td>
+              <td className="px-4 py-3 text-right">
+                {line.selling_price_per_piece == null || line.selling_price_per_piece === ""
+                  ? line.price_per_case == null || line.price_per_case === ""
+                    ? "—"
+                    : `${formatInr(line.price_per_case)} / case`
+                  : formatInr(line.selling_price_per_piece)}
               </td>
             </tr>
           ))}

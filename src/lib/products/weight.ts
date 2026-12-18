@@ -1,6 +1,7 @@
 /**
  * Product / load weight helpers for piece → case → order containment.
  * Piece weight is grams; case weight is piece × billed units per case.
+ * Order total = requested_cases × case weight (pieces already folded into cases).
  */
 
 export type LoadWeightSummary = {
@@ -18,6 +19,42 @@ function asNumber(value: number | string | null | undefined) {
   return Number.isFinite(parsed) ? parsed : null
 }
 
+/**
+ * Best-effort net grams per piece from SKU/name pack size (100G, 1KG, 200ML, 1L).
+ * ml/L use ≈1 g/ml for vehicle planning; bag counts without a mass unit return null.
+ */
+export function inferPieceWeightGrams(
+  sku: string | null | undefined,
+  name: string | null | undefined = null,
+) {
+  for (const source of [sku, name]) {
+    if (!source?.trim()) continue
+    const kg = source.match(/([0-9]+(?:\.[0-9]+)?)\s*kg\b/i)
+    if (kg) return roundGrams(Number(kg[1]) * 1000)
+    const g = source.match(/([0-9]+(?:\.[0-9]+)?)\s*g\b/i)
+    if (g) return roundGrams(Number(g[1]))
+    const ml = source.match(/([0-9]+(?:\.[0-9]+)?)\s*ml\b/i)
+    if (ml) return roundGrams(Number(ml[1]))
+    const liter = source.match(/([0-9]+(?:\.[0-9]+)?)\s*l\b/i)
+    if (liter) return roundGrams(Number(liter[1]) * 1000)
+  }
+  return null
+}
+
+function roundGrams(value: number) {
+  if (!Number.isFinite(value) || value <= 0) return null
+  return Math.round(value * 1000) / 1000
+}
+
+/** Prefer the stored piece weight; otherwise infer from SKU/name. */
+export function resolvePieceWeightGrams(options: {
+  pieceWeightGrams?: number | string | null
+  sku?: string | null
+  name?: string | null
+}) {
+  return asNumber(options.pieceWeightGrams) ?? inferPieceWeightGrams(options.sku, options.name)
+}
+
 /** Case net weight in grams when both piece weight and pack size are known. */
 export function caseWeightGrams(
   pieceWeightGrams: number | string | null | undefined,
@@ -27,6 +64,23 @@ export function caseWeightGrams(
   const units = asNumber(billedUnitsPerCase)
   if (piece == null || units == null || piece <= 0 || units <= 0) return null
   return Math.round(piece * units * 1000) / 1000
+}
+
+/**
+ * Line containment grams: cases (including fractional from pieces) × pack size × piece grams.
+ */
+export function lineContainmentGrams(options: {
+  requestedCases: number | string | null | undefined
+  pieceWeightGrams?: number | string | null
+  billedUnitsPerCase?: number | string | null
+  sku?: string | null
+  name?: string | null
+}) {
+  const cases = asNumber(options.requestedCases)
+  const piece = resolvePieceWeightGrams(options)
+  const caseGrams = caseWeightGrams(piece, options.billedUnitsPerCase)
+  if (cases == null || cases < 0 || caseGrams == null) return null
+  return Math.round(cases * caseGrams * 1000) / 1000
 }
 
 export function formatGrams(grams: number | string | null | undefined) {

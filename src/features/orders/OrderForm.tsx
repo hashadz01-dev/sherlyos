@@ -1,12 +1,16 @@
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { ProductSearchField } from "@/components/forms/ProductSearchField"
 import { Button } from "@/components/ui/button"
 import { OrderVoiceNoteField } from "@/features/orders/components/OrderVoiceNoteField"
 import { useUnsavedWorkGuard } from "@/hooks/use-unsaved-work-guard"
+import { getProduct } from "@/lib/masters/product-search"
 import type {
   OrderCatalogProduct,
+  OrderCatalogRoute,
   OrderCatalogShop,
   OrderLineInput,
+  OrderProductCompany,
+  OrderShopRouteMembership,
   OrderSource,
 } from "@/lib/orders/api"
 import {
@@ -14,6 +18,11 @@ import {
   parseUnitsPerCase,
   requestedCasesFromCapture,
 } from "@/lib/orders/line-quantity"
+import {
+  UNASSIGNED_ROUTE_ID,
+  resolveInitialRouteId,
+  routeOptionLabel,
+} from "@/lib/orders/route-filter"
 
 export type OrderFormValues = {
   shopId: string
@@ -27,11 +36,23 @@ export type OrderFormValues = {
 }
 
 type DraftLine = {
+  /** Supplier company that narrows the product list for this line. */
+  supplierId: string
   product_id: string
   /** Raw text so empty/backspace works; leading zeros are not forced. */
   casesText: string
   piecesText: string
   units_per_case: number | null
+}
+
+function emptyDraftLine(): DraftLine {
+  return {
+    supplierId: "",
+    product_id: "",
+    casesText: "1",
+    piecesText: "",
+    units_per_case: null,
+  }
 }
 
 const sources: { value: OrderSource; label: string }[] = [
@@ -57,10 +78,9 @@ function qtyFromText(text: string) {
 }
 
 function toDraftLines(lines: OrderLineInput[]): DraftLine[] {
-  if (lines.length === 0) {
-    return [{ product_id: "", casesText: "1", piecesText: "", units_per_case: null }]
-  }
+  if (lines.length === 0) return [emptyDraftLine()]
   return lines.map((line) => ({
+    supplierId: "",
     product_id: line.product_id,
     casesText: String(line.requested_cases),
     piecesText: "",
@@ -70,6 +90,9 @@ function toDraftLines(lines: OrderLineInput[]): DraftLine[] {
 
 export function OrderForm({
   shops,
+  routes,
+  memberships,
+  companies,
   products,
   initial,
   submitLabel,
@@ -82,6 +105,9 @@ export function OrderForm({
   existingVoiceNotePath = null,
 }: {
   shops: OrderCatalogShop[]
+  routes: OrderCatalogRoute[]
+  memberships: OrderShopRouteMembership[]
+  companies: OrderProductCompany[]
   products: OrderCatalogProduct[]
   initial: OrderFormValues
   submitLabel: string
@@ -91,6 +117,9 @@ export function OrderForm({
   simplified?: boolean
   existingVoiceNotePath?: string | null
 }) {
+  const [routeId, setRouteId] = useState(() =>
+    resolveInitialRouteId(initial.shopId, routes, memberships),
+  )
   const [shopId, setShopId] = useState(initial.shopId)
   const [source, setSource] = useState<OrderSource>(
     simplified ? "salesperson" : initial.source,
@@ -104,7 +133,91 @@ export function OrderForm({
   useUnsavedWorkGuard("order-form", dirty)
   const markDirty = () => setDirty(true)
 
-  const activeShops = shops.filter((shop) => shop.is_active)
+  // Edit/resume: resolve each line's company from the saved product id.
+  useEffect(() => {
+    let cancelled = false
+    const needing = lines
+      .map((line, index) => ({ line, index }))
+      .filter(({ line }) => line.product_id !== "" && line.supplierId === "")
+    if (needing.length === 0) return
+
+    void (async () => {
+      const updates = await Promise.all(
+        needing.map(async ({ line, index }) => {
+          const product = await getProduct(line.product_id)
+          return {
+            index,
+            supplierId: product?.supplier_id ?? "",
+            unitsPerCase: parseUnitsPerCase(product?.billed_units_per_case),
+          }
+        }),
+      )
+      if (cancelled) return
+      setLines((current) =>
+        current.map((item, itemIndex) => {
+          const hit = updates.find((row) => row.index === itemIndex)
+          if (!hit || item.supplierId !== "") return item
+          return {
+            ...item,
+            supplierId: hit.supplierId,
+            units_per_case: item.units_per_case ?? hit.unitsPerCase,
+          }
+        }),
+      )
+    })()
+
+    return () => {
+      cancelled = true
+    }
+    // Only hydrate from the initial product ids once on mount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const activeShops = useMemo(
+    () => shops.filter((shop) => shop.is_active),
+    [shops],
+  )
+  const activeShopIds = useMemo(
+    () => new Set(activeShops.map((shop) => shop.id)),
+    [activeShops],
+  )
+
+  // Only offer routes that still have at least one shop the user can see.
+  const selectableRoutes = useMemo(() => {
+    const routeIdsWithShops = new Set(
+      memberships
+        .filter((row) => activeShopIds.has(row.shop_id))
+        .map((row) => row.route_id),
+    )
+    return routes
+      .filter((route) => route.is_active && routeIdsWithShops.has(route.id))
+      .slice()
+      .sort((left, right) => left.sort_order - right.sort_order)
+  }, [activeShopIds, memberships, routes])
+
+  const assignedShopIds = useMemo(
+    () => new Set(memberships.map((row) => row.shop_id)),
+    [memberships],
+  )
+  const hasUnassignedShops = activeShops.some((shop) => !assignedShopIds.has(shop.id))
+
+  const shopsForRoute = useMemo(() => {
+    if (!routeId) return []
+    if (routeId === UNASSIGNED_ROUTE_ID) {
+      return activeShops
+        .filter((shop) => !assignedShopIds.has(shop.id))
+        .slice()
+        .sort((left, right) => left.name.localeCompare(right.name))
+    }
+    const byId = new Map(activeShops.map((shop) => [shop.id, shop]))
+    return memberships
+      .filter((row) => row.route_id === routeId)
+      .slice()
+      .sort((left, right) => left.visit_sequence - right.visit_sequence)
+      .map((row) => byId.get(row.shop_id))
+      .filter((shop): shop is OrderCatalogShop => shop != null)
+  }, [activeShops, assignedShopIds, memberships, routeId])
+
   // Catalog prop is retained so existing loaders keep compiling; the picker
   // searches server-side and no longer maps this array.
   void products
@@ -133,6 +246,7 @@ export function OrderForm({
   }, [lines])
 
   const valid =
+    routeId !== "" &&
     shopId !== "" &&
     lines.length > 0 &&
     resolvedLines.every((line) => line.valid)
@@ -157,6 +271,32 @@ export function OrderForm({
       }}
     >
       <label className="grid gap-1 text-sm">
+        Route
+        <select
+          className="rounded-xl border bg-card px-3 py-2"
+          value={routeId}
+          onChange={(event) => {
+            markDirty()
+            const nextRouteId = event.target.value
+            setRouteId(nextRouteId)
+            // Changing route invalidates a shop that is not on the new list.
+            setShopId("")
+          }}
+          required
+        >
+          <option value="">Select a route</option>
+          {selectableRoutes.map((route) => (
+            <option key={route.id} value={route.id}>
+              {routeOptionLabel(route)}
+            </option>
+          ))}
+          {hasUnassignedShops ? (
+            <option value={UNASSIGNED_ROUTE_ID}>Unassigned route</option>
+          ) : null}
+        </select>
+      </label>
+
+      <label className="grid gap-1 text-sm">
         Shop
         <select
           className="rounded-xl border bg-card px-3 py-2"
@@ -166,9 +306,12 @@ export function OrderForm({
             setShopId(event.target.value)
           }}
           required
+          disabled={routeId === ""}
         >
-          <option value="">Select a shop</option>
-          {activeShops.map((shop) => (
+          <option value="">
+            {routeId === "" ? "Select a route first" : "Select a shop"}
+          </option>
+          {shopsForRoute.map((shop) => (
             <option key={shop.id} value={shop.id}>
               {shop.name}
             </option>
@@ -200,13 +343,51 @@ export function OrderForm({
         <legend className="text-sm font-medium">Products</legend>
         {lines.map((line, index) => {
           const resolved = resolvedLines[index]
+          const companyReady = line.supplierId !== ""
           return (
-            <div key={index} className="grid gap-2">
-              <div className="grid items-start gap-2 sm:grid-cols-[1fr_auto_auto]">
+            <div key={index} className="grid gap-2 rounded-xl border border-border/70 p-3">
+              <label className="grid gap-1 text-sm">
+                Company
+                <select
+                  className="rounded-xl border bg-card px-3 py-2"
+                  value={line.supplierId}
+                  onChange={(event) => {
+                    markDirty()
+                    const nextSupplierId = event.target.value
+                    setLines((current) =>
+                      current.map((item, itemIndex) =>
+                        itemIndex === index
+                          ? {
+                              ...item,
+                              supplierId: nextSupplierId,
+                              // Company change drops a product that is no longer in scope.
+                              product_id: "",
+                              units_per_case: null,
+                            }
+                          : item,
+                      ),
+                    )
+                  }}
+                  required
+                >
+                  <option value="">Select a company</option>
+                  {companies.map((company) => (
+                    <option key={company.id} value={company.id}>
+                      {company.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              {/* One row of matching cubes: Product · Cases · Pieces · Remove */}
+              <div className="grid items-end gap-2 sm:grid-cols-[1fr_auto]">
                 <ProductSearchField
                   label="Product"
                   value={line.product_id}
+                  supplierId={companyReady ? line.supplierId : null}
+                  disabled={!companyReady}
                   required
+                  inputClassName="h-10 w-full rounded-xl border border-slate-300 bg-card px-3 py-2 text-sm shadow-none outline-none focus-visible:border-slate-400"
                   onChange={(productId, product) => {
                     markDirty()
                     setLines((current) =>
@@ -215,6 +396,8 @@ export function OrderForm({
                           ? {
                               ...item,
                               product_id: productId,
+                              // Keep company in sync if search returns a supplier id.
+                              supplierId: product?.supplier_id || item.supplierId,
                               units_per_case: parseUnitsPerCase(
                                 product?.billed_units_per_case,
                               ),
@@ -224,7 +407,7 @@ export function OrderForm({
                     )
                   }}
                 />
-                <div className="flex items-start gap-3">
+                <div className="flex items-end gap-3">
                   {/* Separate closed boxes — not a joined bar with a mid divider */}
                   <label className="grid w-[5.5rem] gap-1 text-sm">
                     Cases
@@ -266,21 +449,20 @@ export function OrderForm({
                       }}
                     />
                   </label>
-                  <div className="flex items-end pt-6">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={lines.length === 1}
-                      onClick={() => {
-                        markDirty()
-                        setLines((current) =>
-                          current.filter((_, itemIndex) => itemIndex !== index),
-                        )
-                      }}
-                    >
-                      Remove
-                    </Button>
-                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-10"
+                    disabled={lines.length === 1}
+                    onClick={() => {
+                      markDirty()
+                      setLines((current) =>
+                        current.filter((_, itemIndex) => itemIndex !== index),
+                      )
+                    }}
+                  >
+                    Remove
+                  </Button>
                 </div>
               </div>
               {line.product_id &&
@@ -303,10 +485,7 @@ export function OrderForm({
           variant="outline"
           onClick={() => {
             markDirty()
-            setLines((current) => [
-              ...current,
-              { product_id: "", casesText: "1", piecesText: "", units_per_case: null },
-            ])
+            setLines((current) => [...current, emptyDraftLine()])
           }}
         >
           Add products

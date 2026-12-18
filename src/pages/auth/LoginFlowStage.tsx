@@ -125,7 +125,7 @@ const STAGES = [
     Figure: InvoiceNote,
     tag: "5 Invoice note",
     label: "A draft invoice note",
-    caption: "Draft invoice note prepared from the confirmed dispatch.",
+    caption: "Draft invoice note prepared, then sent to the driver.",
     act: 1 as const,
   },
   {
@@ -133,7 +133,7 @@ const STAGES = [
     Figure: DeliveryVan,
     tag: "6 Deliver",
     label: "A delivery van",
-    caption: "Delivered to the shop with proof of delivery.",
+    caption: "Driver acknowledges the copy, onboards stock, then delivers with proof.",
     act: 1 as const,
   },
   {

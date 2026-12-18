@@ -1,12 +1,10 @@
-import { RefreshCw, X } from "lucide-react"
+import { RefreshCw } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { ReportBranchSelect } from "@/features/reports/BranchFilterNote"
-import type { ReportBranchOption } from "@/lib/branches/operational"
 import { formatIst } from "@/lib/datetime/ist"
 
 /**
- * Single compact command-centre header: title, refresh, and godown filter.
- * Historical period selection stays disabled until Phase 3 reporting is approved.
+ * Compact command-centre header: title, snapshot period, and refresh.
+ * Godown filtering stays on the report screens, not this overview.
  */
 export function DashboardHeader({
   email,
@@ -15,10 +13,6 @@ export function DashboardHeader({
   refreshing,
   onRefresh,
   showFilters,
-  branchId,
-  onBranch,
-  branches,
-  onClear,
   cutoverOff,
 }: {
   email?: string | null
@@ -27,10 +21,6 @@ export function DashboardHeader({
   refreshing: boolean
   onRefresh: () => void
   showFilters: boolean
-  branchId: string
-  onBranch: (value: string) => void
-  branches: ReportBranchOption[]
-  onClear: () => void
   cutoverOff: boolean
 }) {
   const roleLabel =
@@ -39,7 +29,6 @@ export function DashboardHeader({
     dataUpdatedAt && dataUpdatedAt > 0
       ? formatIst(dataUpdatedAt)
       : "—"
-  const filtersActive = Boolean(branchId)
 
   return (
     <header className="mb-4 rounded-2xl bg-white p-4 ring-1 ring-slate-200/80 sm:p-5">
@@ -79,33 +68,18 @@ export function DashboardHeader({
 
         <div className="flex flex-wrap items-end gap-2">
           {showFilters ? (
-            <>
-              <div className="min-w-[11rem]">
-                <ReportBranchSelect
-                  value={branchId}
-                  onChange={onBranch}
-                  branches={branches}
-                />
-              </div>
-              <label className="grid gap-1 text-sm font-medium text-slate-500">
-                Reporting period
-                <select
-                  className="h-10 cursor-not-allowed rounded-lg border border-input bg-slate-50 px-2.5 text-sm font-normal text-slate-500"
-                  value="snapshot"
-                  disabled
-                  aria-disabled="true"
-                  title="Historical period reporting is not enabled yet"
-                >
-                  <option value="snapshot">Current Snapshot</option>
-                </select>
-              </label>
-              {filtersActive ? (
-                <Button type="button" variant="ghost" size="sm" onClick={onClear}>
-                  <X className="mr-1 size-3.5" aria-hidden="true" />
-                  Clear godown
-                </Button>
-              ) : null}
-            </>
+            <label className="grid gap-1 text-sm font-medium text-slate-500">
+              Reporting period
+              <select
+                className="h-10 cursor-not-allowed rounded-lg border border-input bg-slate-50 px-2.5 text-sm font-normal text-slate-500"
+                value="snapshot"
+                disabled
+                aria-disabled="true"
+                title="Historical period reporting is not enabled yet"
+              >
+                <option value="snapshot">Current Snapshot</option>
+              </select>
+            </label>
           ) : null}
           <Button
             type="button"
@@ -132,19 +106,11 @@ export function DashboardHeader({
           <span className="rounded-full bg-slate-100 px-2 py-0.5 font-medium text-slate-600">
             Historical period unavailable
           </span>
-          {branchId ? (
-            <span className="rounded-full bg-blue-50 px-2 py-0.5 font-medium text-blue-900 ring-1 ring-blue-200/70">
-              Godown filter active
-            </span>
-          ) : null}
           {cutoverOff ? (
             <span className="text-slate-500">
               Lot cutover inactive — available-to-pick stays not applicable.
             </span>
           ) : null}
-          <span className="text-slate-500">
-            “All authorized godowns” can include inactive godown stock.
-          </span>
         </div>
       ) : null}
     </header>

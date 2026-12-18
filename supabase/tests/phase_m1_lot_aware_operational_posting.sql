@@ -525,7 +525,7 @@ begin
       'destination_crate_id', current_setting('sherlyos.crate_a')::uuid,
       'document_cases', 5,
       'counted_cases', 5,
-      'damaged_cases', 0, 'price_per_case', 100
+      'damaged_cases', 0, 'buying_price_per_piece', 4, 'selling_price_per_piece', 5
     ))
   );
   line_id := (receipt -> 'lines' -> 0 ->> 'id')::uuid;

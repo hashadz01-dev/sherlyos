@@ -99,10 +99,26 @@ describe("master data forms", () => {
       displayName: "  Van 1  ",
       capacityCases: "",
       capacityKg: "",
+      capacityStatus: "provisional",
+      verificationBasis: "",
       notes: "",
     })
     expect(parsed.displayName).toBe("Van 1")
     expect(parsed.capacityCases).toBe("")
     expect(parsed.capacityKg).toBe("")
+  })
+
+  it("rejects a verified capacity without a verification basis", () => {
+    const parsed = vehicleSchema.safeParse({
+      registrationNumber: "KL 07 AB 1234",
+      vehicleType: "other",
+      displayName: "Bada Dost",
+      capacityCases: "",
+      capacityKg: "1500",
+      capacityStatus: "verified",
+      verificationBasis: "",
+      notes: "",
+    })
+    expect(parsed.success).toBe(false)
   })
 })

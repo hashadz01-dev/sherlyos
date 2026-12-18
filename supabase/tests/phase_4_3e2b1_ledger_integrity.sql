@@ -425,7 +425,7 @@ begin
   end;
 end $$;
 
--- Duplicate delta rejection (no ledger needed — fails during normalize)
+-- Duplicate delta rejection (no ledger needed � fails during normalize)
 do $$
 declare
   admin_id uuid := (select id from fixture where name = 'admin');
@@ -775,7 +775,7 @@ begin
   end;
 end $$;
 
--- Attribution: malformed qty → 23514; admin denied; fingerprint metadata change
+-- Attribution: malformed qty ? 23514; admin denied; fingerprint metadata change
 set local role authenticated;
 select set_config('request.jwt.claim.sub', (select id::text from fixture where name = 'keeper'), true);
 select set_config(
@@ -803,7 +803,7 @@ begin
       'destination_crate_id', current_setting('sherlyos.crate')::uuid,
       'document_cases', 4,
       'counted_cases', 4,
-      'damaged_cases', 0, 'price_per_case', 100
+      'damaged_cases', 0, 'buying_price_per_piece', 4, 'selling_price_per_piece', 5
     ))
   );
   selected_receipt := (receipt ->> 'id')::uuid;

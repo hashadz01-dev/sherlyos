@@ -59,6 +59,9 @@ export type RouteDayPlanRow = {
   godownStatus: PlanPipelineStatus | "waiting"
   vehicleId: string | null
   vehicleLabel: string | null
+  vehicleCapacityKg: number | string | null
+  vehicleCapacityStatus?: string | null
+  helpers: { id: string; full_name: string }[]
 }
 
 /** Derive note + godown status for one route-day beaker cell. */
@@ -127,6 +130,45 @@ export function buildRouteDayPlanRows(input: {
       godownStatus,
       vehicleId: vehicle?.id ?? null,
       vehicleLabel: vehicle?.label ?? null,
+      vehicleCapacityKg: null,
+      vehicleCapacityStatus: null,
+      helpers: [],
+    }
+  })
+}
+
+/** Overlay saved route-day crew (vehicle, driver, helpers) onto plan rows. */
+export function applyRouteDayCrew(
+  rows: RouteDayPlanRow[],
+  crew: Array<{
+    route_id: string
+    vehicle_id: string | null
+    vehicle_label: string | null
+    capacity_kg: number | string | null
+    capacity_status?: string | null
+    driver_id: string | null
+    driver_name: string | null
+    helpers: { id: string; full_name: string }[]
+  }>,
+): RouteDayPlanRow[] {
+  const byRoute = new Map(crew.map((row) => [row.route_id, row]))
+  return rows.map((row) => {
+    const planned = byRoute.get(row.routeId)
+    if (!planned) return row
+    const vehicleAssigned = Boolean(planned.vehicle_id)
+    return {
+      ...row,
+      deliveryPersonId: planned.driver_id ?? row.deliveryPersonId,
+      deliveryPersonName: planned.driver_name?.trim() || row.deliveryPersonName,
+      vehicleId: planned.vehicle_id,
+      vehicleLabel: planned.vehicle_label,
+      vehicleCapacityKg: planned.capacity_kg,
+      vehicleCapacityStatus: planned.capacity_status ?? null,
+      helpers: planned.helpers ?? [],
+      noteStatus:
+        vehicleAssigned && (row.runStatus === "sent" || row.runStatus === "acknowledged")
+          ? "vehicle_assigned"
+          : row.noteStatus,
     }
   })
 }

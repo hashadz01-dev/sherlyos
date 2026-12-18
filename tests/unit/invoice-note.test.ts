@@ -16,6 +16,8 @@ import {
   invoiceAwaitingQueueCopy,
   invoiceEventLabel,
   invoiceNotesEmptyCopy,
+  driverCopyIdempotencyKey,
+  missingSellingPriceMessage,
   isDriverHandoverCopy,
   isInvoiceHandoverCopy,
   isInvoiceNoteStatus,
@@ -162,6 +164,19 @@ describe("invoice handover PDF", () => {
     expect(ascii).toContain("DRIVER")
     expect(ascii).not.toContain("TAX-INV")
     expect(handoverPdfFilename(sampleNote())).toBe("IN-20261028-000001-driver-preview.pdf")
+  })
+
+  it("keeps the driver-copy idempotency key inside the ledger limit", () => {
+    const key = driverCopyIdempotencyKey("d9f1562b-034c-44e1-a80f-afc8ce1b45b1")
+    expect(key).toMatch(/^[A-Za-z0-9_-]{8,80}$/)
+    expect(key.length).toBeLessThanOrEqual(80)
+  })
+
+  it("names the product when a dispatch has no selling price", () => {
+    expect(missingSellingPriceMessage(["AVT-COFFEE-100G · AVT Coffee Powder 100g"])).toMatch(
+      /AVT-COFFEE-100G/,
+    )
+    expect(missingSellingPriceMessage([])).toBeNull()
   })
 
   it("paginates long item tables across more than one A4 page", () => {

@@ -26,8 +26,8 @@ test("vehicle master lists the shared fleet and keeps Bolero inactive", async ({
   await expect(page.getByRole("listitem").filter({ hasText: "Benz (B)" })).toBeVisible()
   await expect(page.getByRole("listitem").filter({ hasText: "KL-43-F-948" })).toBeVisible()
   await page.getByLabel("Search vehicles").fill("Bolero")
-  await expect(page.getByRole("listitem").filter({ hasText: "KL-43-R-6725" })).toBeVisible()
-  await expect(
-    page.getByRole("listitem").filter({ hasText: "KL-43-R-6725" }).getByText("Inactive"),
-  ).toBeVisible()
+  const bolero = page.getByRole("listitem").filter({ hasText: "KL-43-R-6725" })
+  await expect(bolero).toBeVisible()
+  await expect(bolero.getByText("Inactive")).toBeVisible()
+  await expect(bolero.getByRole("button", { name: "Edit" })).toBeVisible()
 })

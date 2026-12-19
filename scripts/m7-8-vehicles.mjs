@@ -23,8 +23,7 @@ function v(partial) {
     capacityCases: null,
     disposition: "INSERT",
     reviewFlags: ["UNCLASSIFIED_VEHICLE_TYPE"],
-    notes:
-      "Shared fleet. Assigned to a godown only when a delivery run starts. Type not in Vehicle.docx; stored as other.",
+    notes: "",
     ...partial,
     registrationNumber,
     registrationNormalized: normalizeRegistration(registrationNumber),
@@ -52,8 +51,7 @@ export const VEHICLES = [
     registrationNumber: "KL-43-R-6725",
     optional: true,
     reviewFlags: ["UNCLASSIFIED_VEHICLE_TYPE", "OPTIONAL_FLEET"],
-    notes:
-      "Source marked optional. Created inactive so it is in the master but not offered on a delivery run until the owner activates it.",
+    notes: "",
   }),
 ]
 

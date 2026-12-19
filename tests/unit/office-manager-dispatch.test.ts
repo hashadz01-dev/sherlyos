@@ -57,7 +57,7 @@ describe("Office Manager dispatch ownership", () => {
     ).toBe("Assign")
   })
 
-  it("labels preparing assigned rows as Confirm for Godown Manager", () => {
+  it("labels preparing assigned rows as Confirm for Store Keeper", () => {
     expect(
       dispatchQueueActionLabel({
         kind: "dispatch",
@@ -69,7 +69,7 @@ describe("Office Manager dispatch ownership", () => {
     ).toBe("Confirm")
   })
 
-  it("keeps handoff prepare CTA on Godown Manager only", () => {
+  it("keeps handoff prepare CTA on Store Keeper only", () => {
     expect(
       dispatchQueueActionLabel({
         kind: "handoff",

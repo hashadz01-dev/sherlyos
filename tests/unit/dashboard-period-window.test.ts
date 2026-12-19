@@ -17,8 +17,8 @@ import { OPERATIONS_PERIOD_RPC_ENABLED } from "@/lib/reports/api"
 import type { OperationsDashboardPeriod } from "@/lib/reports/api"
 
 describe("dashboard period window", () => {
-  it("keeps the period RPC feature flag disabled until owner deployment", () => {
-    expect(OPERATIONS_PERIOD_RPC_ENABLED).toBe(false)
+  it("keeps the period RPC enabled after the dashboard function is applied", () => {
+    expect(OPERATIONS_PERIOD_RPC_ENABLED).toBe(true)
   })
 
   it("builds today / 7d / 30d as half-open UTC windows", () => {

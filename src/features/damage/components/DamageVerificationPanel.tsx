@@ -186,7 +186,7 @@ export function DamageVerificationPanel({
         <>
           <DamageVerificationEligibility
             blockers={verifyBlockers}
-            emptyLabel="This report is eligible for Godown Manager verification."
+            emptyLabel="This report is eligible for Store Keeper verification."
           />
 
           {access.canVerify ? (

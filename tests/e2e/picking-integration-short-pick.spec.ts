@@ -108,7 +108,7 @@ test.beforeAll(() => {
       from (values
         (admin_id, 'admin'),
         (accounts_id, 'accounts'),
-        (godown_id, 'godown_manager')
+        (godown_id, 'store_keeper')
       ) u(id, code)
       join public.roles r on r.code = u.code
       on conflict do nothing;

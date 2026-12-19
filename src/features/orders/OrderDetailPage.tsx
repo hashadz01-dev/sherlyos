@@ -636,7 +636,7 @@ function OrderRecordPage({ mode }: { mode: OrderWorkflowMode }) {
 
             {order.status === "verified" && can("picking.allocate") && !dnAcknowledged ? (
               <p role="status" className="text-sm text-muted-foreground">
-                The Godown Manager accepts the run sheet carrying this delivery note before stock is allocated.
+                The Store Keeper accepts the run sheet carrying this delivery note before stock is allocated.
               </p>
             ) : null}
 

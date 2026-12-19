@@ -202,7 +202,7 @@ describe("receiving form", () => {
 })
 
 describe("receiving navigation", () => {
-  it("shows receiving to store keepers, godown managers, and monitoring admins", () => {
+  it("shows receiving to store keepers and monitoring admins", () => {
     expect(navigationItems.find((item) => item.to === "/receiving")?.anyPermissions).toEqual([
       "receiving.execute",
       "receiving.verify",

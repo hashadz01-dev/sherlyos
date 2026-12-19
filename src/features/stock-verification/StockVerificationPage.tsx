@@ -98,7 +98,7 @@ export function StockVerificationPage() {
     <section className="min-w-0">
       <PageHeader
         title="Daily stock verification"
-        description="Store Keeper starts and submits crate counts. Godown Manager reviews, returns, or closes. Closing does not change inventory."
+        description="Store Keeper starts and submits crate counts, then reviews, returns, or closes. Closing does not change inventory."
         action={
           canStart ? (
             <Button asChild>

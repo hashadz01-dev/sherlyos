@@ -82,6 +82,7 @@ const HASH_PATH_OPTIMIZE_INCLUDE = [
   "jspdf",
   "jspdf-autotable",
   "xlsx",
+  "tesseract.js",
 ]
 
 function hashPathClientAliasPlugin(): Plugin {

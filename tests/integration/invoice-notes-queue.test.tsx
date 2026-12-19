@@ -108,8 +108,8 @@ describe("Invoice notes awaiting queue", () => {
     expect(screen.getByText("No cancelled invoice notes.")).toBeInTheDocument()
   })
 
-  it("keeps Prepare draft on the same order for Godown Manager", async () => {
-    access.roles = ["godown_manager"]
+  it("keeps Prepare draft on the same order for Store Keeper", async () => {
+    access.roles = ["store_keeper"]
     access.permissions = ["invoice_notes.prepare"]
     invoiceApi.listInvoiceEligibleDispatches.mockResolvedValue([deliveredOrder])
     renderInvoices()

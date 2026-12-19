@@ -285,9 +285,9 @@ describe("New delivery note confirmation", () => {
   })
 
   it("shows sent and acknowledged delivery notes in the godown inbox", async () => {
-    access.roles = ["godown_manager"]
-    // The Godown Manager no longer acknowledges notes one by one; he receives run sheets.
-    access.permissions = ["delivery_runs.receive", "godown_manager.godowns.all"]
+    access.roles = ["store_keeper"]
+    // The Store Keeper no longer acknowledges notes one by one; he receives run sheets.
+    access.permissions = ["delivery_runs.receive", "store_keeper.godowns.all"]
     dnApi.listDeliveryNotes.mockResolvedValue([
       {
         id: "dn-16",
@@ -347,7 +347,7 @@ describe("New delivery note confirmation", () => {
     expect(screen.getByText("DN-20261111-000020")).toBeInTheDocument()
     expect(screen.getByText("sent")).toBeInTheDocument()
     expect(screen.getByText("acknowledged")).toBeInTheDocument()
-    expect(screen.getByText(/Accepted by Godown Manager 2026-11-11 11:00:00/)).toBeInTheDocument()
+    expect(screen.getByText(/Accepted by Store Keeper 2026-11-11 11:00:00/)).toBeInTheDocument()
     expect(dnApi.listDeliveryNotes).toHaveBeenCalledWith(
       expect.objectContaining({ status: "all" }),
     )

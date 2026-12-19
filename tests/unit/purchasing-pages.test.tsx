@@ -49,7 +49,7 @@ const context = {
   can_create: true,
   can_office: false,
   can_manage_categories: false,
-  role_code: "godown_manager",
+  role_code: "store_keeper",
 }
 
 function ticketRow(overrides: Record<string, unknown> = {}) {
@@ -68,7 +68,7 @@ function ticketRow(overrides: Record<string, unknown> = {}) {
     branch_code: "G1",
     requester_id: "u1",
     requester_name: "Asha Manager",
-    requester_role_code: "godown_manager",
+    requester_role_code: "store_keeper",
     assignee_id: null,
     assignee_name: null,
     is_financial: true,

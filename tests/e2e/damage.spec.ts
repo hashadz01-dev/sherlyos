@@ -134,7 +134,7 @@ test.beforeAll(() => {
       select map.user_id, r.id, admin_id
       from (values
         (accounts_id, 'accounts'),
-        (godown_id, 'godown_manager'),
+        (godown_id, 'store_keeper'),
         (keeper_id, 'store_keeper'),
         (driver_id, 'delivery_person')
       ) as map(user_id, role_code)
@@ -338,7 +338,7 @@ test("admin can open the damage dashboard and report list", async ({
   await expect(page.getByText(fixture.reportNumber)).toBeVisible()
 })
 
-test("godown manager sees verification queues and report detail", async ({
+test("store keeper sees verification queues and report detail", async ({
   page,
 }) => {
   await login(page, "godown.m54ae2e@example.com")

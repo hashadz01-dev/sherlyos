@@ -216,7 +216,7 @@ function ScheduleForm({ row, onClose }: { row: ScheduleRow; onClose: () => void 
             <p className="text-sm text-muted-foreground">
               {sendDayPassed
                 ? `The usual send day (${formatDay(sendDay)}) has passed. Send the run sheet today.`
-                : `The run sheet goes to the Godown Manager on ${formatDay(sendDay)}.`}
+                : `The run sheet goes to the Store Keeper on ${formatDay(sendDay)}.`}
             </p>
           ) : null}
         </div>

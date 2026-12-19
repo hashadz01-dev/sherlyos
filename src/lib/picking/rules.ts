@@ -111,7 +111,7 @@ export function cutoverBlocksPicking(input: {
 export const SHORT_SHIPMENT_OPERATIONAL = false
 
 export const shortShipmentNotOperationalMessage =
-  "Create a short-shipment document. Godown Manager confirms picked lots; Accounts approves shipped quantities before handoff. Dispatch stays blocked until lot cutover."
+  "Create a short-shipment document. Store Keeper confirms picked lots; Accounts approves shipped quantities before handoff. Dispatch stays blocked until lot cutover."
 
 export type PickingFulfilment = {
   ordered_cases: number
@@ -219,14 +219,14 @@ export function nextOrderPickingAction(input: OrderPickingNextActionInput) {
           : "Prepare dispatch. confirm_dispatch will deduct only approved shipped lots."
       }
       return input.cutoverBlocked
-        ? "Accounts approved the short-shipment quantities. Godown Manager can mark ready for dispatch. Stock deduction stays blocked until lot cutover."
-        : "Accounts approved the short-shipment quantities. Godown Manager can mark ready for dispatch."
+        ? "Accounts approved the short-shipment quantities. Store Keeper can mark ready for dispatch. Stock deduction stays blocked until lot cutover."
+        : "Accounts approved the short-shipment quantities. Store Keeper can mark ready for dispatch."
     }
     if (input.shipmentStatus === "gm_confirmed") {
-      return "Godown Manager confirmed picked quantities. Accounts must approve the commercial shipped quantities."
+      return "Store Keeper confirmed picked quantities. Accounts must approve the commercial shipped quantities."
     }
     if (input.shipmentStatus === "draft") {
-      return "Godown Manager must confirm the picked quantities on this short-shipment document."
+      return "Store Keeper must confirm the picked quantities on this short-shipment document."
     }
     return shortShipmentNotOperationalMessage
   }
@@ -234,7 +234,7 @@ export function nextOrderPickingAction(input: OrderPickingNextActionInput) {
     return "Prepare dispatch. confirm_dispatch is the stock writer."
   }
   if (input.pickingStatus === "picked") {
-    return "Godown Manager can mark ready for dispatch after a full pick."
+    return "Store Keeper can mark ready for dispatch after a full pick."
   }
   if (input.pickingStatus === "picking" || input.pickingStatus === "allocated") {
     return "Continue warehouse packing. Reserved quantity is a hold, not a ledger debit."
@@ -249,7 +249,7 @@ export function nextOrderPickingAction(input: OrderPickingNextActionInput) {
     return "Office Manager allocates the delivery date and sends the delivery note."
   }
   if (input.dnStatus !== "acknowledged") {
-    return "Wait for the run sheet. Allocation is blocked until the Godown Manager accepts the run sheet that carries this delivery note."
+    return "Wait for the run sheet. Allocation is blocked until the Store Keeper accepts the run sheet that carries this delivery note."
   }
   return "Allocate FEFO/FIFO reservations. A verified order does not guarantee reserved stock."
 }

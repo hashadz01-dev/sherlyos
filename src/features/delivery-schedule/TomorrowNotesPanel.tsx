@@ -1,7 +1,7 @@
 /**
  * Office Manager prior-day panel: verified orders whose shop route runs tomorrow,
  * grouped by salesperson. Create + send each note so it auto-buckets onto the
- * draft run sheet for the Godown Manager.
+ * draft run sheet for the Store Keeper.
  */
 import { useMemo, useRef, useState } from "react"
 import { Link } from "react-router"
@@ -170,7 +170,7 @@ export function TomorrowNotesPanel({ canIssue }: { canIssue: boolean }) {
               {weekdayShort(deliveryDay)} {formatDay(deliveryDay)}
             </span>{" "}
             routes (the day before delivery). One note per order, grouped by salesperson.
-            Then send run sheets to the Godown Manager and assign vehicle and crew on Dispatch.
+            Then send run sheets to the Store Keeper and assign vehicle and crew on Dispatch.
           </p>
         </div>
         {groups.length > 0 ? (

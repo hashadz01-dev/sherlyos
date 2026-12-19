@@ -30,7 +30,7 @@ export function recordAppUpdatesCheckedAt(iso = new Date().toISOString()): strin
   return iso
 }
 
-/** Turn role codes such as godown_manager into a readable label. */
+/** Turn role codes such as store_keeper into a readable label. */
 export function formatRoleLabel(code: string): string {
   return code
     .split("_")

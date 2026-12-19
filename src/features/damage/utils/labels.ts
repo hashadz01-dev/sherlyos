@@ -78,7 +78,7 @@ export const damageScenarioDescriptions: Record<DamageScenario, string> = {
   transit:
     "DMG-05. Damage on an assigned consumed dispatch. Delivery Persons may report only their assigned runs.",
   shop_return:
-    "DMG-06. Shop, expired, or returned-goods damage. No godown choice on create — after submit the Godown Manager confirms physical custody.",
+    "DMG-06. Shop, expired, or returned-goods damage. No godown choice on create — after submit the Store Keeper confirms physical custody.",
 }
 
 export const damageStatusLabels: Record<DamageStatus, string> = {

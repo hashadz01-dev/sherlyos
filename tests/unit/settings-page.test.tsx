@@ -76,7 +76,7 @@ describe("settings helpers", () => {
 
   it("formats assigned role codes for the profile card", () => {
     expect(formatAssignedRoles([])).toBe("No assigned role")
-    expect(formatAssignedRoles(["admin", "godown_manager"])).toBe("Admin, Godown Manager")
+    expect(formatAssignedRoles(["admin", "store_keeper"])).toBe("Admin, Store Keeper")
   })
 })
 

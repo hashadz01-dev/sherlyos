@@ -647,7 +647,7 @@ describe("lot reconciliation pages", () => {
     await waitFor(() => expect(api.applyLegacyLotAttribution).toHaveBeenCalledTimes(1))
   })
 
-  it("hides attribution controls from Godown Manager", async () => {
+  it("hides attribution controls from Store Keeper", async () => {
     access.permissions = ["stock.lots.physical_reconcile"]
     api.getLotReconciliation.mockResolvedValue(detail({ status: "approved" }))
     renderPage("/stock-lot-reconciliation/:sessionId", <LotReconciliationDetailPage />)

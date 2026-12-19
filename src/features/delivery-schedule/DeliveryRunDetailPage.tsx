@@ -1,8 +1,8 @@
 /**
  * One run sheet: every delivery note one delivery person carries on one day.
  *
- * - Office Manager: reviews a draft sheet, sends it to the Godown Manager, or cancels it.
- * - Godown Manager: sees the products pooled across the sheet, accepts it (which holds stock for
+ * - Office Manager: reviews a draft sheet, sends it to the Store Keeper, or cancels it.
+ * - Store Keeper: sees the products pooled across the sheet, accepts it (which holds stock for
  *   each order), then packs from the linked packing requests.
  */
 import { useState } from "react"
@@ -98,7 +98,7 @@ export function DeliveryRunDetailPage() {
       notify.success(
         dropped.length > 0
           ? `Sent. ${dropped.join(", ")} changed since it was added and was left off the sheet.`
-          : "Run sheet sent to the Godown Manager.",
+          : "Run sheet sent to the Store Keeper.",
       )
       setConfirm(null)
       await refresh()
@@ -195,7 +195,7 @@ export function DeliveryRunDetailPage() {
                       Cancel run sheet
                     </Button>
                     <Button disabled={pending} onClick={() => open("send")}>
-                      Send to Godown Manager
+                      Send to Store Keeper
                     </Button>
                   </>
                 ) : null}
@@ -217,7 +217,7 @@ export function DeliveryRunDetailPage() {
                 title="Run sheet timestamps"
                 stamps={[
                   { label: "Built", at: run.created_at },
-                  { label: "Sent to Godown Manager", at: run.sent_at },
+                  { label: "Sent to Store Keeper", at: run.sent_at },
                   { label: "Accepted", at: run.acknowledged_at },
                   { label: "Cancelled", at: run.cancelled_at },
                 ]}
@@ -353,8 +353,8 @@ export function DeliveryRunDetailPage() {
       <AppModal
         open={confirm === "send"}
         onOpenChange={(next) => !next && !send.isPending && setConfirm(null)}
-        title="Send to Godown Manager"
-        description={`Send ${run?.run_number ?? "this run sheet"} so the Godown Manager can prepare it.`}
+        title="Send to Store Keeper"
+        description={`Send ${run?.run_number ?? "this run sheet"} so the Store Keeper can prepare it.`}
         footer={
           <>
             <Button variant="outline" onClick={() => setConfirm(null)} disabled={send.isPending}>
@@ -369,7 +369,7 @@ export function DeliveryRunDetailPage() {
         <p className="text-sm text-muted-foreground">
           Delivery notes that changed since they were added (order held or cancelled, or moved to
           another day or person) are left off the sheet automatically. Stock is held when the
-          Godown Manager accepts the sheet.
+          Store Keeper accepts the sheet.
         </p>
       </AppModal>
 
@@ -393,7 +393,7 @@ export function DeliveryRunDetailPage() {
           </>
         }
       >
-        <p className="text-sm text-muted-foreground">Nothing has been sent to the Godown Manager yet.</p>
+        <p className="text-sm text-muted-foreground">Nothing has been sent to the Store Keeper yet.</p>
       </AppModal>
 
       <AppModal

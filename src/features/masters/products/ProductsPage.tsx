@@ -409,7 +409,7 @@ export function ProductsPage() {
           if (!open) setExpiryTarget(null)
         }}
         title="Classify expiry policy"
-        description="Admin-only. Godown Managers cannot classify. Policy cannot change after lots exist for the product."
+        description="Admin-only. Store Keepers cannot classify. Policy cannot change after lots exist for the product."
         footer={
           <>
             <Button variant="outline" onClick={() => setExpiryTarget(null)}>

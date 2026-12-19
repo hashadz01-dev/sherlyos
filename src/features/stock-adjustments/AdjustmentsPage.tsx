@@ -76,7 +76,7 @@ export function AdjustmentsPage() {
     <section className="min-w-0">
       <PageHeader
         title="Stock adjustments"
-        description="Approval records a decision. Inventory changes only when an assigned Godown Manager posts the request."
+        description="Approval records a decision. Inventory changes only when an assigned Store Keeper posts the request."
         action={
           can("stock.adjustment.request") ? (
             <Button asChild>
@@ -103,7 +103,7 @@ export function AdjustmentsPage() {
       {adjustments.isLoading ? <LoadingBlock label="Loading adjustments" /> : null}
       {adjustments.error ? <p role="alert" className="text-sm text-destructive">{adjustments.error.message}</p> : null}
       {adjustments.data && rows.length === 0 ? (
-        <EmptyState title="No adjustment requests" description="Closed verifications with a remaining discrepancy can be requested by the assigned Godown Manager." />
+        <EmptyState title="No adjustment requests" description="Closed verifications with a remaining discrepancy can be requested by the assigned Store Keeper." />
       ) : null}
       <div className="grid gap-3 md:hidden">
         {rows.map((row) => <AdjustmentCard key={row.id} row={row} />)}

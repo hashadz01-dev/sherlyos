@@ -50,7 +50,7 @@ export const invoiceEligibleDispatchStatusLabel: Record<string, string> = {
 }
 
 /**
- * Accounts reviews drafts; Godown Manager prepares them. Both roles need to
+ * Accounts reviews drafts; Store Keeper prepares them. Both roles need to
  * see the confirmed order here or Invoice notes looks empty after delivery.
  */
 export function invoiceAwaitingQueueCopy(canPrepare: boolean) {
@@ -64,7 +64,7 @@ export function invoiceAwaitingQueueCopy(canPrepare: boolean) {
   return {
     title: INVOICE_AWAITING_QUEUE_TITLE,
     description:
-      "These confirmed orders are waiting for a Godown Manager to prepare a priced draft. They are not tax invoices.",
+      "These confirmed orders are waiting for a Store Keeper to prepare a priced draft. They are not tax invoices.",
   }
 }
 
@@ -99,7 +99,7 @@ export function invoiceNotesEmptyCopy(
     return {
       title: "No invoice-note drafts yet",
       description:
-        "The confirmed order is listed above. A priced draft appears here after a Godown Manager prepares it.",
+        "The confirmed order is listed above. A priced draft appears here after a Store Keeper prepares it.",
     }
   }
   if (isInvoiceNoteStatus(statusFilter)) {
@@ -111,7 +111,7 @@ export function invoiceNotesEmptyCopy(
   return {
     title: "No invoice notes",
     description:
-      "Drafts appear here after a Godown Manager prepares one from a confirmed dispatch.",
+      "Drafts appear here after a Store Keeper prepares one from a confirmed dispatch.",
   }
 }
 export const creditAdjustmentNavPermissions = ["invoices.review"] as const

@@ -43,11 +43,11 @@ async function addItem(page: Page, n: number, description: string, qty: string, 
   await page.getByLabel(`Item ${n} unit cost`, { exact: true }).fill(cost)
 }
 
-test("Godown Manager signs in and sees Purchasing & Cost in the sidebar", async ({ browser }) => {
+test("Store Keeper signs in and sees Purchasing & Cost in the sidebar", async ({ browser }) => {
   const { context, page } = await asUser(browser, "gma")
   const nav = page.getByRole("navigation", { name: "Primary" })
   await expect(nav.getByRole("link", { name: "Tickets", exact: true })).toBeVisible()
-  // Admin-only screens are not offered to a Godown Manager.
+  // Admin-only screens are not offered to a Store Keeper.
   await expect(nav.getByRole("link", { name: "Approvals", exact: true })).toHaveCount(0)
   await page.goto("/purchasing")
   await expect(page.getByRole("heading", { name: "Purchasing & Cost" })).toBeVisible()
@@ -306,7 +306,7 @@ test("Office Manager: office tickets and the explicitly assigned godown only", a
   await bare.context.close()
 })
 
-test("a Godown Manager with no godown cannot raise a ticket", async ({ browser }) => {
+test("a Store Keeper with no godown cannot raise a ticket", async ({ browser }) => {
   const { context, page } = await asUser(browser, "gmn")
   await page.goto("/purchasing/tickets/new")
   await expect(page.getByRole("alert")).toContainText(/not assigned to a godown/i)

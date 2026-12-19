@@ -9,9 +9,9 @@ export const EMPLOYEE_LOGIN_EMAIL_DOMAIN = "sherlysgroup.com"
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 /**
- * Designation → Auth role. Unlisted titles get the leave-only Employee role.
- * Owner stays Employee so leave apply works without Admin rights.
- * Job roles already include leave apply, so Employee is not stacked on them.
+ * Designation → Auth role. Employee is not a login role.
+ * Owner stays on the linked Admin login, which already covers leave apply.
+ * Helper and Office staff are leave-only job roles named after the designation.
  */
 const DESIGNATION_ROLE: Record<string, string> = {
   "sales executive": "salesperson",
@@ -19,7 +19,8 @@ const DESIGNATION_ROLE: Record<string, string> = {
   "store keeper": "store_keeper",
   storekeeper: "store_keeper",
   driver: "driver",
-  "godown manager": "godown_manager",
+  // Former godown-manager title now signs in as Store Keeper.
+  "godown manager": "store_keeper",
   "senior accountant": "accounts",
   accountant: "accounts",
   "accounts assistant": "accounts",
@@ -27,11 +28,13 @@ const DESIGNATION_ROLE: Record<string, string> = {
   "assist. manager": "office_manager",
   "assistant manager": "office_manager",
   "office manager": "office_manager",
+  helper: "helper",
+  "office staff": "office_staff",
 }
 
-export function roleCodeForDesignation(designation: string | null | undefined): string {
+export function roleCodeForDesignation(designation: string | null | undefined): string | null {
   const key = (designation ?? "").trim().toLowerCase().replace(/\s+/g, " ")
-  return DESIGNATION_ROLE[key] ?? "employee"
+  return DESIGNATION_ROLE[key] ?? null
 }
 
 /**
@@ -64,5 +67,6 @@ export function loginEmailForEmployee(input: {
 
 /** One Auth role per designation. Leave apply lives on that role. */
 export function roleCodesForDesignation(designation: string | null | undefined): string[] {
-  return [roleCodeForDesignation(designation)]
+  const code = roleCodeForDesignation(designation)
+  return code ? [code] : []
 }

@@ -198,7 +198,7 @@ test("store keeper submits lot-aware TEST storage damage", async ({ page }) => {
   void sqlAsService
 })
 
-test("store keeper cannot self-verify; godown manager verifies", async ({
+test("store keeper cannot self-verify; store keeper verifies", async ({
   page,
   context,
 }) => {

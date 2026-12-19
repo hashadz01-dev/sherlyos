@@ -21,14 +21,14 @@ describe("M8.2C workflow alignment", () => {
     expect(M82C_IMPLEMENTED_SEQUENCE.length).toBeGreaterThan(6)
     expect(M82C_IMPLEMENTED_SEQUENCE).toContain("accounts_delivery_note")
     expect(M82C_IMPLEMENTED_SEQUENCE).toContain("office_manager_assign_vehicle_driver")
-    expect(M82C_IMPLEMENTED_SEQUENCE).toContain("godown_manager_confirm_dispatch")
+    expect(M82C_IMPLEMENTED_SEQUENCE).toContain("store_keeper_confirm_dispatch")
     expect(
-      M82C_IMPLEMENTED_SEQUENCE.indexOf("godown_manager_confirm_dispatch"),
+      M82C_IMPLEMENTED_SEQUENCE.indexOf("store_keeper_confirm_dispatch"),
     ).toBeGreaterThan(
       M82C_IMPLEMENTED_SEQUENCE.indexOf("office_manager_assign_vehicle_driver"),
     )
-    expect(M82C_IMPLEMENTED_SEQUENCE.indexOf("godown_manager_prepare_invoice_note")).toBeGreaterThan(
-      M82C_IMPLEMENTED_SEQUENCE.indexOf("godown_manager_confirm_dispatch"),
+    expect(M82C_IMPLEMENTED_SEQUENCE.indexOf("store_keeper_prepare_invoice_note")).toBeGreaterThan(
+      M82C_IMPLEMENTED_SEQUENCE.indexOf("store_keeper_confirm_dispatch"),
     )
   })
 

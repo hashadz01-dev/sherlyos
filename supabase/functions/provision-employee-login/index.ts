@@ -15,7 +15,8 @@ const DESIGNATION_ROLE: Record<string, string> = {
   "store keeper": "store_keeper",
   storekeeper: "store_keeper",
   driver: "driver",
-  "godown manager": "godown_manager",
+  // Former godown-manager title now signs in as Store Keeper.
+  "godown manager": "store_keeper",
   "senior accountant": "accounts",
   accountant: "accounts",
   "accounts assistant": "accounts",
@@ -23,6 +24,8 @@ const DESIGNATION_ROLE: Record<string, string> = {
   "assist. manager": "office_manager",
   "assistant manager": "office_manager",
   "office manager": "office_manager",
+  helper: "helper",
+  "office staff": "office_staff",
 }
 
 type ProvisionBody = {
@@ -60,8 +63,9 @@ function starterPasswordFromName(fullName: string) {
 
 function roleCodesForDesignation(designation: string) {
   const key = designation.trim().toLowerCase().replace(/\s+/g, " ")
-  // Job roles already carry leave apply; do not stack Employee on top.
-  return [DESIGNATION_ROLE[key] ?? "employee"]
+  const code = DESIGNATION_ROLE[key]
+  // Employee is not a login role. Unmapped titles, including Owner, get no role here.
+  return code ? [code] : []
 }
 
 function loginEmailForEmployee(employee: EmployeeRow, override?: string) {
@@ -203,6 +207,13 @@ Deno.serve(async (request) => {
 
     const password = starterPasswordFromName(employee.full_name)
     const roles = roleCodesForDesignation(employee.designation)
+    if (roles.length === 0) {
+      failed.push({
+        employeeId: employee.id,
+        error: "This designation has no login role.",
+      })
+      continue
+    }
 
     const existing = await admin
       .from("profiles")

@@ -42,7 +42,7 @@ vi.mock("@/features/inventory/location-options", () => ({
 vi.mock("@/features/damage/hooks/use-damage-access", () => ({
   useDamageAccess: () => ({
     loading: false,
-    roles: ["godown_manager"],
+    roles: ["store_keeper"],
     can: () => true,
     canOpenDamage: true,
     canCreate: true,

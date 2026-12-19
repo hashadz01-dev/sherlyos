@@ -60,9 +60,9 @@ export function PickingDetailPage() {
   const request = detail.data
   useDocumentTitle(request ? request.request_number : "Packing")
 
-  // The Godown Manager packs his own run sheets: no packer has to be assigned first.
+  // The Store Keeper packs his own run sheets: no packer has to be assigned first.
   const canPerformPacking = can("picking.execute")
-  // Packing is off the sidebar. Godown Managers return to the run sheet they packed from.
+  // Packing is off the sidebar. Store Keepers return to the run sheet they packed from.
   const packingBack = can("delivery_runs.receive")
     ? { to: "/delivery-plan", label: "Back to delivery plan" }
     : { to: "/picking", label: "Back to queue" }

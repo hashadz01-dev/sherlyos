@@ -36,7 +36,7 @@ export function receivingVerificationEmptyCopy(status: string) {
     return {
       title: "No submitted receipts",
       description:
-        "Store Keeper submissions appear here for Godown Manager review. Verifying posts accepted cartons.",
+        "Store Keeper submissions appear here for review. Verifying posts accepted cartons.",
     }
   }
   if (status === "held") {

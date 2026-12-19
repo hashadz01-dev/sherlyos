@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link } from "react-router"
 import { LoadingBlock } from "@/components/shared/LoadingState"
 import { ActivityTrends } from "@/features/dashboard/ActivityTrends"
@@ -13,6 +13,7 @@ import { InventoryAvailability } from "@/features/dashboard/InventoryAvailabilit
 import { InventoryDistributionChart } from "@/features/dashboard/InventoryDistributionChart"
 import { OperationsModuleGrid } from "@/features/dashboard/OperationsModuleGrid"
 import { OrderPipeline } from "@/features/dashboard/OrderPipeline"
+import { periodLabel, useDashboardPeriod } from "@/features/dashboard/use-dashboard-period"
 import { useStockLocations } from "@/features/inventory/location-options"
 import { useAuth } from "@/hooks/use-auth"
 import { useDocumentTitle } from "@/hooks/use-document-title"
@@ -33,7 +34,7 @@ import {
 
 /**
  * Compact operations command centre.
- * Snapshot RPCs only — period reporting stays disabled until owner approval.
+ * KPI cards stay on the current snapshot. Historical activity uses the selected period.
  */
 export function DashboardPage() {
   useDocumentTitle(
@@ -44,6 +45,8 @@ export function DashboardPage() {
   const { session } = useAuth()
   // Chart labels still need the authorized godown list; the overview itself is unfiltered.
   const branches = useStockLocations().branches.data ?? []
+  const history = useDashboardPeriod()
+  const queryClient = useQueryClient()
 
   const canReport = canAny(access, operationsReportPermissions)
   const canDamage = access.can("damage.read")
@@ -64,6 +67,7 @@ export function DashboardPage() {
   function refresh() {
     void dashboard.refetch()
     if (canDamage) void damage.refetch()
+    void queryClient.invalidateQueries({ queryKey: ["operations-dashboard-period"] })
   }
 
   return (
@@ -78,6 +82,9 @@ export function DashboardPage() {
         cutoverOff={Boolean(
           dashboard.data && !dashboard.data.cutover.dual_write_enabled,
         )}
+        periodPreset={history.period.preset}
+        periodLabel={periodLabel(history.period)}
+        onPeriodChange={history.setPreset}
       />
 
       {!canReport ? (
@@ -86,7 +93,7 @@ export function DashboardPage() {
         </p>
       ) : null}
 
-      {canReport || canDamage ? <ActivityTrends /> : null}
+      {canReport || canDamage ? <ActivityTrends window={history.window} /> : null}
 
       {canReport && dashboard.isLoading ? (
         <LoadingBlock label="Loading operations dashboard" />

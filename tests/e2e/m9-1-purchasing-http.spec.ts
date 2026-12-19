@@ -128,7 +128,7 @@ test("Admin has consolidated oversight but cannot raise tickets", async () => {
   expect(ctx.body.can_create).toBe(false)
 })
 
-test("Godown Manager raises a ticket over HTTP; a repeated key returns the same ticket", async () => {
+test("Store Keeper raises a ticket over HTTP; a repeated key returns the same ticket", async () => {
   const key = `m91-gma-${RUN}-0001`
   const made = await rpc(tokens.gma, "pc_save_ticket", { p_ticket_id: null, p_expected_version: null, p_idempotency_key: key, p_payload: payload("godown", godown1) })
   expect(made.status, JSON.stringify(made.body)).toBe(200)
@@ -143,7 +143,7 @@ test("raising scope: other godown, office, null branch and unknown scope are ref
   const save = (user: M91User, scope: string, branch: string | null, n: string) =>
     rpc(tokens[user], "pc_save_ticket", { p_ticket_id: null, p_expected_version: null, p_idempotency_key: `m91-${user}-${RUN}-${n}`, p_payload: payload(scope as "godown", branch) })
   expectRefused(await save("gmb", "godown", godown1, "x1"), "42501") // another godown
-  expectRefused(await save("gma", "office", null, "x2"), "42501") // Godown Manager has no office scope
+  expectRefused(await save("gma", "office", null, "x2"), "42501") // Store Keeper has no office scope
   expectRefused(await save("gma", "godown", null, "x3"), "23514") // null branch cannot slip through
   expectRefused(await save("accounts", "warehouse", null, "x4"), "23514") // unknown scope
   expectRefused(await save("gmn", "godown", godown1, "x5"), "42501") // no assignment at all
@@ -155,7 +155,7 @@ test("raising scope: other godown, office, null branch and unknown scope are ref
   expect(office.status, JSON.stringify(office.body)).toBe(200)
 })
 
-test("a Godown Manager of another godown cannot read or change the ticket", async () => {
+test("a Store Keeper of another godown cannot read or change the ticket", async () => {
   const other = tokens.gmb
   expectRefused(await rpc(other, "pc_get_ticket", { p_ticket_id: ticketId }), "P0002")
   expectRefused(await rpc(other, "pc_add_ticket_comment", { p_ticket_id: ticketId, p_body: "hello" }), "P0002")
@@ -216,7 +216,7 @@ test("attachments: reserve, upload and finalize by the requester; everyone else 
       headers: { apikey: M91_ANON_KEY, authorization: `Bearer ${token ?? M91_ANON_KEY}`, "content-type": "image/png", "x-upsert": "false" },
       body: TINY_PNG,
     })
-  // Another godown manager and an anonymous caller cannot write into the reserved path.
+  // Another store keeper and an anonymous caller cannot write into the reserved path.
   expect((await upload(tokens.gmb, attachmentPath)).status).toBeGreaterThanOrEqual(400)
   expect((await upload(null, attachmentPath)).status).toBeGreaterThanOrEqual(400)
   // The requester cannot write to a path that was never reserved.

@@ -61,7 +61,7 @@ export const DISPOSABLE_SKU_PATTERNS = [
   "m82f%",
   // M8.2G Accounts company-wide godown fixtures.
   "m82g%",
-  // M8.2H Godown Manager company-wide godown fixtures.
+  // M8.2H Store Keeper company-wide godown fixtures.
   "m82h%",
 ] as const
 

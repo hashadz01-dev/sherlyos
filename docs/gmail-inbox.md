@@ -1,11 +1,12 @@
 # Gmail inbox in SherlysOS
 
-The **Email inbox** screen (Operations) shows the mail received at `jeffin@hashadz.com`, read live from Gmail. You can search it, open a message, read the text or formatted body, download attachments, and see which mail is an order (Yes/No column). It has four views, chosen with the filter box at the top, in this order:
+The **Email inbox** screen (Operations) shows the mail received at `jeffin@hashadz.com`, read live from Gmail. You can search it, open a message, read the text or formatted body, download attachments, and see which mail is an order (Yes/No column). It has five views, chosen with the filter box at the top, in this order:
 
 - **Order** (opens first): only the messages the order check marked **Yes**, received on or after 1 December 2026. Older mail is not read for this view (the Gmail search is limited with `after:2026/11/30`, and the exact date is checked in the browser).
 - **Restock**: one tile per active supplier, with a search box that filters the tiles. Choosing a supplier opens a compose window with the supplier's email already in **To**. If the supplier has no email saved, **To** stays empty. Supplier tiles need `suppliers.read`.
 - **Send**: the mail the company sent (Gmail's Sent label), in the same table layout as All inbox (To, Subject, Sent), grouped by conversation so a sent mail and its replies are one row. Opening a row goes to the message page. Every message page (Order, Send or All inbox) loads the whole thread (the `thread` action of `gmail-inbox`) and shows every message with its body, stacked one below the other, oldest first, including replies.
 - **All inbox**: every message in the Gmail inbox.
+- **Purchase orders**: Search mail on this tab, limited to likely purchase-order emails (subject or body mentions a purchase order, or a file is named like a PO). Matching mail is synced and the analyzed buyer, PO number, and lines appear under the list.
 
 **Compose** (top right) opens the same window with an empty **To**. You can add Cc, type a subject and message, attach files, and send. Mail is sent through Gmail from `jeffin@hashadz.com`, so it appears in that mailbox's Sent folder. SherlysOS cannot delete, label, or mark mail as read through this connection. Nothing is copied into the database.
 

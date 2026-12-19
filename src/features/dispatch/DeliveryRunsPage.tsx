@@ -50,7 +50,7 @@ export function DeliveryRunsPage() {
             <EmptyState
               icon={Truck}
               title="No assigned deliveries"
-              description="Deliveries appear here after the Godown Manager confirms dispatch for the driver assigned on the delivery plan."
+              description="Deliveries appear here after the Store Keeper confirms dispatch for the driver assigned on the delivery plan."
             />
           ) : (
             <div className="overflow-x-auto rounded-2xl bg-white ring-1 ring-slate-200/80">

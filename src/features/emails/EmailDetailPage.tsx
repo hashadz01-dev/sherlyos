@@ -27,7 +27,9 @@ import { notify } from "@/lib/utilities/notify"
 import { MailFrame } from "@/features/emails/MailFrame"
 import { ConversationStack } from "@/features/emails/ConversationStack"
 import { extractPoAttachment, listPoDocumentsForMessage } from "@/lib/po-intake/api"
-import { canExtractAttachment, poStatusLabel } from "@/lib/po-intake/rules"
+import { looksLikePurchaseOrderMail } from "@/lib/po-intake/classify"
+import { canExtractAttachment, poExtractErrorMessage, poStatusLabel } from "@/lib/po-intake/rules"
+import { syncPurchaseOrdersFromMail } from "@/lib/po-intake/sync"
 
 export function EmailDetailPage() {
   const { emailId = "" } = useParams()
@@ -69,10 +71,44 @@ export function EmailDetailPage() {
       await queryClient.invalidateQueries({ queryKey: ["po-queue"] })
       navigate(`/po-intake/${detail.document.id}`)
     },
-    onError: (error: Error) => notify.error(error.message),
+    onError: (error: Error) => notify.error(poExtractErrorMessage(error.message)),
   })
 
   const row = message.data
+
+  // A purchase-order email is analyzed as soon as it is opened, so the purchase info is ready
+  // without a separate Extract PO click. Other mail is left alone.
+  const poMail = row
+    ? looksLikePurchaseOrderMail({
+        subject: row.subject,
+        snippet: row.snippet,
+        text: row.text,
+        hasAttachments: row.attachments.length > 0,
+        attachmentNames: row.attachments.map((attachment) => attachment.filename),
+      })
+    : false
+  const autoExtract = useQuery({
+    queryKey: ["po-auto-extract", emailId],
+    enabled: Boolean(row) && extracts.isSuccess && poMail,
+    staleTime: Infinity,
+    retry: false,
+    queryFn: async () => {
+      if (!row) return null
+      const synced = await syncPurchaseOrdersFromMail([
+        {
+          id: row.id,
+          subject: row.subject,
+          snippet: row.snippet,
+          hasAttachments: row.attachments.some((attachment) => !attachment.inline),
+          threadId: row.threadId,
+          from: row.from,
+        },
+      ])
+      await queryClient.invalidateQueries({ queryKey: ["po-message", emailId] })
+      await queryClient.invalidateQueries({ queryKey: ["po-queue"] })
+      return synced
+    },
+  })
 
   // Like Gmail, a message opens together with its whole conversation (replies included). The thread
   // is read once the message itself has loaded; until then, and when it fails, the message shows alone.
@@ -193,6 +229,15 @@ export function EmailDetailPage() {
           </div>
         ) : null}
       </header>
+
+      {autoExtract.isFetching ? (
+        <p className="text-sm text-muted-foreground">Reading the purchase order attachment…</p>
+      ) : null}
+      {autoExtract.data?.errors[0] ? (
+        <p role="alert" className="text-sm text-destructive">
+          {poExtractErrorMessage(autoExtract.data.errors[0])}
+        </p>
+      ) : null}
 
       {row.attachments.length > 0 ? (
         <ul className="flex flex-wrap gap-2">

@@ -1,25 +1,33 @@
 /**
- * Capture an email attachment, extract a purchase order with Gemini, and store the review draft.
- * Secrets: GEMINI_API_KEY, GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET, GMAIL_REFRESH_TOKEN.
- * The Gemini key never reaches the browser. Callers need emails.inbox.read.
+ * Capture an email attachment, read the purchase order without a paid model, and store the review draft.
+ * PDFs, spreadsheets, and Word files are read on the server. Photos are stored, then the browser
+ * reads them with OCR and sends the text back. Callers need emails.inbox.read.
  *
  * POST body:
  *   { action: "extract", messageId, attachmentId, threadId?, senderEmail?, subject?, filename?, mimeType? }
+ *   { action: "finish", documentId, text }
  */
 import { createClient } from "jsr:@supabase/supabase-js@2"
 import { matchPurchaseOrder, type PoMatchCatalog } from "../_shared/po-match.ts"
-import {
-  normalizePoExtract,
-  PO_EXTRACT_PROMPT,
-  PO_RESPONSE_SCHEMA,
-  PO_SCHEMA_VERSION,
-} from "../_shared/po-schema.ts"
+import { needsPhotoOcr, readPurchaseOrderDocument } from "../_shared/po-read-free.ts"
+import { PO_SCHEMA_VERSION, type PoExtract } from "../_shared/po-schema.ts"
+import { extractPurchaseOrderFromText } from "../_shared/po-text.ts"
 
 type UserClient = ReturnType<typeof createClient>
 
 const GMAIL_API = "https://gmail.googleapis.com/gmail/v1/users/me"
 const MAX_ATTACHMENT_BYTES = 10_000_000
-const ALLOWED_MIME = new Set(["application/pdf", "image/jpeg", "image/png", "image/webp"])
+const ALLOWED_MIME = new Set([
+  "application/pdf",
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "text/plain",
+  "text/csv",
+  "application/vnd.ms-excel",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+])
 const MESSAGE_ID_PATTERN = /^[A-Za-z0-9_-]{6,100}$/
 const ATTACHMENT_ID_PATTERN = /^[A-Za-z0-9_-]{6,2000}$/
 
@@ -55,15 +63,6 @@ function base64UrlToBytes(data: string) {
   return Uint8Array.from(binary, (char) => char.charCodeAt(0))
 }
 
-function bytesToBase64(bytes: Uint8Array) {
-  let binary = ""
-  const chunk = 0x8000
-  for (let i = 0; i < bytes.length; i += chunk) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + chunk))
-  }
-  return btoa(binary)
-}
-
 async function sha256Hex(bytes: Uint8Array) {
   const digest = await crypto.subtle.digest("SHA-256", bytes)
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("")
@@ -77,14 +76,25 @@ function mimeFromName(filename: string, mimeType: string) {
   if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg"
   if (lower.endsWith(".png")) return "image/png"
   if (lower.endsWith(".webp")) return "image/webp"
+  if (lower.endsWith(".csv")) return "text/csv"
+  if (lower.endsWith(".txt")) return "text/plain"
+  if (lower.endsWith(".xls")) return "application/vnd.ms-excel"
+  if (lower.endsWith(".xlsx")) return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+  if (lower.endsWith(".docx")) {
+    return "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+  }
   return mime
 }
 
-function extensionFor(mime: string) {
+function extensionFor(mime: string, filename: string) {
+  const lower = filename.toLowerCase()
+  const dotted = lower.match(/\.([a-z0-9]+)$/)?.[1]
+  if (dotted) return dotted
   if (mime === "application/pdf") return "pdf"
   if (mime === "image/png") return "png"
   if (mime === "image/webp") return "webp"
-  return "jpg"
+  if (mime.startsWith("text/")) return "txt"
+  return "bin"
 }
 
 let cachedToken: { value: string; expiresAt: number } | null = null
@@ -142,85 +152,6 @@ async function gmailAttachment(messageId: string, attachmentId: string) {
   return base64UrlToBytes(payload.data)
 }
 
-/** Strip a markdown fence if the model wraps JSON despite the schema. */
-function parseModelJson(rawText: string) {
-  const trimmed = rawText.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "")
-  return JSON.parse(trimmed)
-}
-
-async function generateGemini(
-  apiKey: string,
-  model: string,
-  mimeType: string,
-  bytes: Uint8Array,
-  generationConfig: Record<string, unknown>,
-) {
-  const response = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-      body: JSON.stringify({
-        contents: [
-          {
-            parts: [
-              { text: PO_EXTRACT_PROMPT },
-              { inlineData: { mimeType, data: bytesToBase64(bytes) } },
-            ],
-          },
-        ],
-        generationConfig,
-      }),
-    },
-  )
-  const payload = (await response.json().catch(() => ({}))) as {
-    error?: { message?: string }
-    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>
-  }
-  return { response, payload }
-}
-
-async function callGemini(mimeType: string, bytes: Uint8Array) {
-  const apiKey = Deno.env.get("GEMINI_API_KEY")?.trim() || ""
-  if (!apiKey) {
-    throw new IntakeError("Gemini is not configured. Set the GEMINI_API_KEY secret.", 503, "not_configured")
-  }
-  const model = Deno.env.get("GEMINI_MODEL")?.trim() || "gemini-3.8-flash"
-  // Current generateContent structured-output shape, then the older schema fields if the API rejects it.
-  let result = await generateGemini(apiKey, model, mimeType, bytes, {
-    responseFormat: {
-      text: {
-        mimeType: "application/json",
-        schema: PO_RESPONSE_SCHEMA,
-      },
-    },
-  })
-  if (result.response.status === 400) {
-    result = await generateGemini(apiKey, model, mimeType, bytes, {
-      responseMimeType: "application/json",
-      responseSchema: PO_RESPONSE_SCHEMA,
-    })
-  }
-  if (!result.response.ok) {
-    console.error("po_gemini_failed", {
-      status: result.response.status,
-      message: result.payload.error?.message ?? null,
-    })
-    throw new IntakeError(
-      result.payload.error?.message || "Gemini could not read this purchase order.",
-      502,
-      "gemini_error",
-    )
-  }
-  const rawText =
-    result.payload.candidates?.[0]?.content?.parts?.map((part) => part.text ?? "").join("") ?? ""
-  try {
-    return { model, extract: normalizePoExtract(parseModelJson(rawText)) }
-  } catch {
-    throw new IntakeError("Gemini returned a purchase order that could not be read.", 502, "gemini_error")
-  }
-}
-
 async function extractAttachment(body: Record<string, unknown>, userClient: UserClient, admin: UserClient) {
   const messageId = text(body.messageId)
   const attachmentId = text(body.attachmentId)
@@ -231,7 +162,7 @@ async function extractAttachment(body: Record<string, unknown>, userClient: User
   const filename = text(body.filename) || "attachment"
   const mimeType = mimeFromName(filename, text(body.mimeType) || "application/octet-stream")
   if (!ALLOWED_MIME.has(mimeType)) {
-    throw new IntakeError("Only PDF, JPEG, PNG, and WebP purchase orders can be extracted.", 415, "unsupported")
+    throw new IntakeError("Only a PDF, photo, spreadsheet, Word, or text purchase order can be read.", 415, "unsupported")
   }
 
   const bytes = await gmailAttachment(messageId, attachmentId)
@@ -241,7 +172,7 @@ async function extractAttachment(body: Record<string, unknown>, userClient: User
 
   const sha256 = await sha256Hex(bytes)
   const now = new Date()
-  const storagePath = `po/${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, "0")}/${sha256}.${extensionFor(mimeType)}`
+  const storagePath = `po/${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, "0")}/${sha256}.${extensionFor(mimeType, filename)}`
 
   const uploaded = await admin.storage.from("po-documents").upload(storagePath, bytes, {
     contentType: mimeType,
@@ -267,55 +198,103 @@ async function extractAttachment(body: Record<string, unknown>, userClient: User
   if (begun.error) throw new IntakeError(begun.error.message, 400, "capture_failed")
   const capture = begun.data as { id: string; status: string; duplicate: boolean }
 
-  // The same file already extracted: reuse the stored draft instead of spending another Gemini call.
+  // The same file already extracted: reuse the stored draft.
   if (capture.duplicate && capture.status !== "failed" && capture.status !== "extracting") {
     const existing = await userClient.rpc("get_po_document", { p_document_id: capture.id })
     if (existing.error) throw new IntakeError(existing.error.message, 400, "capture_failed")
-    return existing.data as Record<string, unknown>
+    const detail = existing.data as { document?: { po_number?: string | null; buyer_name?: string | null } }
+    const unreadPhoto =
+      needsPhotoOcr(mimeType) && !detail.document?.po_number && !detail.document?.buyer_name
+    // A photo whose first OCR pass stored junk has neither buyer nor PO number. Read it again.
+    if (!unreadPhoto) return existing.data as Record<string, unknown>
+  }
+
+  // A photo has no text layer. The browser reads it with OCR and finishes the extract.
+  if (needsPhotoOcr(mimeType)) {
+    return { needsClientOcr: true, documentId: capture.id }
   }
 
   try {
-    const gemini = await callGemini(mimeType, bytes)
-    const catalogResult = await userClient.rpc("get_po_match_catalog")
-    if (catalogResult.error) throw new IntakeError(catalogResult.error.message, 400, "catalog_failed")
-    const catalog = catalogResult.data as PoMatchCatalog
-    const matched = matchPurchaseOrder(gemini.extract, catalog, text(body.senderEmail) || null)
-
-    let status = "extracted"
-    let rejection: string | null = null
-    if (gemini.extract.legibility === "unreadable") {
-      status = "unreadable"
-      rejection = "The file is too unclear to read."
-    } else if (!gemini.extract.is_purchase_order) {
-      status = "not_po"
-      rejection = "This file does not look like a purchase order."
-    }
-
-    const saved = await userClient.rpc("complete_po_extraction", {
-      p_document_id: capture.id,
-      p_status: status,
-      p_model: `${gemini.model}/schema-${PO_SCHEMA_VERSION}`,
-      p_extraction: gemini.extract,
-      p_header: {
-        ...gemini.extract,
-        shop_id: matched.shop_id,
-        shop_match_method: matched.shop_match_method,
-        rejection_reason: rejection,
-      },
-      p_lines: matched.lines,
-      p_flags: matched.flags,
+    const documentText = await readPurchaseOrderDocument(mimeType, filename, bytes)
+    const extract = extractPurchaseOrderFromText(documentText, {
+      subject: text(body.subject),
+      filename,
     })
-    if (saved.error) throw new IntakeError(saved.error.message, 400, "save_failed")
-    console.info("po_extracted", {
-      documentId: capture.id,
-      status,
-      lines: matched.lines.length,
-      duplicate: capture.duplicate,
-    })
-    return saved.data as Record<string, unknown>
+    return await saveExtract(userClient, capture.id, extract, text(body.senderEmail), "local-text")
   } catch (caught) {
     const reason = caught instanceof Error ? caught.message : "Extraction failed"
     await userClient.rpc("fail_po_extraction", { p_document_id: capture.id, p_reason: reason })
+    throw caught
+  }
+}
+
+/** Match the extract to shops and products, then store the review draft. */
+async function saveExtract(
+  userClient: UserClient,
+  documentId: string,
+  extract: PoExtract,
+  senderEmail: string,
+  model: string,
+) {
+  const catalogResult = await userClient.rpc("get_po_match_catalog")
+  if (catalogResult.error) throw new IntakeError(catalogResult.error.message, 400, "catalog_failed")
+  const catalog = catalogResult.data as PoMatchCatalog
+  const matched = matchPurchaseOrder(extract, catalog, senderEmail || null)
+
+  let status = "extracted"
+  let rejection: string | null = null
+  if (extract.legibility === "unreadable") {
+    status = "unreadable"
+    rejection = "The file is too unclear to read."
+  } else if (!extract.is_purchase_order) {
+    status = "not_po"
+    rejection = "This file does not look like a purchase order."
+  }
+
+  const saved = await userClient.rpc("complete_po_extraction", {
+    p_document_id: documentId,
+    p_status: status,
+    p_model: `${model}/schema-${PO_SCHEMA_VERSION}`,
+    p_extraction: extract,
+    p_header: {
+      ...extract,
+      shop_id: matched.shop_id,
+      shop_match_method: matched.shop_match_method,
+      rejection_reason: rejection,
+    },
+    p_lines: matched.lines,
+    p_flags: matched.flags,
+  })
+  if (saved.error) throw new IntakeError(saved.error.message, 400, "save_failed")
+  console.info("po_extracted", { documentId, status, lines: matched.lines.length, model })
+  return saved.data as Record<string, unknown>
+}
+
+/** Finish a photo purchase order from text the browser read locally. */
+async function finishPhotoExtract(body: Record<string, unknown>, userClient: UserClient) {
+  const documentId = text(body.documentId)
+  const ocrText = typeof body.text === "string" ? body.text : ""
+  if (!/^[0-9a-f-]{36}$/i.test(documentId)) {
+    throw new IntakeError("That purchase order is not valid.", 400, "bad_request")
+  }
+  const existing = await userClient.rpc("get_po_document", { p_document_id: documentId })
+  if (existing.error) throw new IntakeError(existing.error.message, 400, "capture_failed")
+  const detail = existing.data as {
+    document?: { status?: string; filename?: string; subject?: string; po_number?: string | null; buyer_name?: string | null }
+  }
+  const status = detail.document?.status
+  const unreadPhoto = status === "extracted" && !detail.document?.po_number && !detail.document?.buyer_name
+  if (status && status !== "extracting" && status !== "failed" && !unreadPhoto) {
+    return existing.data as Record<string, unknown>
+  }
+  try {
+    const extract = extractPurchaseOrderFromText(ocrText, {
+      filename: detail.document?.filename,
+    })
+    return await saveExtract(userClient, documentId, extract, "", "local-ocr")
+  } catch (caught) {
+    const reason = caught instanceof Error ? caught.message : "Extraction failed"
+    await userClient.rpc("fail_po_extraction", { p_document_id: documentId, p_reason: reason })
     throw caught
   }
 }
@@ -351,12 +330,16 @@ Deno.serve(async (request) => {
   }
 
   try {
-    if (text(body.action) !== "extract") {
+    const action = text(body.action)
+    if (action !== "extract" && action !== "finish") {
       return json(400, { error: "Unknown action.", code: "bad_request" })
     }
     const admin = createClient(supabaseUrl, serviceKey)
     const startedAt = Date.now()
-    const result = await extractAttachment(body, userClient, admin)
+    const result =
+      action === "finish"
+        ? await finishPhotoExtract(body, userClient)
+        : await extractAttachment(body, userClient, admin)
     console.info("po_intake_timing", { ms: Date.now() - startedAt })
     return json(200, result)
   } catch (caught) {

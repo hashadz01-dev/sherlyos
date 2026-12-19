@@ -1,5 +1,5 @@
 /**
- * Hand one route-day to the Godown Manager.
+ * Hand one route-day to the Store Keeper.
  * Route lists may have no mapped person, so send uses the driver assigned on
  * that day. Auto-bucket cannot create a run sheet until that person and date
  * are written onto each note.
@@ -40,7 +40,7 @@ async function scheduleOntoRouteDay(
   row: Pick<RouteDayPlanRow, "deliveryDate" | "deliveryPersonId" | "routeId">,
 ) {
   if (!row.deliveryPersonId) {
-    throw new Error("Assign a driver for this route before sending to the Godown Manager.")
+    throw new Error("Assign a driver for this route before sending to the Store Keeper.")
   }
   await scheduleDeliveryNote({
     noteId: note.id,
@@ -62,7 +62,7 @@ export async function sendRouteDayToGodownManager(
   keyFor: (orderId: string) => string,
 ) {
   if (!row.deliveryPersonId) {
-    throw new Error("Assign a driver for this route before sending to the Godown Manager.")
+    throw new Error("Assign a driver for this route before sending to the Store Keeper.")
   }
 
   const generated = await listDeliveryNotes({ status: "generated" })
@@ -128,7 +128,7 @@ export async function scheduleNoteFromRouteDayCrew(note: DeliveryNoteRow) {
   const route = suggestion.suggested
   if (!route?.next_date || !route.route_id) {
     throw new Error(
-      "Set the delivery date and person on the delivery plan, then send this note to the Godown Manager.",
+      "Set the delivery date and person on the delivery plan, then send this note to the Store Keeper.",
     )
   }
 
@@ -136,7 +136,7 @@ export async function scheduleNoteFromRouteDayCrew(note: DeliveryNoteRow) {
   const driverId = crew.find((item) => item.route_id === route.route_id)?.driver_id ?? null
   const personId = route.delivery_person_id ?? driverId
   if (!personId) {
-    throw new Error("Assign a driver for this route before sending to the Godown Manager.")
+    throw new Error("Assign a driver for this route before sending to the Store Keeper.")
   }
 
   const latest = await getDeliveryNote(note.id)

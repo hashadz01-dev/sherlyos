@@ -11,7 +11,7 @@
  */
 
 /** Bump when the rules change, so results cached under older rules are re-checked. */
-export const ORDER_RULES_VERSION = 1
+export const ORDER_RULES_VERSION = 2
 
 export type CatalogProduct = { id: string; sku: string; name: string }
 export type CatalogShop = { id: string; name: string; email: string | null }

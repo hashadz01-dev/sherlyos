@@ -514,7 +514,7 @@ export const appRouteObjects: RouteObject[] = [
             ),
           },
           {
-            // Office Manager issues notes and plans deliveries; the Godown Manager receives run sheets.
+            // Office Manager issues notes and plans deliveries; the Store Keeper receives run sheets.
             path: "delivery-plan",
             element: (
               <RequireAnyPermission
@@ -1297,9 +1297,10 @@ export const appRouteObjects: RouteObject[] = [
           {
             path: "alm/leave-approvals",
             element: (
-              <RequirePermission permission={LEAVE_APPROVE}>
+              // Redirect only. Rani reviews field leave by employee identity, not leave.approve.
+              <RequireAnyPermission permissions={[LEAVE_APPLY, LEAVE_APPROVE]}>
                 <LeaveApprovalsPage />
-              </RequirePermission>
+              </RequireAnyPermission>
             ),
           },
           {

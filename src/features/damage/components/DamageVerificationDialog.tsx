@@ -28,7 +28,7 @@ export function DamageVerificationDialog({
       open={open}
       onOpenChange={onOpenChange}
       title="Verify damage report"
-      description="Verification records Godown Manager inspection. It does not post stock. The backend re-checks evidence, isolation, version, and self-verification."
+      description="Verification records Store Keeper inspection. It does not post stock. The backend re-checks evidence, isolation, version, and self-verification."
       footer={
         <>
           <Button

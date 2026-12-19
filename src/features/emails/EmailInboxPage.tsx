@@ -1,7 +1,7 @@
 /**
  * Operations email inbox for jeffin@hashadz.com, with these Show views:
  *  - Order / Restock / Send / All inbox — Gmail (and supplier tiles for Restock).
- *  - Purchase orders — queue of POs extracted from attachments (was its own sidebar item).
+ *  - Purchase orders — likely PO emails from Gmail, plus the queue of POs already extracted.
  * Messages load live through the gmail-inbox Edge Function and are not copied into the database.
  * Mail is sent through the same function (Gmail send), from the compose window.
  */
@@ -10,6 +10,7 @@ import { Link, useSearchParams } from "react-router"
 import {
   useInfiniteQuery,
   useQueries,
+  useQuery,
   useQueryClient,
   type InfiniteData,
 } from "@tanstack/react-query"
@@ -40,10 +41,13 @@ import {
 } from "@/lib/emails/compose"
 import { formatMailDate, parseSender } from "@/lib/emails/format"
 import { templateForSupplier, type RestockContext } from "@/lib/emails/restock-templates"
+import { looksLikePurchaseOrderMail } from "@/lib/po-intake/classify"
+import { syncPurchaseOrdersFromMail } from "@/lib/po-intake/sync"
 
 /**
  * The views, shown as a segmented filter box: Order, Restock, Send, All inbox, Purchase orders.
- * Send lists the mail the company sent (Gmail's SENT label). Purchase orders is the PO queue.
+ * Send lists the mail the company sent (Gmail's SENT label). Purchase orders searches Gmail for
+ * PO mail and still shows the extracted queue underneath.
  * Persisted in ?view= so /emails?view=po and /po-intake redirects land on the same tab.
  */
 type InboxView = "order" | "restock" | "sent" | "all" | "po"
@@ -55,11 +59,12 @@ const VIEWS: Array<{ value: InboxView; label: string }> = [
   { value: "po", label: "Purchase orders" },
 ]
 
-/** Gmail label each mail view reads. Order is a filter over the received mail. */
-const VIEW_LABEL: Record<"order" | "sent" | "all", "INBOX" | "SENT"> = {
+/** Gmail label each mail view reads. Order and Purchase orders are filters over the received mail. */
+const VIEW_LABEL: Record<"order" | "sent" | "all" | "po", "INBOX" | "SENT"> = {
   all: "INBOX",
   order: "INBOX",
   sent: "SENT",
+  po: "INBOX",
 }
 
 function parseInboxView(raw: string | null): InboxView {
@@ -74,6 +79,13 @@ function parseInboxView(raw: string | null): InboxView {
  */
 const ORDER_VIEW_SERVER_FILTER = "after:2026/11/30"
 const ORDER_VIEW_START = new Date(2026, 11, 1)
+
+/**
+ * Purchase orders only asks Gmail for mail that looks like a customer PO: the words in the
+ * subject or body, or a file named like a purchase order. Search is added on top.
+ */
+export const PO_VIEW_SERVER_FILTER =
+  '(subject:"purchase order" OR subject:po OR "purchase order" OR filename:po OR filename:purchase)'
 
 /** True when a message was received on or after ORDER_VIEW_START. Messages with no date are left out. */
 function isInOrderWindow(date: string | null) {
@@ -114,25 +126,32 @@ export function EmailInboxPage() {
 
   /** Keep the Show control and ?view= in sync (Order omits the param). */
   function setView(next: InboxView) {
+    if (next === view) return
     const nextParams = new URLSearchParams(params)
     if (next === "order") nextParams.delete("view")
     else nextParams.set("view", next)
     setParams(nextParams, { replace: true })
+    // Each view searches its own list, so a leftover query from another tab is cleared.
+    setSearchInput("")
+    setAppliedSearch("")
   }
 
-  // Restock / Purchase orders are not mail lists — skip Gmail while they are open.
-  const mailActive = view !== "restock" && view !== "po"
+  // Restock is supplier tiles, not a mail list — skip Gmail while it is open.
+  const mailActive = view !== "restock"
 
-  // Gmail does the searching. Order is a view over the same mail, so it shares the Inbox query.
+  // Gmail does the searching. Order and Purchase orders add their own server filter on top.
   const gmailQuery = appliedSearch
-  // Only mail views read Gmail; Restock / PO never do.
   const mailLabel =
-    view === "order" || view === "sent" || view === "all" ? VIEW_LABEL[view] : "INBOX"
-  // The Order view adds the date limit to the Gmail search, so older mail is never fetched.
+    view === "order" || view === "sent" || view === "all" || view === "po"
+      ? VIEW_LABEL[view]
+      : "INBOX"
+  // The Order view adds the date limit. Purchase orders limits Gmail to likely PO mail.
   const viewQuery =
     view === "order"
       ? [gmailQuery, ORDER_VIEW_SERVER_FILTER].filter(Boolean).join(" ")
-      : gmailQuery
+      : view === "po"
+        ? [gmailQuery, PO_VIEW_SERVER_FILTER].filter(Boolean).join(" ")
+        : gmailQuery
 
   /** Open a fresh compose window. A new id remounts it, so an earlier draft never leaks into the next. */
   function openCompose(title: string, draft: ComposeDraft, restock?: RestockContext) {
@@ -175,9 +194,11 @@ export function EmailInboxPage() {
   // The list shows first. Rows the server has not checked for orders yet are checked afterwards, in groups,
   // and the server caches each answer so the next load shows it straight away.
   const pendingGroups = useMemo(() => {
-    // The Send view never shows the order column, so its mail is not checked.
+    // Send and Purchase orders never show the order column, so their mail is not checked.
     const ids =
-      view === "sent" ? [] : rows.filter((row) => !row.orderCheck).map((row) => row.id)
+      view === "sent" || view === "po"
+        ? []
+        : rows.filter((row) => !row.orderCheck).map((row) => row.id)
     const groups: string[][] = []
     for (let start = 0; start < ids.length; start += CHECK_CHUNK) {
       groups.push(ids.slice(start, start + CHECK_CHUNK))
@@ -206,7 +227,8 @@ export function EmailInboxPage() {
 
   // Order view: only messages the check marked Yes (the list's cached answer, or the one just checked).
   // All inbox: everything loaded.
-  // Order view: orders received since 1 Dec 2026 only. All inbox and Send: everything loaded.
+  // Order view: orders received since 1 Dec 2026 only. Purchase orders keeps mail that looks like a PO.
+  // All inbox and Send: everything loaded.
   const visibleRows = useMemo(
     () =>
       view === "order"
@@ -215,7 +237,15 @@ export function EmailInboxPage() {
               isInOrderWindow(row.date) &&
               (row.orderCheck ?? checked.checks[row.id])?.isOrder,
           )
-        : rows,
+        : view === "po"
+          ? rows.filter((row) =>
+              looksLikePurchaseOrderMail({
+                subject: row.subject,
+                snippet: row.snippet,
+                hasAttachments: row.hasAttachments,
+              }),
+            )
+          : rows,
     [view, rows, checked.checks],
   )
   // Rows still waiting on their check could turn out to be orders.
@@ -241,6 +271,30 @@ export function EmailInboxPage() {
   }, [view, hasNextPage, isFetchingNextPage, fetchNextPage, checksPending, visibleRows.length, loadedPages])
 
   const queryClient = useQueryClient()
+
+  // Purchase-order mail is synced as soon as the inbox sees it: the attachment is read and the
+  // analyzed buyer, PO number, and lines land in the queue. Shop-order Yes/No is a separate check.
+  const poMailKey = rows
+    .filter((row) =>
+      looksLikePurchaseOrderMail({
+        subject: row.subject,
+        snippet: row.snippet,
+        hasAttachments: row.hasAttachments,
+      }),
+    )
+    .map((row) => row.id)
+    .join(",")
+  const poSync = useQuery({
+    queryKey: ["po-mail-sync", poMailKey],
+    enabled: mailActive && view !== "sent" && poMailKey.length > 0,
+    staleTime: 5 * 60_000,
+    retry: false,
+    queryFn: async () => {
+      const synced = await syncPurchaseOrdersFromMail(rows)
+      await queryClient.invalidateQueries({ queryKey: ["po-queue"] })
+      return synced
+    },
+  })
 
   /**
    * Looks for new mail while the inbox is open. Only the newest page is read, and any message not
@@ -319,38 +373,38 @@ export function EmailInboxPage() {
         title="Email inbox"
         description={
           view === "po"
-            ? "Purchase orders extracted from email attachments. Review the scraped lines, then create a draft shop order."
+            ? "Search mail for purchase-order emails. Matching mail is synced from Gmail, and the analyzed purchase info is shown below for review."
             : "Mail received at jeffin@hashadz.com, read live from Gmail. Open a message to read it and check it for order enquiries, or use Restock to write to a supplier. Creating the shop order stays a manual step."
         }
         action={
-          view === "po" ? undefined : (
-            <div className="flex flex-wrap items-center gap-2">
-              {/* Blank compose: To is empty, for writing to any address. */}
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Purchase orders is a find-and-extract view; compose stays on the mail tabs. */}
+            {view === "po" ? null : (
               <Button type="button" onClick={() => openCompose("New message", EMPTY_DRAFT)}>
                 <SquarePen aria-hidden="true" />
                 Compose
               </Button>
-              {mailActive ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={inbox.isFetching}
-                  onClick={() => void inbox.refetch()}
-                >
-                  <RefreshCw
-                    className={inbox.isFetching ? "animate-spin" : undefined}
-                    aria-hidden="true"
-                  />
-                  Refresh
-                </Button>
-              ) : null}
-            </div>
-          )
+            )}
+            {mailActive ? (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={inbox.isFetching}
+                onClick={() => void inbox.refetch()}
+              >
+                <RefreshCw
+                  className={inbox.isFetching ? "animate-spin" : undefined}
+                  aria-hidden="true"
+                />
+                Refresh
+              </Button>
+            ) : null}
+          </div>
         }
       />
 
       <FilterToolbar>
-        {/* Mail views search Gmail on submit. Restock filters the supplier tiles live. PO has its own filters. */}
+        {/* Mail views, including Purchase orders, search Gmail on submit. Restock filters supplier tiles live. */}
         {mailActive ? (
           <form
             onSubmit={submitSearch}
@@ -364,7 +418,11 @@ export function EmailInboxPage() {
                 id="inbox-search"
                 value={searchInput}
                 onChange={(event) => setSearchInput(event.target.value)}
-                placeholder="Sender, subject, words — or from:name subject:order"
+                placeholder={
+                  view === "po"
+                    ? 'Sender, subject, words — or subject:"purchase order"'
+                    : "Sender, subject, words — or from:name subject:order"
+                }
                 className="h-10"
               />
               <Button type="submit" variant="outline" className="h-10">
@@ -416,8 +474,10 @@ export function EmailInboxPage() {
       </FilterToolbar>
 
       {view === "po" ? (
-        <PoQueuePanel />
-      ) : view === "restock" ? (
+        <h2 className="text-sm font-medium text-foreground">Purchase-order emails</h2>
+      ) : null}
+
+      {view === "restock" ? (
         <RestockSuppliers onCompose={composeToSupplier} search={supplierSearch} />
       ) : inbox.isLoading ? (
         // Placeholder rows keep the layout steady while Gmail answers.
@@ -481,10 +541,16 @@ export function EmailInboxPage() {
             )
           ) : (
             <>
-              <p className="text-sm font-medium text-foreground">No messages found</p>
+              <p className="text-sm font-medium text-foreground">
+                {view === "po" ? "No purchase-order emails found" : "No messages found"}
+              </p>
               <p className="mt-1 text-sm text-muted-foreground">
-                {/* The Send view has its own empty state in SentThreads, so this is Order or All inbox. */}
-                {gmailQuery ? "Nothing in this view matches this search." : "The inbox is empty."}
+                {/* The Send view has its own empty state in SentThreads, so this is Order, All inbox, or Purchase orders. */}
+                {gmailQuery
+                  ? "Nothing in this view matches this search."
+                  : view === "po"
+                    ? "Search by sender or subject, or open All inbox if the mail does not look like a purchase order."
+                    : "The inbox is empty."}
               </p>
             </>
           )}
@@ -497,7 +563,7 @@ export function EmailInboxPage() {
                 <tr>
                   <th className="px-4 py-3 font-medium">From</th>
                   <th className="px-4 py-3 font-medium">Subject</th>
-                  <th className="px-4 py-3 font-medium">Order</th>
+                  {view === "po" ? null : <th className="px-4 py-3 font-medium">Order</th>}
                   <th className="px-4 py-3 text-right font-medium">Received</th>
                 </tr>
               </thead>
@@ -540,24 +606,34 @@ export function EmailInboxPage() {
                           {row.snippet}
                         </p>
                       </td>
-                      <td className="px-4 py-3">
-                        {check ? (
-                          <span title={check.reason}>
-                            <StatusBadge tone={check.isOrder ? "warning" : "neutral"}>
-                              {check.isOrder ? "Yes" : "No"}
-                            </StatusBadge>
-                          </span>
-                        ) : checked.failed[row.id] ? (
-                          <span
-                            title="Could not check this message. Refresh to try again."
-                            className="text-muted-foreground"
-                          >
-                            —
-                          </span>
-                        ) : (
-                          <span className="text-xs text-muted-foreground">Checking…</span>
-                        )}
-                      </td>
+                      {view === "po" ? null : (
+                        <td className="px-4 py-3">
+                          {looksLikePurchaseOrderMail({
+                            subject: row.subject,
+                            snippet: row.snippet,
+                            hasAttachments: row.hasAttachments,
+                          }) ? (
+                            <span title="Purchase order. The attachment is synced and analyzed.">
+                              <StatusBadge tone="info">PO</StatusBadge>
+                            </span>
+                          ) : check ? (
+                            <span title={check.reason}>
+                              <StatusBadge tone={check.isOrder ? "warning" : "neutral"}>
+                                {check.isOrder ? "Yes" : "No"}
+                              </StatusBadge>
+                            </span>
+                          ) : checked.failed[row.id] ? (
+                            <span
+                              title="Could not check this message. Refresh to try again."
+                              className="text-muted-foreground"
+                            >
+                              —
+                            </span>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">Checking…</span>
+                          )}
+                        </td>
+                      )}
                       <td className="whitespace-nowrap px-4 py-3 text-right text-muted-foreground">
                         {formatMailDate(row.date)}
                       </td>
@@ -571,7 +647,9 @@ export function EmailInboxPage() {
             <span>
               {view === "order"
                 ? `Showing ${visibleRows.length} order emails from ${rows.length} messages`
-                : `Showing ${rows.length} messages`}
+                : view === "po"
+                  ? `Showing ${visibleRows.length} purchase-order emails`
+                  : `Showing ${rows.length} messages`}
             </span>
             {hasNextPage ? (
               <Button
@@ -586,6 +664,21 @@ export function EmailInboxPage() {
           </div>
         </div>
       )}
+
+      {/* Analyzed purchase orders stay under the mail list, with the lines read from each attachment. */}
+      {view === "po" ? (
+        <div className="space-y-3">
+          <h2 className="text-sm font-medium text-foreground">Purchase info</h2>
+          <PoQueuePanel
+            syncing={poSync.isFetching}
+            syncError={
+              poSync.error instanceof Error
+                ? poSync.error.message
+                : poSync.data?.errors[0] ?? null
+            }
+          />
+        </div>
+      ) : null}
 
       {/* Keyed by session so every opening starts from its own draft (blank, or a supplier's address). */}
       {compose ? (

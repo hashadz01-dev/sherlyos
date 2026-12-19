@@ -41,7 +41,7 @@ function line(partial: Partial<DraftLine> = {}): DraftLine {
 }
 
 describe("damage scenario availability", () => {
-  it("gives Godown Manager all six scenarios", () => {
+  it("gives Store Keeper all six scenarios", () => {
     const can = (permission: string) =>
       [
         "damage.record",

@@ -158,8 +158,8 @@ function ensureQaFixtures() {
       select u.id, r.id, admin_id
       from (values
         (admin2_id, 'admin'),
-        (godown_id, 'godown_manager'),
-        (godown_b_id, 'godown_manager'),
+        (godown_id, 'store_keeper'),
+        (godown_b_id, 'store_keeper'),
         (keeper_id, 'store_keeper')
       ) u(id, code)
       join public.roles r on r.code = u.code
@@ -677,13 +677,10 @@ async function cancelOpenSession(page: Page, reason: string) {
   })
 }
 
-test("store keeper cannot open lot reconciliation", async ({ page }) => {
+test("store keeper can open lot reconciliation", async ({ page }) => {
   await signIn(page, "keeper.m1s2qa@example.com")
   await page.goto("/stock-lot-reconciliation")
-  await expect(page.getByText("You do not have access to this page")).toBeVisible()
-  await expect(
-    page.getByRole("navigation", { name: "Primary" }).getByText("Lot reconciliation"),
-  ).toHaveCount(0)
+  await expect(page.getByRole("heading", { name: "Lot reconciliation" })).toBeVisible()
 })
 
 test("lot reconciliation create form fits a tablet width", async ({ page }) => {
@@ -784,7 +781,7 @@ test("refresh, unexpected stock, reject, and reopen stay on the session", async 
   await cancelOpenSession(page, "m1s2qa e2e reject-reopen cleanup")
 })
 
-test("admin and godown manager complete a matched physical reconciliation", async ({ page }) => {
+test("admin and store keeper complete a matched physical reconciliation", async ({ page }) => {
   test.setTimeout(180_000)
 
   await signIn(page, "admin.m1s2qa@example.com")

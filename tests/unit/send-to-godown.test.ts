@@ -1,5 +1,5 @@
 /**
- * Note-page send must finish the Godown Manager handoff, not only bucket the note.
+ * Note-page send must finish the Store Keeper handoff, not only bucket the note.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
 

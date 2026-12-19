@@ -38,7 +38,7 @@ export const ACCOUNTS_ROLE_PERMISSIONS = [
 
 /**
  * Office Manager planning grants for order-to-dispatch. Issues delivery notes
- * the day before, then assigns vehicle/crew before Godown Manager confirms stock consume.
+ * the day before, then assigns vehicle/crew before Store Keeper confirms stock consume.
  */
 export const OFFICE_MANAGER_ROLE_PERMISSIONS = [
   "deliveries.assign",

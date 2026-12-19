@@ -120,7 +120,7 @@ test.beforeAll(() => {
       select accounts_id, roles.id, admin_id from public.roles where roles.code = 'accounts'
       on conflict do nothing;
       insert into public.user_roles (user_id, role_id, assigned_by)
-      select godown_id, roles.id, admin_id from public.roles where roles.code = 'godown_manager'
+      select godown_id, roles.id, admin_id from public.roles where roles.code = 'store_keeper'
       on conflict do nothing;
 
       perform set_config('request.jwt.claim.sub', admin_id::text, true);
@@ -171,7 +171,7 @@ test.beforeAll(() => {
     .at(-1) ?? ""
 })
 
-test("godown managers cannot open refill communication actions", async ({ page }) => {
+test("store keepers cannot open refill communication actions", async ({ page }) => {
   await login(page, "godown.m63e2e@example.com")
   await page.goto("/refill")
   await expect(page.getByText("You do not have access to this page")).toBeVisible()

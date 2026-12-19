@@ -3,7 +3,6 @@ import {
   ACCOUNTS_COMPANY_WIDE_GODOWN_PERMISSION,
   COMPANY_WIDE_GODOWN_ACCESS_LABEL,
   DELIVERY_PERSON_COMPANY_WIDE_GODOWN_PERMISSION,
-  GODOWN_MANAGER_COMPANY_WIDE_GODOWN_PERMISSION,
   OFFICE_MANAGER_COMPANY_WIDE_GODOWN_PERMISSION,
   STORE_KEEPER_COMPANY_WIDE_GODOWN_PERMISSION,
   describeEmployeeGodownAccess,
@@ -20,16 +19,6 @@ describe("Accounts company-wide godown access copy", () => {
     expect(view.companyWide).toBe(true)
     expect(view.accessLabel).toBe(COMPANY_WIDE_GODOWN_ACCESS_LABEL)
     expect(view.explicitAssignments).toEqual([])
-  })
-
-  it("labels Godown Manager as company-wide without inventing assignment rows", () => {
-    const view = describeEmployeeGodownAccess({
-      roleCodes: ["godown_manager"],
-      assignedBranchNames: ["Godown-1"],
-    })
-    expect(view.companyWide).toBe(true)
-    expect(view.accessLabel).toBe(COMPANY_WIDE_GODOWN_ACCESS_LABEL)
-    expect(view.explicitAssignments).toEqual(["Godown-1"])
   })
 
   it("labels Store Keeper as company-wide without inventing assignment rows", () => {
@@ -71,17 +60,11 @@ describe("Accounts company-wide godown access copy", () => {
     ).toBe(true)
   })
 
-  it("treats Accounts, Godown Manager, Store Keeper, Driver, and Office Manager as company-wide even before the permission catalog loads", () => {
+  it("treats Accounts, Store Keeper, Driver, and Office Manager as company-wide even before the permission catalog loads", () => {
     expect(hasCompanyWideGodownAccess(() => false, ["accounts"])).toBe(true)
-    expect(hasCompanyWideGodownAccess(() => false, ["godown_manager"])).toBe(true)
     expect(hasCompanyWideGodownAccess(() => false, ["store_keeper"])).toBe(true)
     expect(hasCompanyWideGodownAccess(() => false, ["driver"])).toBe(true)
     expect(hasCompanyWideGodownAccess(() => false, ["office_manager"])).toBe(true)
-    expect(
-      hasCompanyWideGodownAccess(
-        (code) => code === GODOWN_MANAGER_COMPANY_WIDE_GODOWN_PERMISSION,
-      ),
-    ).toBe(true)
     expect(
       hasCompanyWideGodownAccess(
         (code) => code === STORE_KEEPER_COMPANY_WIDE_GODOWN_PERMISSION,

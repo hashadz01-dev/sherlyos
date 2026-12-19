@@ -74,10 +74,10 @@ describe("dashboard metric map", () => {
     )
   })
 
-  it("defaults reporting display to Current Snapshot while period RPC is off", () => {
-    expect(OPERATIONS_PERIOD_RPC_ENABLED).toBe(false)
-    expect(periodLabel({ preset: "snapshot", fromDate: "2026-01-01", toDate: "2026-01-01" })).toBe(
-      "Current Snapshot",
+  it("labels the default historical window as the last 7 UTC days", () => {
+    expect(OPERATIONS_PERIOD_RPC_ENABLED).toBe(true)
+    expect(periodLabel({ preset: "7d", fromDate: "2026-01-01", toDate: "2026-01-07" })).toBe(
+      "Last 7 days (UTC)",
     )
   })
 

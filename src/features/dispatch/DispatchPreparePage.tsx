@@ -57,7 +57,7 @@ export function DispatchPreparePage() {
   useDocumentTitle(data ? `Dispatch ${data.order_number}` : "Dispatch")
 
   const cutoverMessage = data ? cutoverBlocksDispatch(data.cutover) : null
-  // Godown Manager: prepare + confirm handover. Office Manager: assign crew/vehicle.
+  // Store Keeper: prepare + confirm handover. Office Manager: assign crew/vehicle.
   const canManage = can("dispatch.confirm")
   const canAssign = can("deliveries.assign")
   const canPrepare =
@@ -211,7 +211,7 @@ export function DispatchPreparePage() {
     <section className="min-w-0">
       <PageHeader
         title={data ? `Dispatch ${data.order_number}` : "Dispatch"}
-        description="Dispatch uses the driver, helpers, and vehicle already assigned on the delivery plan. Godown Manager confirms handover — inventory deducts only then."
+        description="Dispatch uses the driver, helpers, and vehicle already assigned on the delivery plan. Store Keeper confirms handover — inventory deducts only then."
         action={
           <Button asChild variant="outline">
             <Link to="/dispatch">Back</Link>
@@ -393,12 +393,12 @@ export function DispatchPreparePage() {
           ) : null}
           {document?.status === "preparing" && !assignmentReady && canAssign ? (
             <p role="status" className="text-sm text-slate-600">
-              Assign delivery personnel and a vehicle. Godown Manager confirms handover after that.
+              Assign delivery personnel and a vehicle. Store Keeper confirms handover after that.
             </p>
           ) : null}
           {document?.status === "preparing" && assignmentReady && canAssign && !canManage ? (
             <p role="status" className="text-sm text-emerald-700">
-              Assignment saved. Godown Manager can confirm dispatch handover.
+              Assignment saved. Store Keeper can confirm dispatch handover.
             </p>
           ) : null}
 

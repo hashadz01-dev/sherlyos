@@ -157,7 +157,7 @@ test.beforeAll(() => {
       select keeper_id, roles.id, admin_id from public.roles where roles.code = 'store_keeper'
       on conflict do nothing;
       insert into public.user_roles (user_id, role_id, assigned_by)
-      select gm_id, roles.id, admin_id from public.roles where roles.code = 'godown_manager'
+      select gm_id, roles.id, admin_id from public.roles where roles.code = 'store_keeper'
       on conflict do nothing;
 
       perform set_config('request.jwt.claim.sub', admin_id::text, true);
@@ -223,7 +223,7 @@ test("accounts cannot open receiving creation", async ({ page }) => {
   await logout(page)
 })
 
-test("godown managers cannot approve refill from the refill module", async ({ page }) => {
+test("store keepers cannot approve refill from the refill module", async ({ page }) => {
   await login(page, "gm.m64e2e@example.com")
   await page.goto("/refill")
   await expect(page.getByText("You do not have access to this page")).toBeVisible()

@@ -1,6 +1,6 @@
 /**
  * Client for the Office Manager delivery plan: scheduling delivery notes, pooling them into run
- * sheets (one per delivery person per day) and handing those sheets to the Godown Manager.
+ * sheets (one per delivery person per day) and handing those sheets to the Store Keeper.
  *
  * Every change goes through a PostgreSQL function; this file only wraps the calls. Each mutating
  * call needs an idempotency key so a double click or retry never repeats the change.

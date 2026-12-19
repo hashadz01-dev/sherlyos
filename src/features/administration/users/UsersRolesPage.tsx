@@ -60,7 +60,7 @@ function draftFromPerson(person: Person): Draft {
     fullName: person.full_name,
     email: person.email ?? "",
     phone: person.phone_number ?? "",
-    roleCode: person.roles[0]?.code ?? "",
+    roleCode: assignableRoleOptions(person.roles)[0]?.code ?? "",
     password: "",
     passwordConfirm: "",
   }
@@ -159,7 +159,7 @@ export function UsersRolesPage() {
   const assignedRoles = useMemo(() => {
     const names = new Set<string>()
     for (const person of directory.data?.people ?? []) {
-      for (const assigned of person.roles) names.add(assigned.name)
+      for (const assigned of assignableRoleOptions(person.roles)) names.add(assigned.name)
     }
     return [...names].sort((left, right) => left.localeCompare(right))
   }, [directory.data?.people])
@@ -168,7 +168,7 @@ export function UsersRolesPage() {
     const term = search.trim().toLowerCase()
     return (directory.data?.people ?? [])
       .filter((person) => {
-        const roleNames = person.roles.map((item) => item.name)
+        const roleNames = assignableRoleOptions(person.roles).map((item) => item.name)
         const matchesRole = role === "all" || roleNames.includes(role)
         const haystack = [
           person.full_name,
@@ -406,10 +406,10 @@ export function UsersRolesPage() {
                       >
                         {person.is_active ? "Active" : "Inactive"}
                       </StatusBadge>
-                      {person.roles.length === 0 ? (
+                      {assignableRoleOptions(person.roles).length === 0 ? (
                         <StatusBadge>No role</StatusBadge>
                       ) : (
-                        person.roles.map((assigned) => (
+                        assignableRoleOptions(person.roles).map((assigned) => (
                           <StatusBadge key={assigned.code} tone="info">
                             {assigned.name}
                           </StatusBadge>

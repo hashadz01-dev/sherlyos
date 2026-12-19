@@ -4,8 +4,9 @@
  */
 import { callRpc } from "@/lib/masters/api"
 import { getSupabaseBrowserClient } from "@/lib/supabase/client"
-import { GmailInboxError } from "@/lib/emails/api"
+import { getGmailAttachmentBlob, GmailInboxError } from "@/lib/emails/api"
 import type { GmailAttachment } from "@/lib/emails/api"
+import { readPurchaseOrderImage } from "@/lib/po-intake/ocr"
 
 export type PoStatus =
   | "extracting"
@@ -16,11 +17,23 @@ export type PoStatus =
   | "converted"
   | "rejected"
 
+/** One analyzed line shown on the purchase-order queue. */
+export type PoQueueLine = {
+  line_no: number
+  description: string
+  quantity: number | null
+  uom_raw: string | null
+  rate: number | null
+  amount: number | null
+  product_name: string | null
+}
+
 export type PoQueueRow = {
   id: string
   filename: string
   status: PoStatus
   buyer_name: string | null
+  buyer_gstin?: string | null
   shop_id: string | null
   shop_name: string | null
   po_number: string | null
@@ -33,6 +46,8 @@ export type PoQueueRow = {
   order_id: string | null
   gmail_message_id: string
   created_at: string
+  /** Present after get_po_queue returns the analyzed lines. */
+  lines?: PoQueueLine[]
 }
 
 export type PoLine = {
@@ -103,6 +118,7 @@ export type PoMessageLink = {
   filename: string
   gmail_attachment_id: string
   po_number: string | null
+  buyer_name?: string | null
   order_id: string | null
 }
 
@@ -130,14 +146,14 @@ async function invokePoIntake<T>(body: Record<string, unknown>): Promise<T> {
   return payload
 }
 
-export function extractPoAttachment(input: {
+export async function extractPoAttachment(input: {
   messageId: string
   attachment: GmailAttachment
   threadId?: string
   senderEmail?: string
   subject?: string
 }) {
-  return invokePoIntake<PoDetail>({
+  const started = await invokePoIntake<PoDetail & { needsClientOcr?: boolean; documentId?: string }>({
     action: "extract",
     messageId: input.messageId,
     attachmentId: input.attachment.attachmentId,
@@ -146,6 +162,15 @@ export function extractPoAttachment(input: {
     subject: input.subject ?? "",
     filename: input.attachment.filename,
     mimeType: input.attachment.mimeType,
+  })
+  // Photos are read on this computer. PDF and document text is already stored by the server.
+  if (!started.needsClientOcr || !started.documentId) return started
+  const image = await getGmailAttachmentBlob(input.messageId, input.attachment)
+  const text = await readPurchaseOrderImage(image)
+  return invokePoIntake<PoDetail>({
+    action: "finish",
+    documentId: started.documentId,
+    text,
   })
 }
 

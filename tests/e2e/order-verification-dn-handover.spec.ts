@@ -113,7 +113,7 @@ test.beforeAll(() => {
         (admin_id, 'admin'),
         (accounts_id, 'accounts'),
         (salesperson_id, 'salesperson'),
-        (godown_id, 'godown_manager')
+        (godown_id, 'store_keeper')
       ) u(id, code)
       join public.roles r on r.code = u.code
       on conflict do nothing;
@@ -266,7 +266,7 @@ test("accounts verification stays fail-closed before cutover", async ({ page }) 
   await logout(page)
 })
 
-test("godown manager acknowledges a sent delivery note", async ({ page }) => {
+test("store keeper acknowledges a sent delivery note", async ({ page }) => {
   await login(page, "godown.m72e2e@example.com")
   await page.goto(`/deliveries/${fixture.noteId}`)
   await expect(page.getByRole("heading", { name: /DN-|Delivery note/ })).toBeVisible({

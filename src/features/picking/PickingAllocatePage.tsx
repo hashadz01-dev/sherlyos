@@ -52,7 +52,7 @@ export function PickingAllocatePage() {
     <section className="min-w-0">
       <PageHeader
         title={preview.data ? `Allocate ${preview.data.order_number}` : "Allocate order"}
-        description="FEFO for expiry-controlled products, FIFO for non-expiring products. If the earliest lot cannot cover a line alone, allocation prefers a later single lot that can cover the full quantity. Allocation normally runs when the Godown Manager accepts the run sheet; use this page to retry an order that was flagged. Verification does not reserve stock. Confirming creates crate and lot reservations without changing the ledger."
+        description="FEFO for expiry-controlled products, FIFO for non-expiring products. If the earliest lot cannot cover a line alone, allocation prefers a later single lot that can cover the full quantity. Allocation normally runs when the Store Keeper accepts the run sheet; use this page to retry an order that was flagged. Verification does not reserve stock. Confirming creates crate and lot reservations without changing the ledger."
         action={
           <Button asChild variant="outline">
             <Link to="/picking">Back to queue</Link>

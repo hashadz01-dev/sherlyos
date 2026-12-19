@@ -77,7 +77,7 @@ export const deliveryReturnEventLabel: Record<string, string> = {
   opened: "Return opened",
   handed_back: "Driver handback",
   counted: "Store Keeper count",
-  approved: "Godown Manager approved",
+  approved: "Store Keeper approved",
   returned_to_count: "Sent back to count",
   posted: "Stock credited",
   closed_missing: "Closed as missing",
@@ -99,7 +99,7 @@ export const DISPATCH_ASSIGNEE_EMPTY_MESSAGE =
   "No drivers are available for this godown. Add a Driver in Users & role and assign them to the godown."
 
 /**
- * Drivers open this screen from Delivery runs. Godown Managers
+ * Drivers open this screen from Delivery runs. Store Keepers
  * and Office Managers open it from the Dispatch queue. Do not send a
  * driver to /dispatch.
  */

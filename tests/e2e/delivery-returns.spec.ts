@@ -99,7 +99,7 @@ test.beforeAll(() => {
       insert into public.user_roles (user_id, role_id, assigned_by)
       select u.id, roles.id, admin_id
       from (values
-        (admin_id, 'admin'), (accounts_id, 'accounts'), (godown_id, 'godown_manager'),
+        (admin_id, 'admin'), (accounts_id, 'accounts'), (godown_id, 'store_keeper'),
         (keeper_id, 'store_keeper'), (driver_id, 'delivery_person')
       ) u(id, role_code)
       join public.roles on roles.code = u.role_code

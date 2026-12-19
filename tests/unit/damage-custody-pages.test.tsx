@@ -21,7 +21,7 @@ const getDamageStockHoldReadyStatus = vi.fn()
 
 const accessState = {
   loading: false,
-  roles: ["godown_manager"],
+  roles: ["store_keeper"],
   can: () => true,
   canOpenDamage: true,
   canCreate: true,

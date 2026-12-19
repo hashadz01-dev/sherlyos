@@ -1,7 +1,7 @@
 /**
  * Office Manager handover from a generated delivery note.
  * Sending first issues the note (and auto-buckets a clear shop route), then
- * hands that day's draft run sheet to the Godown Manager. The Godown Manager
+ * hands that day's draft run sheet to the Store Keeper. The Store Keeper
  * only sees notes after the run sheet is sent, so the note screen cannot stop
  * at the delivery-plan bucket.
  */
@@ -43,17 +43,17 @@ export async function sendDeliveryNoteToGodownManager(input: {
   let note = detail.delivery_note
   if (note.status === "acknowledged") return detail
   if (note.status !== "sent") {
-    throw new Error("This delivery note is not ready to send to the Godown Manager.")
+    throw new Error("This delivery note is not ready to send to the Store Keeper.")
   }
   // Auto-bucket skips shops whose route list has no mapped person. Use the
-  // driver saved on that route day so the Godown Manager still gets a sheet.
+  // driver saved on that route day so the Store Keeper still gets a sheet.
   if (!note.delivery_date || !note.delivery_person_id) {
     note = await scheduleNoteFromRouteDayCrew(note)
     detail = { ...detail, delivery_note: note }
   }
   if (!note.delivery_date || !note.delivery_person_id) {
     throw new Error(
-      "Set the delivery date and person on the delivery plan, then send this note to the Godown Manager.",
+      "Set the delivery date and person on the delivery plan, then send this note to the Store Keeper.",
     )
   }
 

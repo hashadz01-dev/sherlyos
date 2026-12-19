@@ -1,4 +1,3 @@
--- UNAPPLIED. Needs owner review before any database receives this file.
 -- Read-only period metrics for the Operations Dashboard.
 -- Does not post stock, change RLS, or alter existing snapshot KPIs.
 --
@@ -282,4 +281,4 @@ grant execute on function public.get_operations_dashboard_period(uuid, timestamp
   to authenticated;
 
 comment on function public.get_operations_dashboard_period(uuid, timestamptz, timestamptz) is
-  'UNAPPLIED until owner review. Read-only UTC half-open period event counts (max 93 days). Packing uses handed_off_at; dispatch uses dispatched_at. Does not return stock snapshots.';
+  'Read-only UTC half-open period event counts (max 93 days). Packing uses handed_off_at; dispatch uses dispatched_at. Does not return stock snapshots.';

@@ -226,7 +226,7 @@ export async function createDeliveryNote(orderId: string, idempotencyKey: string
 
 /**
  * Prior-day plan: create + generate + send so the note auto-buckets onto
- * tomorrow's draft run sheet for the Godown Manager.
+ * tomorrow's draft run sheet for the Store Keeper.
  */
 export async function createAndSendDeliveryNote(orderId: string, idempotencyKey: string) {
   const ready = await createDeliveryNote(orderId, idempotencyKey)
@@ -279,5 +279,5 @@ export function sendDeliveryNote(
   })
 }
 
-// Acknowledgement is no longer done note by note: the Godown Manager accepts a whole run sheet
+// Acknowledgement is no longer done note by note: the Store Keeper accepts a whole run sheet
 // (see src/lib/delivery-schedule/api.ts), which acknowledges every note on it.

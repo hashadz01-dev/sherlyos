@@ -86,7 +86,7 @@ function DamageReportEditor({
   const locations = useStockLocations()
   const userId = auth.session?.user.id
   // Salesperson shop-return uses the deployed receiving-godown RPC because
-  // branch reads can be hidden from that role. Godown Managers may use it too.
+  // branch reads can be hidden from that role. Store Keepers may use it too.
   const receiveGodowns = useQuery({
     queryKey: ["shop-return-receive-godowns"],
     queryFn: listShopReturnReceiveGodowns,

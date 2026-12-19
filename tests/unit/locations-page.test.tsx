@@ -54,7 +54,7 @@ const rows = vi.hoisted(() => ({
 vi.mock("@/lib/access/use-access", () => ({
   useAccess: () => ({
     loading: false,
-    roles: ["godown_manager"],
+    roles: ["store_keeper"],
     permissions: access.permissions,
     can: (permission: string) => access.permissions.includes(permission),
   }),

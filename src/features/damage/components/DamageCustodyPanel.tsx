@@ -64,7 +64,7 @@ export function DamageCustodyPanel({
         <div>
           <h2 className="text-sm font-semibold">Shop-return custody</h2>
           <p className="text-xs text-muted-foreground">
-            After the report is submitted, the Godown Manager confirms the
+            After the report is submitted, the Store Keeper confirms the
             goods are at the receiving godown. Confirmation does not post
             stock.
           </p>

@@ -300,7 +300,7 @@ export function DispatchDetailPage() {
     <section className="min-w-0">
       <PageHeader
         title={request ? request.request_number : "Dispatch"}
-        description="Crew and vehicle come from the delivery plan. Godown Manager confirms handover. Stock consumes exactly once. Delivery acknowledgement does not change inventory."
+        description="Crew and vehicle come from the delivery plan. Store Keeper confirms handover. Stock consumes exactly once. Delivery acknowledgement does not change inventory."
         action={
           <Button asChild variant="outline">
             <Link to={backLink.to}>{backLink.label}</Link>
@@ -880,7 +880,7 @@ function DispatchBody({
 
       {canExecute && handoverStep === "waiting_send" ? (
         <p role="status" className="text-sm text-slate-600">
-          Waiting for the Godown Manager to send the invoice copy. Delivery stays blocked until you acknowledge it and confirm stock onboarded.
+          Waiting for the Store Keeper to send the invoice copy. Delivery stays blocked until you acknowledge it and confirm stock onboarded.
         </p>
       ) : null}
       {canPrepareInvoice && request.status === "dispatched" && !request.invoice_note_id ? (
@@ -918,7 +918,7 @@ function DispatchBody({
       ) : null}
       {canAssignNow && !canConfirm ? (
         <p role="status" className="text-sm text-slate-600">
-          Assign delivery personnel and a vehicle. Godown Manager confirms handover after that.
+          Assign delivery personnel and a vehicle. Store Keeper confirms handover after that.
         </p>
       ) : null}
 

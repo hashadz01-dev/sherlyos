@@ -28,7 +28,7 @@ test("statutory workspace is configuration-only for admin", async ({ page }) => 
   await expect(page.getByRole("button", { name: /finalize|issue tax invoice|allocate/i })).toHaveCount(0)
 })
 
-test("godown manager cannot open statutory configuration", async ({ page }) => {
+test("store keeper cannot open statutory configuration", async ({ page }) => {
   await signIn(page, "godown.m1s2qa@example.com")
   await page.goto("/statutory")
   await expect(page.getByText("You do not have access to this page")).toBeVisible({

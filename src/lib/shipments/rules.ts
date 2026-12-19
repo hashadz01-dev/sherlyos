@@ -124,21 +124,21 @@ export function shortShipmentNextAction(input: {
   if (input.shipmentStatus === "approved") {
     if (input.pickingStatus === "picked") {
       return input.cutoverBlocked
-        ? "Accounts approved the short-shipment quantities. Godown Manager can mark ready for dispatch. Stock deduction stays blocked until lot cutover."
-        : "Accounts approved the short-shipment quantities. Godown Manager can mark ready for dispatch. confirm_dispatch will deduct only approved shipped lots."
+        ? "Accounts approved the short-shipment quantities. Store Keeper can mark ready for dispatch. Stock deduction stays blocked until lot cutover."
+        : "Accounts approved the short-shipment quantities. Store Keeper can mark ready for dispatch. confirm_dispatch will deduct only approved shipped lots."
     }
     return input.cutoverBlocked
       ? "Approved short-shipment is ready. Dispatch stays blocked until lot cutover."
       : "Approved short-shipment is ready for dispatch. confirm_dispatch deducts only approved shipped lots."
   }
   if (input.shipmentStatus === "gm_confirmed") {
-    return "Godown Manager confirmed picked quantities. Accounts must approve the commercial shipped quantities."
+    return "Store Keeper confirmed picked quantities. Accounts must approve the commercial shipped quantities."
   }
   if (input.shipmentStatus === "draft") {
-    return "Godown Manager must confirm the picked quantities on this short-shipment document."
+    return "Store Keeper must confirm the picked quantities on this short-shipment document."
   }
   if (input.hasShortage) {
-    return "Create a short-shipment document. Godown Manager confirms picked lots; Accounts approves shipped quantities before handoff. Dispatch stays blocked until lot cutover."
+    return "Create a short-shipment document. Store Keeper confirms picked lots; Accounts approves shipped quantities before handoff. Dispatch stays blocked until lot cutover."
   }
   return null
 }

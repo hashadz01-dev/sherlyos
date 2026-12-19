@@ -107,7 +107,7 @@ export function scenarioSubmitHint(
 ) {
   if (!scenario) return null
   if (scenario === "shop_return") {
-    return "Shop-return submission does not post stock. After submit, the Godown Manager confirms custody, then verification posts the quarantine intake."
+    return "Shop-return submission does not post stock. After submit, the Store Keeper confirms custody, then verification posts the quarantine intake."
   }
   if (scenarioMaySubmitWithoutHold(scenario)) {
     return "Inbound and transit reports may submit while stock isolation is inactive. Isolation-required scenarios stay blocked."

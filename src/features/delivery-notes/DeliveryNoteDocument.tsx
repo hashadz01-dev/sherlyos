@@ -104,7 +104,7 @@ export function DeliveryNoteDocument({
         </div>
         <div className="min-w-[42mm] text-right">
           <p className="text-sm font-bold tracking-wide">DELIVERY NOTE</p>
-          {/* Stacked one-per-line for Accounts and Godown Manager views. */}
+          {/* Stacked one-per-line for Accounts and Store Keeper views. */}
           <p className="mt-2">
             <span className="text-neutral-600">Dated</span>{" "}
             <span className="font-semibold">{noteDate}</span>
@@ -233,7 +233,7 @@ export function DeliveryNoteDocument({
 
       <div className="relative grid grid-cols-1 gap-6 px-3 py-3 text-xs sm:grid-cols-2">
         <div className="relative min-h-[56px]">
-          {/* Stamp appears only after the Godown Manager accepts the run sheet carrying the note. */}
+          {/* Stamp appears only after the Store Keeper accepts the run sheet carrying the note. */}
           {isAcknowledged ? (
             <div
               aria-label="Received verified"

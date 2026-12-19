@@ -9,8 +9,6 @@ import { formatGodownLabel } from "@/lib/warehouse/labels"
 /** Role-level company-wide scope. Not branches.access_all and not Admin. */
 export const ACCOUNTS_COMPANY_WIDE_GODOWN_PERMISSION = "accounts.godowns.all"
 
-export const GODOWN_MANAGER_COMPANY_WIDE_GODOWN_PERMISSION = "godown_manager.godowns.all"
-
 export const STORE_KEEPER_COMPANY_WIDE_GODOWN_PERMISSION = "store_keeper.godowns.all"
 
 /** @deprecated Prefer DRIVER_COMPANY_WIDE_GODOWN_PERMISSION — kept for older imports. */
@@ -22,7 +20,6 @@ export const OFFICE_MANAGER_COMPANY_WIDE_GODOWN_PERMISSION = "office_manager.god
 
 export const COMPANY_WIDE_GODOWN_PERMISSIONS = [
   ACCOUNTS_COMPANY_WIDE_GODOWN_PERMISSION,
-  GODOWN_MANAGER_COMPANY_WIDE_GODOWN_PERMISSION,
   STORE_KEEPER_COMPANY_WIDE_GODOWN_PERMISSION,
   DRIVER_COMPANY_WIDE_GODOWN_PERMISSION,
   OFFICE_MANAGER_COMPANY_WIDE_GODOWN_PERMISSION,
@@ -31,7 +28,6 @@ export const COMPANY_WIDE_GODOWN_PERMISSIONS = [
 /** Role policy for company-wide active-godown scope (not Admin access_all). */
 export const COMPANY_WIDE_GODOWN_ROLE_CODES = [
   "accounts",
-  "godown_manager",
   "store_keeper",
   "driver",
   "office_manager",
@@ -60,7 +56,7 @@ export function hasAssignedGodowns(branches: { id: string }[] | null | undefined
 }
 
 /**
- * Company-wide scope follows Accounts, Godown Manager, Store Keeper,
+ * Company-wide scope follows Accounts, Store Keeper,
  * Driver, and Office Manager role policy. The permission is the
  * server source of truth; the role code covers sessions whose catalog has
  * not loaded the grant yet.

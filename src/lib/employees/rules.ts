@@ -112,6 +112,7 @@ const DESIGNATION_ALIASES: Record<string, string> = {
   helper: "Helper",
   "store keeper": "Store Keeper",
   storekeeper: "Store Keeper",
+  // Old workbook title stays readable; login maps it to Store Keeper.
   "godown manager": "Godown Manager",
   driver: "Driver",
   salesperson: "Salesperson",
@@ -144,7 +145,6 @@ export const SUGGESTED_DESIGNATIONS = [
   "Accounts Assistant",
   "Sales Executive",
   "Store Keeper",
-  "Godown Manager",
   "Driver",
   "Helper",
   "Office staff",

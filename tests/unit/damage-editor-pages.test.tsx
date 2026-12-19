@@ -35,7 +35,7 @@ const {
   notify: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
   accessState: {
     loading: false,
-    roles: ["godown_manager"],
+    roles: ["store_keeper"],
     can: () => true,
     canOpenDamage: true,
     canCreate: true,

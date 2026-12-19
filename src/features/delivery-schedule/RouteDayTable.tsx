@@ -300,7 +300,7 @@ function RouteRow({
               disabled={sending}
               onClick={() => onSend(row)}
             >
-              {sending ? "Sending…" : "Send to Godown Manager"}
+              {sending ? "Sending…" : "Send to Store Keeper"}
             </Button>
           ) : null}
           <Button type="button" size="sm" variant="ghost" onClick={() => onOpen(row)}>

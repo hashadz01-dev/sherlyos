@@ -1,11 +1,8 @@
-import { OPERATIONS_PERIOD_RPC_ENABLED } from "@/lib/reports/api"
-import { PERIOD_METRIC_LABELS } from "@/features/dashboard/period-metrics"
 import type { PreparedPeriodMetric } from "@/features/dashboard/period-metrics"
 
 /**
- * Historical activity panel. Stays dormant while the period RPC flag is off.
- * When enabled later, pass prepared metrics from getOperationsDashboardPeriod only —
- * never invent stock balances or zero-fill unauthorized series.
+ * Historical activity counts for the selected window.
+ * Unauthorized metrics stay hidden. A failed load is shown as an error, not as zero.
  */
 export function PeriodActivityPanel({
   metrics,
@@ -16,28 +13,6 @@ export function PeriodActivityPanel({
   loading?: boolean
   error?: string | null
 }) {
-  if (!OPERATIONS_PERIOD_RPC_ENABLED) {
-    return (
-      <section
-        className="mb-4 rounded-xl bg-slate-50 px-3 py-2 text-xs leading-5 text-slate-700 ring-1 ring-slate-200/80"
-        aria-labelledby="period-activity-heading"
-      >
-        <h2 id="period-activity-heading" className="font-semibold text-slate-900">
-          Historical activity
-        </h2>
-        <p className="mt-1" role="status">
-          Showing <span className="font-semibold">Current Snapshot</span>. Period
-          metrics ({Object.values(PERIOD_METRIC_LABELS).join(", ")}) stay
-          unavailable until{" "}
-          <code className="rounded bg-white px-1 py-0.5 text-[10px] ring-1 ring-slate-200">
-            get_operations_dashboard_period
-          </code>{" "}
-          is approved and enabled. Snapshot KPIs remain authoritative.
-        </p>
-      </section>
-    )
-  }
-
   if (loading) {
     return (
       <p className="mb-4 text-sm text-muted-foreground" role="status">
@@ -70,7 +45,7 @@ export function PeriodActivityPanel({
     <section className="mb-4 rounded-2xl bg-white p-4 ring-1 ring-slate-200/80">
       <h2 className="text-sm font-semibold text-slate-900">Historical activity</h2>
       <p className="mt-0.5 text-xs text-muted-foreground">
-        Event counts only · UTC half-open windows · not inventory balances
+        Event counts for the selected period. Stock and open queues stay on the current snapshot.
       </p>
       <ul className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
         {ready.map((metric) => (

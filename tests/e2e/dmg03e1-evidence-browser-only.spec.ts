@@ -363,7 +363,7 @@ test("duplicate submit and store-keeper self-verify stay blocked", async ({
   await expect(page.getByRole("button", { name: /^Verify$/i })).toHaveCount(0)
 })
 
-test("godown manager verifies browser-finalized report", async ({ page }) => {
+test("store keeper verifies browser-finalized report", async ({ page }) => {
   await signIn(page, M82C_USERS.godownManager)
   await page.goto(`/damage/${state.reportId}`)
   await expect(page.getByRole("heading", { name: state.reportNumber })).toBeVisible({

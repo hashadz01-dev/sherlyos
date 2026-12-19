@@ -32,7 +32,7 @@ describe("verification eligibility", () => {
     expect(collectVerificationBlockers(eligibleVerify)).toHaveLength(0)
   })
 
-  it("lets a Godown Manager verify a salesperson shop return after custody", () => {
+  it("lets a Store Keeper verify a salesperson shop return after custody", () => {
     const shopReturn = {
       ...eligibleVerify,
       scenario: "shop_return",

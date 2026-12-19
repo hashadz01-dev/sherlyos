@@ -106,7 +106,7 @@ describe("verification rules", () => {
     expect(manager.canClose).toBe(true)
     expect(manager.canSubmit).toBe(false)
 
-    // Godown Manager counting: skip submit, close directly after photo + counts.
+    // Store Keeper counting: skip submit, close directly after photo + counts.
     const managerCounting = verificationActions({
       canVerify: true,
       canCount: false,

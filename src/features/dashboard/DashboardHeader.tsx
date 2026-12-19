@@ -1,5 +1,6 @@
 import { RefreshCw } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import type { PeriodPreset } from "@/features/dashboard/use-dashboard-period"
 import { formatIst } from "@/lib/datetime/ist"
 
 /**
@@ -14,6 +15,9 @@ export function DashboardHeader({
   onRefresh,
   showFilters,
   cutoverOff,
+  periodPreset,
+  periodLabel,
+  onPeriodChange,
 }: {
   email?: string | null
   roles: string[]
@@ -22,6 +26,9 @@ export function DashboardHeader({
   onRefresh: () => void
   showFilters: boolean
   cutoverOff: boolean
+  periodPreset: PeriodPreset
+  periodLabel: string
+  onPeriodChange: (preset: PeriodPreset) => void
 }) {
   const roleLabel =
     roles.length > 0 ? roles.map(formatRole).join(", ") : "No assigned role"
@@ -71,13 +78,13 @@ export function DashboardHeader({
             <label className="grid gap-1 text-sm font-medium text-slate-500">
               Reporting period
               <select
-                className="h-10 cursor-not-allowed rounded-lg border border-input bg-slate-50 px-2.5 text-sm font-normal text-slate-500"
-                value="snapshot"
-                disabled
-                aria-disabled="true"
-                title="Historical period reporting is not enabled yet"
+                className="h-10 rounded-lg border border-input bg-white px-2.5 text-sm font-normal text-slate-800"
+                value={periodPreset === "custom" ? "7d" : periodPreset}
+                onChange={(event) => onPeriodChange(event.target.value as PeriodPreset)}
               >
-                <option value="snapshot">Current Snapshot</option>
+                <option value="today">Today</option>
+                <option value="7d">Last 7 days</option>
+                <option value="30d">Last 30 days</option>
               </select>
             </label>
           ) : null}
@@ -101,10 +108,10 @@ export function DashboardHeader({
       {showFilters ? (
         <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px]">
           <span className="rounded-full bg-blue-50 px-2 py-0.5 font-medium text-blue-900 ring-1 ring-blue-200/70">
-            Current Snapshot
+            {periodLabel}
           </span>
           <span className="rounded-full bg-slate-100 px-2 py-0.5 font-medium text-slate-600">
-            Historical period unavailable
+            Stock and queues stay current
           </span>
           {cutoverOff ? (
             <span className="text-slate-500">

@@ -10,7 +10,7 @@ Private operations that cannot live entirely in PostgreSQL.
 | `provision-employee-login` | Create and link Auth logins for active HR employees |
 | `send-shop-document` | Email a queued shop ledger document via Resend |
 | `gmail-inbox` | Reads the `jeffin@hashadz.com` Gmail inbox and sends mail from it, for the Operations email screen |
-| `po-intake` | Extracts a customer PO from a Gmail PDF or photo with Gemini, then stores a review draft |
+| `po-intake` | Reads a customer PO from a Gmail PDF, photo, spreadsheet, or document without a paid model, then stores a review draft |
 
 ## Shop document email secrets
 

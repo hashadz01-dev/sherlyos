@@ -88,7 +88,7 @@ export function earliestDeliveryDay(now: Date = new Date()): string {
 }
 
 /**
- * The day the run sheet goes to the Godown Manager: the working day before delivery.
+ * The day the run sheet goes to the Store Keeper: the working day before delivery.
  * A Monday delivery is therefore sent on Saturday, because Sunday is not worked.
  */
 export function sendDayFor(deliveryDay: string): string {
@@ -125,7 +125,7 @@ export function runStatusLabel(status: DeliveryRunStatus): string {
     case "draft":
       return "Not sent yet"
     case "sent":
-      return "With Godown Manager"
+      return "With Store Keeper"
     case "acknowledged":
       return "Accepted"
     case "cancelled":
@@ -171,7 +171,7 @@ export function allocationTone(status: AllocationStatus): StatusTone {
   }
 }
 
-/** Godown Manager packs from the accepted run sheet; the button names the next packing step. */
+/** Store Keeper packs from the accepted run sheet; the button names the next packing step. */
 export function packingActionLabel(status: string | null | undefined) {
   switch (status) {
     case "allocated":

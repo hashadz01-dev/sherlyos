@@ -145,7 +145,7 @@ test.beforeAll(() => {
       select map.user_id, r.id, admin_id
       from (values
         (accounts_id, 'accounts'),
-        (godown_id, 'godown_manager'),
+        (godown_id, 'store_keeper'),
         (keeper_id, 'store_keeper'),
         (driver_id, 'delivery_person')
       ) as map(user_id, role_code)
@@ -327,7 +327,7 @@ test.afterAll(() => {
   )
 })
 
-test("godown manager creates an authorized storage draft", async ({ page }) => {
+test("store keeper creates an authorized storage draft", async ({ page }) => {
   await login(page, "godown.m54be2e@example.com")
   await page.goto("/damage/new")
   await expect(

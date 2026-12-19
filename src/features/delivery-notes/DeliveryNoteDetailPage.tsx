@@ -45,7 +45,7 @@ const tone: Record<Exclude<DeliveryNoteStatus, "draft">, StatusTone> = {
 }
 
 /**
- * Note status "sent" only means the note was issued. The Godown Manager sees it
+ * Note status "sent" only means the note was issued. The Store Keeper sees it
  * after the matching run sheet is sent.
  */
 function statusLabel(
@@ -58,9 +58,9 @@ function statusLabel(
       return "Ready"
     case "sent":
       if (!withGodown) return "Ready to send"
-      return deliveryDate ? `With Godown Manager · ${formatDay(deliveryDate)}` : "With Godown Manager"
+      return deliveryDate ? `With Store Keeper · ${formatDay(deliveryDate)}` : "With Store Keeper"
     case "acknowledged":
-      return "Accepted by Godown Manager"
+      return "Accepted by Store Keeper"
     case "voided":
       return "Voided"
   }
@@ -80,7 +80,7 @@ export function DeliveryNoteDetailPage() {
     enabled: noteId !== "",
   })
   // Sent notes stay "sent" after the run sheet goes out, so the plan row tells us
-  // whether the Godown Manager already has this note.
+  // whether the Store Keeper already has this note.
   const schedule = useQuery({
     queryKey: deliveryScheduleKeys.schedule,
     queryFn: listDeliverySchedule,
@@ -138,7 +138,7 @@ export function DeliveryNoteDetailPage() {
     can("delivery_runs.receive") ||
     scheduleRow?.run_status === "sent" ||
     scheduleRow?.run_status === "acknowledged"
-  // Generated notes, and sent notes whose run sheet never reached the Godown Manager.
+  // Generated notes, and sent notes whose run sheet never reached the Store Keeper.
   const canSend =
     canIssue &&
     canManage &&
@@ -193,7 +193,7 @@ export function DeliveryNoteDetailPage() {
     },
     onSuccess: async () => {
       setActionError(null)
-      setActionSuccess("Delivery note sent to the Godown Manager.")
+      setActionSuccess("Delivery note sent to the Store Keeper.")
       setSendOpen(false)
       await refresh()
     },
@@ -256,7 +256,7 @@ export function DeliveryNoteDetailPage() {
                 ) : null}
                 {canSend ? (
                   <Button onClick={() => setSendOpen(true)} disabled={pending}>
-                    Send to Godown Manager
+                    Send to Store Keeper
                   </Button>
                 ) : null}
                 {canPlan ? (
@@ -304,11 +304,11 @@ export function DeliveryNoteDetailPage() {
                   { label: "Note created", at: note.created_at },
                   { label: "Note generated", at: note.generated_at },
                   {
-                    label: "Sent to Godown Manager",
+                    label: "Sent to Store Keeper",
                     at: runWithGodown ? note.sent_at : null,
                   },
                   { label: "Delivery scheduled", at: note.scheduled_at ?? null },
-                  { label: "Accepted by Godown Manager", at: note.acknowledged_at },
+                  { label: "Accepted by Store Keeper", at: note.acknowledged_at },
                 ]}
               />
             </div>
@@ -339,8 +339,8 @@ export function DeliveryNoteDetailPage() {
       <AppModal
         open={sendOpen}
         onOpenChange={setSendOpen}
-        title="Send to Godown Manager"
-        description="Send this delivery note to the Godown Manager. Clear shop routes put it on that day's run sheet."
+        title="Send to Store Keeper"
+        description="Send this delivery note to the Store Keeper. Clear shop routes put it on that day's run sheet."
         footer={
           <>
             <Button variant="outline" onClick={() => setSendOpen(false)} disabled={send.isPending}>
@@ -353,7 +353,7 @@ export function DeliveryNoteDetailPage() {
         }
       >
         <p className="text-sm text-muted-foreground">
-          Stock does not change on send. Stock is held when the Godown Manager accepts the run
+          Stock does not change on send. Stock is held when the Store Keeper accepts the run
           sheet the day before delivery.
         </p>
       </AppModal>

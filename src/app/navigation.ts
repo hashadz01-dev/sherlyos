@@ -136,7 +136,8 @@ export const navigationItems: AppNavItem[] = [
     description: "Admin review of pending leave.",
     group: "ALM",
     icon: ClipboardCheck,
-    permission: "leave.approve",
+    // Same gate as /alm/leave. Field review is the EMP-0010 login, not a separate role.
+    anyPermissions: ["leave.apply", "leave.approve"],
     hideInSidebar: true,
   },
   {
@@ -217,7 +218,7 @@ export const navigationItems: AppNavItem[] = [
     label: "Dispatch",
     title: "Dispatch",
     description:
-      "Delivery plan crew and vehicle are used at dispatch; Godown Manager confirms handover so stock deducts once.",
+      "Delivery plan crew and vehicle are used at dispatch; Store Keeper confirms handover so stock deducts once.",
     group: "Operations",
     icon: Send,
     anyPermissions: [
@@ -278,7 +279,7 @@ export const navigationItems: AppNavItem[] = [
     label: "Delivery notes",
     title: "Delivery notes",
     description:
-      "Office Manager creates delivery notes from verified orders; sent notes feed prior-day run sheets for the Godown Manager.",
+      "Office Manager creates delivery notes from verified orders; sent notes feed prior-day run sheets for the Store Keeper.",
     group: "Operations",
     icon: ScrollText,
     anyPermissions: [
@@ -294,7 +295,7 @@ export const navigationItems: AppNavItem[] = [
     label: "Delivery plan",
     title: "Delivery plan",
     description:
-      "Allocate verified orders to route days, create notes, send them to the Godown Manager the day before delivery, and assign vehicle and crew.",
+      "Allocate verified orders to route days, create notes, send them to the Store Keeper the day before delivery, and assign vehicle and crew.",
     group: "Operations",
     icon: CalendarClock,
     anyPermissions: [
@@ -334,7 +335,7 @@ export const navigationItems: AppNavItem[] = [
     label: "Daily count",
     title: "Daily Stock Verification",
     description:
-      "Store Keeper counts selected crates against a frozen snapshot; Godown Manager reviews and closes.",
+      "Store Keeper counts selected crates against a frozen snapshot, then reviews and closes.",
     group: "Operations",
     icon: ClipboardCheck,
     anyPermissions: [

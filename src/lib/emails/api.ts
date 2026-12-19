@@ -182,19 +182,24 @@ export function sendGmailMessage(input: SendGmailInput) {
   })
 }
 
-/** Fetch an attachment and hand it to the browser as a file download. */
-export async function downloadGmailAttachment(
-  messageId: string,
-  attachment: GmailAttachment,
-) {
+/** Attachment bytes, used to read a purchase-order photo in the browser. */
+export async function getGmailAttachmentBlob(messageId: string, attachment: GmailAttachment) {
   const result = await invokeGmail<{ data: string }>({
     action: "attachment",
     messageId,
     attachmentId: attachment.attachmentId,
   })
-  const blob = new Blob([base64UrlToBytes(result.data)], {
+  return new Blob([base64UrlToBytes(result.data)], {
     type: attachment.mimeType || "application/octet-stream",
   })
+}
+
+/** Fetch an attachment and hand it to the browser as a file download. */
+export async function downloadGmailAttachment(
+  messageId: string,
+  attachment: GmailAttachment,
+) {
+  const blob = await getGmailAttachmentBlob(messageId, attachment)
   const url = URL.createObjectURL(blob)
   const link = document.createElement("a")
   link.href = url

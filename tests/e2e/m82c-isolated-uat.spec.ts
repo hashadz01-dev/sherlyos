@@ -84,7 +84,7 @@ test("scenario E accounts reaches orders and is denied packing", async ({ page }
   await expect(page.getByRole("heading", { name: /Opening stock/i })).toHaveCount(0)
 })
 
-test("scenario E godown manager reaches packing dispatch and invoice notes", async ({ page }) => {
+test("scenario E store keeper reaches packing dispatch and invoice notes", async ({ page }) => {
   await signIn(page, M82C_USERS.godownManager)
   await page.goto("/picking")
   await expect(page.getByRole("heading", { name: "Packing", exact: true })).toBeVisible({

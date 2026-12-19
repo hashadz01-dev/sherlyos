@@ -45,7 +45,7 @@ export function InvoicesPage() {
     queryFn: () => listInvoiceNotes({ status }),
   })
   // Reviewers must see posted dispatches too; otherwise a delivered order
-  // looks missing until Godown Manager prepares a draft.
+  // looks missing until Store Keeper prepares a draft.
   const eligible = useQuery({
     queryKey: invoiceKeys.eligible,
     queryFn: listInvoiceEligibleDispatches,
@@ -62,7 +62,7 @@ export function InvoicesPage() {
       notify.success(`Draft ${note.note_number} prepared. This is not a tax invoice.`)
       await queryClient.invalidateQueries({ queryKey: ["invoice-notes"] })
       await queryClient.invalidateQueries({ queryKey: invoiceKeys.eligible })
-      // Godown Manager sends the driver copy from the note, so open it immediately.
+      // Store Keeper sends the driver copy from the note, so open it immediately.
       navigate(`/invoices/${note.id}`)
     },
     onError: (error: Error) => notify.error(error.message),

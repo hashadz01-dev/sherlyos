@@ -69,7 +69,7 @@ function report(partial: Partial<DamageReportDetail> = {}): DamageReportDetail {
 }
 
 describe("custody and transfer eligibility", () => {
-  it("allows Godown Manager custody on submitted shop returns only", () => {
+  it("allows Store Keeper custody on submitted shop returns only", () => {
     expect(
       canConfirmShopReturnCustody({
         scenario: "shop_return",

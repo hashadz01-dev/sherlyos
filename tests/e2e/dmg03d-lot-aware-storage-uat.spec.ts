@@ -428,7 +428,7 @@ test("store keeper cannot verify own report", async ({ page }) => {
   await expect(page.getByRole("button", { name: /^Verify$/i })).toHaveCount(0)
 })
 
-test("godown manager verifies without changing holds or physical stock", async ({
+test("store keeper verifies without changing holds or physical stock", async ({
   page,
 }) => {
   test.setTimeout(90_000)
@@ -439,7 +439,7 @@ test("godown manager verifies without changing holds or physical stock", async (
   await expect(
     page.getByRole("heading", { name: state.reportNumber }),
   ).toBeVisible({ timeout: 20_000 })
-  await expect(page.getByText(/eligible for Godown Manager verification/i)).toBeVisible()
+  await expect(page.getByText(/eligible for Store Keeper verification/i)).toBeVisible()
   const verifyOpen = page.getByRole("button", { name: "Verify", exact: true })
   await expect(verifyOpen).toBeEnabled()
   await verifyOpen.click()

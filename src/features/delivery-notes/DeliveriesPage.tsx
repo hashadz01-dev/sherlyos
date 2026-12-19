@@ -53,7 +53,7 @@ export function DeliveriesPage() {
   const { can, roles } = useAccess()
   const canIssue = can("delivery_notes.issue")
   const companyWideGodownAccess = hasCompanyWideGodownAccess(can, roles)
-  // Godown Manager only reads notes here; Office Manager issues and plans on Delivery plan.
+  // Store Keeper only reads notes here; Office Manager issues and plans on Delivery plan.
   const isGodownInbox =
     (can("delivery_notes.schedule") || can("delivery_runs.receive")) && !canIssue
   const [search, setSearch] = useState("")
@@ -308,7 +308,7 @@ export function DeliveriesPage() {
                     ) : null}
                     {row.acknowledged_at ? (
                       <p className="mt-1 text-sm text-muted-foreground">
-                        Accepted by Godown Manager {formatStamp(row.acknowledged_at)}
+                        Accepted by Store Keeper {formatStamp(row.acknowledged_at)}
                       </p>
                     ) : null}
                   </Link>

@@ -48,7 +48,7 @@ test("admin session reaches masters and opening stock", async ({ page }) => {
   })
 })
 
-test("godown manager reaches picking and dispatch", async ({ page }) => {
+test("store keeper reaches picking and dispatch", async ({ page }) => {
   await signIn(page, emails.godown)
   await page.goto("/picking")
   await expect(page.getByRole("heading", { name: "Packing", exact: true })).toBeVisible({
@@ -121,7 +121,7 @@ test("admin inventory shows isolated lot stock after HTTP cutover", async ({ pag
   await expect(page.getByRole("heading", { name: "No stock" })).toHaveCount(0)
 })
 
-test("godown manager reaches lot reconciliation and is denied user administration", async ({
+test("store keeper reaches lot reconciliation and is denied user administration", async ({
   page,
 }) => {
   await signIn(page, emails.godown)

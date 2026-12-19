@@ -1,7 +1,7 @@
 /**
  * Day beaker drill-in: shops and orders for one delivery date, load weight, vehicle suggestion by
  * capacity, and actions to build / open run sheets. Formal Dispatch still confirms crew+vehicle
- * at handover; this panel plans the pick before the sheet goes to the Godown Manager.
+ * at handover; this panel plans the pick before the sheet goes to the Store Keeper.
  */
 import { useEffect, useMemo, useState, type ReactNode } from "react"
 import { Link } from "react-router"
@@ -209,7 +209,7 @@ function DayBeakerBody({
               sendDay
                 ? ` · send run sheets ${sendDay < today ? "today" : formatDay(sendDay)}`
                 : ""
-            }. Pick vehicle by total route weight before the sheet goes to the Godown Manager.`
+            }. Pick vehicle by total route weight before the sheet goes to the Store Keeper.`
       }
       contentClassName="max-h-[90vh] max-w-3xl overflow-y-auto sm:max-w-3xl"
       footer={
@@ -306,7 +306,7 @@ function DayBeakerBody({
                 </p>
                 <p className="mt-1 text-xs text-[#3d648c]">
                   Vehicle is planned here by weight. Dispatch still confirms crew and vehicle when
-                  the Godown Manager finishes packing.
+                  the Store Keeper finishes packing.
                 </p>
               </div>
 

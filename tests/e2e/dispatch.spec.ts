@@ -115,7 +115,7 @@ test.beforeAll(() => {
       select u.id, r.id, admin_id
       from (values
         (accounts_id, 'accounts'),
-        (godown_id, 'godown_manager'),
+        (godown_id, 'store_keeper'),
         (keeper_id, 'store_keeper'),
         (driver_id, 'delivery_person')
       ) u(id, code)
@@ -403,16 +403,17 @@ test("unauthenticated visitors cannot open dispatch", async ({ page }) => {
   await expect(page).toHaveURL(/\/login$/)
 })
 
-test("store keeper cannot open dispatch", async ({ page }) => {
+test("store keeper can open dispatch", async ({ page }) => {
   await signIn(page, "keeper.m3e2e@example.com")
   await page.goto(`/dispatch/prepare/${fixture.orderId}`)
-  await expect(page.getByRole("heading", { name: "You do not have access to this page" })).toBeVisible({
+  await expect(page.getByRole("heading", { name: "You do not have access to this page" })).toHaveCount(0)
+  await expect(page.getByRole("heading", { name: /Dispatch/ })).toBeVisible({
     timeout: 20_000,
   })
   await signOut(page)
 })
 
-test("godown manager can open the vehicle master", async ({ page }) => {
+test("store keeper can open the vehicle master", async ({ page }) => {
   await signIn(page, "godown.m3e2e@example.com")
   await page.goto("/masters/vehicles")
   // Page heading and empty-state "No vehicles" both match a loose Vehicles heading.
@@ -424,7 +425,7 @@ test("godown manager can open the vehicle master", async ({ page }) => {
   await signOut(page)
 })
 
-test("godown manager confirms dispatch and assigns delivery", async ({ page }) => {
+test("store keeper confirms dispatch and assigns delivery", async ({ page }) => {
   await signIn(page, "godown.m3e2e@example.com")
   await page.goto("/dispatch")
   await expect(page.getByRole("heading", { name: "Dispatch" })).toBeVisible()
@@ -476,7 +477,7 @@ test("godown manager confirms dispatch and assigns delivery", async ({ page }) =
   await signOut(page)
 })
 
-test("godown manager records a failed delivery without restocking", async ({ page }) => {
+test("store keeper records a failed delivery without restocking", async ({ page }) => {
   await signIn(page, "godown.m3e2e@example.com")
   await page.goto(`/dispatch/${fixture.failDispatchId}`)
   await expect(page.getByRole("heading", { name: /^DS-/ })).toBeVisible({ timeout: 20_000 })

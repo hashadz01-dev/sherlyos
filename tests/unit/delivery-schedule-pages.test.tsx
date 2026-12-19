@@ -1,5 +1,5 @@
 /**
- * Screens for the Office Manager delivery plan and the Godown Manager's run sheets.
+ * Screens for the Office Manager delivery plan and the Store Keeper's run sheets.
  * The RPC layer is mocked; these tests check what each role sees and which calls it makes.
  */
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
@@ -341,7 +341,7 @@ describe("Office Manager delivery plan", () => {
   })
 })
 
-describe("Godown Manager run sheets", () => {
+describe("Store Keeper run sheets", () => {
   beforeEach(() => {
     access.permissions = ["delivery_runs.receive", "picking.allocate"]
   })
@@ -371,12 +371,12 @@ describe("Godown Manager run sheets", () => {
     expect(await screen.findByRole("heading", { name: "Godown notes" })).toBeInTheDocument()
     expect(await screen.findByText("DR-1")).toBeInTheDocument()
     const card = screen.getByRole("link", { name: /DR-1/ })
-    expect(card).toHaveTextContent("With Godown Manager")
+    expect(card).toHaveTextContent("With Store Keeper")
     expect(screen.queryByRole("tab")).not.toBeInTheDocument()
     expect(api.listDeliverySchedule).not.toHaveBeenCalled()
   })
 
-  it("lets the Godown Manager accept a sent run sheet", async () => {
+  it("lets the Store Keeper accept a sent run sheet", async () => {
     api.getDeliveryRun.mockResolvedValue(runDetail({ status: "sent", version: 3 }))
     api.acknowledgeDeliveryRun.mockResolvedValue(runDetail({ status: "acknowledged", version: 4 }))
     access.permissions = ["delivery_runs.receive", "picking.allocate"]

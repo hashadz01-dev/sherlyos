@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import migration from "../../supabase/migrations/20261203120000_m9_1_purchasing_foundation.sql?raw"
 import revokeOfficeManagerPurchasingPayroll from "../../supabase/migrations/20261215120000_office_manager_hide_purchasing_payroll.sql?raw"
+import storeKeeperSwap from "../../supabase/migrations/20261219210000_store_keeper_replaces_godown_manager.sql?raw"
 import {
   isKnownAppPath,
   navigationGroups,
@@ -13,6 +14,12 @@ import { purchasingPermissions, PURCHASING_GROUP } from "@/lib/purchasing/rules"
 function grantsFor(role: string) {
   const pairs = [...migration.matchAll(/\('([a-z_]+)', '(purchasing\.[a-z_.]+)'\)/g)]
   const granted = new Set(pairs.filter((pair) => pair[1] === role).map((pair) => pair[2]))
+  // Store Keeper received the Godown Manager purchasing grants when that role was removed.
+  if (role === "store_keeper" && storeKeeperSwap.includes("store_keeper")) {
+    for (const pair of pairs) {
+      if (pair[1] === "godown_manager") granted.add(pair[2])
+    }
+  }
   // Later migration strips every purchasing.* / payroll.* grant from office_manager.
   if (
     role === "office_manager" &&
@@ -110,14 +117,14 @@ describe("Purchasing & Cost navigation", () => {
     expect(grantsFor("accounts").has(purchasingPermissions.expenseRecord)).toBe(true)
   })
 
-  it("shows godown managers Overview, Procurement and Petty Cash only", () => {
-    expect(visibleLabels("godown_manager")).toEqual([
+  it("shows store keepers Overview, Procurement and Petty Cash only", () => {
+    expect(visibleLabels("store_keeper")).toEqual([
       "Overview",
       "Procurement",
       "Petty Cash",
     ])
-    expect(grantsFor("godown_manager").has(purchasingPermissions.ticketCreate)).toBe(true)
-    expect(grantsFor("godown_manager").has(purchasingPermissions.approve)).toBe(false)
+    expect(grantsFor("store_keeper").has(purchasingPermissions.ticketCreate)).toBe(true)
+    expect(grantsFor("store_keeper").has(purchasingPermissions.approve)).toBe(false)
   })
 
   it("hides Purchasing & Cost from office managers after the revoke migration", () => {
@@ -127,15 +134,15 @@ describe("Purchasing & Cost navigation", () => {
   })
 
   it("shows nothing to roles that have no purchasing grants", () => {
-    for (const role of ["salesperson", "store_keeper", "driver"]) {
+    for (const role of ["salesperson", "driver"]) {
       expect(visibleLabels(role)).toEqual([])
     }
   })
 
-  it("keeps ticket creation to Accounts and godown managers", () => {
-    const creators = ["admin", "accounts", "godown_manager", "office_manager", "salesperson"].filter(
+  it("keeps ticket creation to Accounts and store keepers", () => {
+    const creators = ["admin", "accounts", "store_keeper", "office_manager", "salesperson"].filter(
       (role) => grantsFor(role).has(purchasingPermissions.ticketCreate),
     )
-    expect(creators).toEqual(["accounts", "godown_manager"])
+    expect(creators).toEqual(["accounts", "store_keeper"])
   })
 })

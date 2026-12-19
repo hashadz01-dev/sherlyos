@@ -197,6 +197,8 @@ function reportViewer(userId: string | undefined) {
 export const reportKeys = {
   dashboard: (userId: string | undefined, branch: string) =>
     ["operations-dashboard", reportViewer(userId), branch] as const,
+  dashboardPeriod: (userId: string | undefined, windowFrom: string, windowTo: string) =>
+    ["operations-dashboard-period", reportViewer(userId), windowFrom, windowTo] as const,
   damageDashboard: (userId: string | undefined, branch: string) =>
     ["damage-dashboard", reportViewer(userId), branch] as const,
   inventory: (userId: string | undefined, filters: Record<string, unknown>) =>
@@ -222,10 +224,10 @@ export function getOperationsDashboard(filter_branch?: string | null) {
 }
 
 /**
- * Flip to true only after get_operations_dashboard_period is approved and applied.
- * The snapshot dashboard must not depend on this RPC.
+ * Period counts come from get_operations_dashboard_period.
+ * Snapshot KPIs stay on get_operations_dashboard and do not use this window.
  */
-export const OPERATIONS_PERIOD_RPC_ENABLED = false
+export const OPERATIONS_PERIOD_RPC_ENABLED = true
 
 export type DashboardPeriodSeriesPoint = {
   day: string
@@ -258,13 +260,6 @@ export function getOperationsDashboardPeriod(args: {
   window_from: string
   window_to: string
 }) {
-  if (!OPERATIONS_PERIOD_RPC_ENABLED) {
-    return Promise.reject(
-      new Error(
-        "Period reporting RPC is not enabled. Snapshot metrics remain available.",
-      ),
-    )
-  }
   return callRpc<OperationsDashboardPeriod>(
     "get_operations_dashboard_period",
     {

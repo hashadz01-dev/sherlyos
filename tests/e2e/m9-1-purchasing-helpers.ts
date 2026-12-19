@@ -8,10 +8,10 @@ export const M91_PASSWORD = "local-only-m91"
 export const M91_USERS = {
   admin: "admin.m91@example.test",
   accounts: "accounts.m91@example.test",
-  gma: "gma.m91@example.test", // Godown Manager, godown 1
-  gma2: "gma2.m91@example.test", // Godown Manager, godown 1 (colleague)
-  gmb: "gmb.m91@example.test", // Godown Manager, godown 2
-  gmn: "gmn.m91@example.test", // Godown Manager, no godown
+  gma: "gma.m91@example.test", // Store Keeper, godown 1
+  gma2: "gma2.m91@example.test", // Store Keeper, godown 1 (colleague)
+  gmb: "gmb.m91@example.test", // Store Keeper, godown 2
+  gmn: "gmn.m91@example.test", // Store Keeper, no godown
   office: "office.m91@example.test", // Office Manager, explicit godown 3
   office0: "office0.m91@example.test", // Office Manager, no godown
   sales: "sales.m91@example.test", // Salesperson: outside the module

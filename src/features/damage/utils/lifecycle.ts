@@ -178,7 +178,7 @@ export function damageLifecycleStages(
     {
       id: "verified",
       label: "Verified",
-      description: "Godown Manager accepted quantities and evidence.",
+      description: "Store Keeper accepted quantities and evidence.",
       applicable: true,
       complete: verified,
       at: verified
@@ -212,7 +212,7 @@ export function damageLifecycleStages(
       id: "exceptional_requested",
       label: "Exceptional requested",
       description:
-        "A Godown Manager requested return-to-supplier or destroy. Stock is unchanged.",
+        "A Store Keeper requested return-to-supplier or destroy. Stock is unchanged.",
       applicable: Boolean(exceptionalRequested),
       complete: Boolean(exceptionalRequested),
       at:

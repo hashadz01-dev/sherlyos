@@ -104,7 +104,7 @@ test.beforeAll(() => {
 
       insert into public.user_roles (user_id, role_id, assigned_by)
       select u.id, r.id, admin_id
-      from (values (accounts_id, 'accounts'), (godown_id, 'godown_manager'), (keeper_id, 'store_keeper')) u(id, code)
+      from (values (accounts_id, 'accounts'), (godown_id, 'store_keeper'), (keeper_id, 'store_keeper')) u(id, code)
       join public.roles r on r.code = u.code
       on conflict do nothing;
 
@@ -306,16 +306,16 @@ test("unauthenticated visitors cannot open picking", async ({ page }) => {
   await expect(page).toHaveURL(/\/login$/)
 })
 
-test("store keeper cannot open allocation", async ({ page }) => {
+test("store keeper can open allocation", async ({ page }) => {
   await signIn(page, "keeper.m2e2e@example.com")
   await page.goto(`/picking/allocate/${fixture.orderAId}`)
-  await expect(page.getByRole("heading", { name: "You do not have access to this page" })).toBeVisible({
+  await expect(page.getByRole("heading", { name: new RegExp(`Allocate ${fixture.orderANumber}`) })).toBeVisible({
     timeout: 20_000,
   })
   await signOut(page)
 })
 
-test("godown manager allocates, store keeper picks, handoff is ready", async ({ page }) => {
+test("store keeper allocates, store keeper picks, handoff is ready", async ({ page }) => {
   await signIn(page, "godown.m2e2e@example.com")
   await page.goto("/picking")
   await expect(page.getByRole("heading", { name: "Packing" })).toBeVisible()

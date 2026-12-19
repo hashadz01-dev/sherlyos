@@ -137,7 +137,7 @@ export function verificationActions(input: {
   return {
     canStart: input.canStart,
     canSaveCount: canAssistCounts && counting,
-    // Store Keeper submits for manager review. Godown Managers skip submit and close.
+    // Store Keeper submits the count, then reviews and closes it.
     canSubmit:
       input.canSubmit &&
       !input.canVerify &&

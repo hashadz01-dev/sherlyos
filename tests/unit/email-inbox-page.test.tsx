@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import userEvent from "@testing-library/user-event"
 import { MemoryRouter } from "react-router"
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { EmailInboxPage } from "@/features/emails/EmailInboxPage"
+import { EmailInboxPage, PO_VIEW_SERVER_FILTER } from "@/features/emails/EmailInboxPage"
 
 const listGmailInbox = vi.fn()
 const classifyGmailMessages = vi.fn()
@@ -11,6 +11,7 @@ const sendGmailMessage = vi.fn()
 const getGmailThread = vi.fn()
 const getGmailMessage = vi.fn()
 const loadRows = vi.fn()
+const listPoQueue = vi.fn()
 
 // Keep the real error class and types. Only the network calls are replaced.
 vi.mock("@/lib/emails/api", async () => {
@@ -27,6 +28,15 @@ vi.mock("@/lib/emails/api", async () => {
 
 vi.mock("@/lib/masters/api", () => ({
   loadRows: (...args: unknown[]) => loadRows(...args),
+}))
+
+vi.mock("@/lib/po-intake/api", () => ({
+  listPoQueue: (...args: unknown[]) => listPoQueue(...args),
+}))
+
+const syncPurchaseOrdersFromMail = vi.fn()
+vi.mock("@/lib/po-intake/sync", () => ({
+  syncPurchaseOrdersFromMail: (...args: unknown[]) => syncPurchaseOrdersFromMail(...args),
 }))
 
 let granted = new Set<string>()
@@ -94,11 +104,18 @@ beforeEach(() => {
   })
   classifyGmailMessages.mockResolvedValue({ checks: {} })
   loadRows.mockResolvedValue(suppliers)
+  listPoQueue.mockResolvedValue([])
+  syncPurchaseOrdersFromMail.mockResolvedValue({
+    candidates: 0,
+    extracted: 0,
+    skipped: 0,
+    errors: [],
+  })
   sendGmailMessage.mockResolvedValue({ sent: true, id: "x", threadId: "y" })
 })
 
 describe("Email inbox views", () => {
-  it("offers Order, Restock, Send and All inbox as a filter box, Order selected first", async () => {
+  it("offers Order, Restock, Send, All inbox and Purchase orders as a filter box, Order selected first", async () => {
     renderPage()
     const group = screen.getByRole("group", { name: "Show" })
     expect(within(group).getAllByRole("button").map((button) => button.textContent)).toEqual([
@@ -106,6 +123,7 @@ describe("Email inbox views", () => {
       "Restock",
       "Send",
       "All inbox",
+      "Purchase orders",
     ])
     expect(within(group).getByRole("button", { name: "Order" })).toHaveAttribute("aria-pressed", "true")
     await screen.findByText("Please send 10 cartons")
@@ -158,6 +176,77 @@ describe("Email inbox views", () => {
     expect(screen.getByText("No email on file")).toBeInTheDocument()
     expect(screen.queryByLabelText("Search mail")).not.toBeInTheDocument()
     expect(listGmailInbox).not.toHaveBeenCalled()
+  })
+})
+
+describe("Purchase orders search", () => {
+  it("shows Search mail on Purchase orders and asks Gmail for likely PO emails", async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByText("Please send 10 cartons")
+
+    listGmailInbox.mockResolvedValue({
+      messages: [
+        mail("po1", "Purchase Order", false),
+        mail("m1", "Please send 10 cartons", true),
+      ],
+      nextPageToken: null,
+      resultSizeEstimate: 2,
+    })
+
+    await user.click(screen.getByRole("button", { name: "Purchase orders" }))
+    expect(screen.getByLabelText("Search mail")).toBeInTheDocument()
+    await waitFor(() =>
+      expect(listGmailInbox).toHaveBeenLastCalledWith(
+        expect.objectContaining({ query: PO_VIEW_SERVER_FILTER, label: "INBOX" }),
+      ),
+    )
+    expect(await screen.findByText("Purchase Order")).toBeInTheDocument()
+    // Shop-order subjects are not purchase orders, so this tab stays on PO mail only.
+    expect(screen.queryByText("Please send 10 cartons")).not.toBeInTheDocument()
+    // The shop-order Yes/No column is not used on this tab.
+    expect(screen.queryByRole("columnheader", { name: "Order" })).not.toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "Purchase info" })).toBeInTheDocument()
+  })
+
+  it("searches Gmail from Purchase orders and keeps the PO filter", async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(screen.getByRole("button", { name: "Purchase orders" }))
+    await screen.findByLabelText("Search mail")
+    await screen.findByRole("heading", { name: "Purchase info" })
+
+    await user.type(screen.getByLabelText("Search mail"), "subject:\"purchase order\"")
+    await user.click(screen.getByRole("button", { name: "Search" }))
+
+    await waitFor(() =>
+      expect(listGmailInbox).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          query: `subject:"purchase order" ${PO_VIEW_SERVER_FILTER}`,
+          label: "INBOX",
+        }),
+      ),
+    )
+  })
+
+  it("marks a Purchase Order email as PO and syncs it", async () => {
+    const user = userEvent.setup()
+    listGmailInbox.mockResolvedValue({
+      messages: [
+        {
+          ...mail("po1", "Purchase Order", false),
+          snippet: "we need some materials pls see that I have attached",
+          hasAttachments: true,
+        },
+      ],
+      nextPageToken: null,
+      resultSizeEstimate: 1,
+    })
+    renderPage()
+    await user.click(screen.getByRole("button", { name: "All inbox" }))
+    expect(await screen.findByText("Purchase Order")).toBeInTheDocument()
+    expect(screen.getByText("PO")).toBeInTheDocument()
+    await waitFor(() => expect(syncPurchaseOrdersFromMail).toHaveBeenCalled())
   })
 })
 

@@ -121,7 +121,7 @@ test.beforeAll(() => {
       select admin_id, roles.id, admin_id from public.roles where code = 'admin'
       on conflict do nothing;
       insert into public.user_roles (user_id, role_id, assigned_by)
-      select godown_id, roles.id, admin_id from public.roles where code = 'godown_manager'
+      select godown_id, roles.id, admin_id from public.roles where code = 'store_keeper'
       on conflict do nothing;
       insert into public.user_roles (user_id, role_id, assigned_by)
       select keeper_id, roles.id, admin_id from public.roles where code = 'store_keeper'

@@ -617,10 +617,15 @@ function checkCollected(
   // Plain text is preferred. HTML-only mail (or a near-empty plain part) is turned into text lines.
   const plain = collected.text.join("\n")
   const body = plain.trim().length >= 20 ? plain : htmlToPlainText(collected.html.join("\n"))
+  // Attachment names are part of the mail. A product and quantity printed in the file name counts.
+  const attachmentNames = collected.attachments
+    .filter((attachment) => !attachment.inline)
+    .map((attachment) => attachment.filename)
+    .join("\n")
   return checkOrderEmail({
     subject: header(headers, "Subject"),
     fromAddress: senderAddress(header(headers, "From")),
-    text: body.slice(0, MAX_CHECK_TEXT_CHARS),
+    text: `${body}\n${attachmentNames}`.slice(0, MAX_CHECK_TEXT_CHARS),
     catalog,
   })
 }

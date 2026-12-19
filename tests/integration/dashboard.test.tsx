@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { createMemoryRouter, RouterProvider } from "react-router"
-import { describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 import { AppShell } from "@/app/layouts/AppShell"
 import { DashboardPage } from "@/pages/dashboard/DashboardPage"
 
@@ -12,6 +12,7 @@ const access = vi.hoisted(() => ({
 
 const reports = vi.hoisted(() => ({
   getOperationsDashboard: vi.fn(),
+  getOperationsDashboardPeriod: vi.fn(),
 }))
 
 const damageApi = vi.hoisted(() => ({
@@ -41,7 +42,11 @@ vi.mock("@/lib/reports/api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/reports/api")>(
     "@/lib/reports/api",
   )
-  return { ...actual, getOperationsDashboard: reports.getOperationsDashboard }
+  return {
+    ...actual,
+    getOperationsDashboard: reports.getOperationsDashboard,
+    getOperationsDashboardPeriod: reports.getOperationsDashboardPeriod,
+  }
 })
 
 vi.mock("@/lib/damage/api", async () => {
@@ -87,6 +92,21 @@ function renderDashboard() {
 }
 
 describe("dashboard", () => {
+  beforeEach(() => {
+    reports.getOperationsDashboardPeriod.mockResolvedValue({
+      timezone: "UTC",
+      filter_branch: null,
+      window_from: "2026-12-13T00:00:00.000Z",
+      window_to: "2026-12-20T00:00:00.000Z",
+      scope_note: "Period event counts only.",
+      orders_created: { visible: true, label: "Orders created", total: 4, series: [] },
+      picking_completed: { visible: true, label: "Packing handoffs", total: 2, series: [] },
+      dispatches_consumed: { visible: true, label: "Dispatches confirmed", total: 1, series: [] },
+      receipts_created: { visible: true, label: "Receipts created", total: 3, series: [] },
+      damage_reports_created: { visible: false, label: "Damage reports created", total: 0, series: [] },
+    })
+  })
+
   it("shows the overview without sample operational figures when reporting is unauthorized", () => {
     access.permissions = []
     access.roles = []
@@ -107,7 +127,19 @@ describe("dashboard", () => {
 
   it("renders authoritative KPI cards without inventing available-to-pick", async () => {
     access.permissions = ["stock.read", "operations.monitor"]
-    access.roles = ["godown_manager"]
+    access.roles = ["store_keeper"]
+    reports.getOperationsDashboardPeriod.mockResolvedValue({
+      timezone: "UTC",
+      filter_branch: null,
+      window_from: "2026-12-13T00:00:00.000Z",
+      window_to: "2026-12-20T00:00:00.000Z",
+      scope_note: "Period event counts only.",
+      orders_created: { visible: true, label: "Orders created", total: 4, series: [] },
+      picking_completed: { visible: true, label: "Packing handoffs", total: 2, series: [] },
+      dispatches_consumed: { visible: true, label: "Dispatches confirmed", total: 1, series: [] },
+      receipts_created: { visible: true, label: "Receipts created", total: 3, series: [] },
+      damage_reports_created: { visible: false, label: "Damage reports created", total: 0, series: [] },
+    })
     reports.getOperationsDashboard.mockResolvedValue({
       timezone: "UTC",
       filter_branch: null,
@@ -164,22 +196,21 @@ describe("dashboard", () => {
     ).not.toBeInTheDocument()
     expect(screen.getByRole("heading", { name: "Stock Distribution" })).toBeInTheDocument()
     expect(screen.queryByText("Orders Today")).not.toBeInTheDocument()
-    expect(screen.getAllByText(/Current Snapshot/i).length).toBeGreaterThan(0)
-    expect(
-      screen.getByText(/Period metrics \(.+\) stay unavailable/i),
-    ).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "Historical activity" })).toBeInTheDocument()
+    expect(await screen.findByText("Orders created")).toBeInTheDocument()
     expect(screen.getByText(/Packing handoffs/i)).toBeInTheDocument()
     expect(screen.getByText(/Dispatches confirmed/i)).toBeInTheDocument()
     expect(
       screen.getByRole("combobox", { name: /Reporting period/i }),
-    ).toBeDisabled()
+    ).toBeEnabled()
+    expect(screen.queryByText(/stay unavailable/i)).not.toBeInTheDocument()
     expect(
       screen.queryByRole("link", { name: /Open Verified orders/i }),
     ).not.toBeInTheDocument()
     expect(
       screen.getByRole("heading", { name: "Needs Your Attention" }),
     ).toBeInTheDocument()
-    expect(screen.getByText(/Godown Manager/i)).toBeInTheDocument()
+    expect(screen.getByText(/Store Keeper/i)).toBeInTheDocument()
     expect(screen.getByRole("heading", { name: "Inventory Availability" })).toBeInTheDocument()
   })
 

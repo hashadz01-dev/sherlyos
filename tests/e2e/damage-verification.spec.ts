@@ -126,7 +126,7 @@ test.beforeAll(() => {
       select admin_id, roles.id, admin_id from public.roles where code = 'admin'
       on conflict do nothing;
       insert into public.user_roles (user_id, role_id, assigned_by)
-      select godown_id, roles.id, admin_id from public.roles where code = 'godown_manager'
+      select godown_id, roles.id, admin_id from public.roles where code = 'store_keeper'
       on conflict do nothing;
       insert into public.user_roles (user_id, role_id, assigned_by)
       select keeper_id, roles.id, admin_id from public.roles where code = 'store_keeper'
@@ -410,12 +410,16 @@ test("ordinary write-off confirmation and double-submit protection", async ({
   await expect(page.getByText("Ordinary write-off posted").first()).toBeVisible()
 })
 
-test("store keeper cannot open the verification queue", async ({ page }) => {
+test("store keeper can open the verification queue", async ({ page }) => {
   await login(page, "keeper.m54de2e@example.com")
   await page.goto("/damage/verification")
   await expect(
     page.getByText("You do not have access to this page"),
-  ).toBeVisible({ timeout: 15_000 })
+  ).toHaveCount(0)
+  await expect(page.getByRole("heading", { name: /verification/i })).toBeVisible({
+    timeout: 15_000,
+  })
+  // This report is already written off, so the posting action stays closed.
   await page.goto(`/damage/${fixture.writeoffId}`)
   await expect(page.getByRole("button", { name: /^verify$/i })).toHaveCount(0)
   await expect(

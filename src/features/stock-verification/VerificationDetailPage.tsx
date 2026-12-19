@@ -108,7 +108,7 @@ export function VerificationDetailPage() {
     <section className="min-w-0">
       <PageHeader
         title={detail.data?.verification.verification_number ?? "Stock verification"}
-        description="Store Keeper counts against the frozen snapshot. Godown Manager reviews and closes without posting stock."
+        description="Store Keeper counts against the frozen snapshot, then reviews and closes without posting stock."
         action={
           <Button variant="outline" className="w-full sm:w-auto" asChild>
             <Link to="/stock-verification">Back</Link>
@@ -183,7 +183,7 @@ function Summary({ detail }: { detail: VerificationDetail }) {
       {header.submission_revision ? <p>Submission revision {header.submission_revision}</p> : null}
       {header.manager_return_note ? (
         <p className="md:col-span-2 rounded-xl bg-amber-50 px-3 py-2 text-amber-950 ring-1 ring-amber-200">
-          Manager return note ({header.returned_by_name ?? "Godown Manager"}): {header.manager_return_note}
+          Manager return note ({header.returned_by_name ?? "Store Keeper"}): {header.manager_return_note}
         </p>
       ) : null}
       {header.closure_result ? <p>Result {header.closure_result.replaceAll("_", " ")}</p> : null}
@@ -883,7 +883,7 @@ function ClosurePanel({
       <h2 className="font-medium">Closure</h2>
       {actions.canClose && detail.verification.status === "counting" ? (
         <p className="text-muted-foreground">
-          Godown Managers can close after the godown photo and counts are complete. A separate submit
+          Store Keepers can close after the godown photo and counts are complete. A separate submit
           step is not required.
         </p>
       ) : null}

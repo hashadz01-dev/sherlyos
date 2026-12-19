@@ -182,7 +182,7 @@ export function DamagePage() {
           {access.canConfirmCustody ? (
             <DamageQueueCard
               title="Awaiting custody"
-              description="Submitted shop returns waiting for the Godown Manager to confirm physical custody. Confirmation does not post stock."
+              description="Submitted shop returns waiting for the Store Keeper to confirm physical custody. Confirmation does not post stock."
               items={queues.awaiting_custody ?? []}
             />
           ) : null}

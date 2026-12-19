@@ -19,7 +19,7 @@ vi.mock("@/hooks/use-auth", () => ({
 vi.mock("@/lib/access/use-access", () => ({
   useAccess: () => ({
     loading: false,
-    roles: ["godown_manager"],
+    roles: ["store_keeper"],
     permissions: ["stock.adjustment.request", "stock.adjustment.post"],
     can: (permission: string) =>
       permission === "stock.adjustment.request" || permission === "stock.adjustment.post",

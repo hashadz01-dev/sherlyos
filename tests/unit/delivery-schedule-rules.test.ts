@@ -147,7 +147,7 @@ describe("grouping", () => {
 describe("labels", () => {
   it("uses plain words for run sheet and stock hold states", () => {
     expect(runStatusLabel("draft")).toBe("Not sent yet")
-    expect(runStatusLabel("sent")).toBe("With Godown Manager")
+    expect(runStatusLabel("sent")).toBe("With Store Keeper")
     expect(allocationLabel("blocked")).toBe("Needs attention")
   })
 

@@ -118,7 +118,7 @@ test.beforeAll(() => {
       select accounts_id, roles.id, admin_id from public.roles where roles.code = 'accounts'
       on conflict do nothing;
       insert into public.user_roles (user_id, role_id, assigned_by)
-      select godown_id, roles.id, admin_id from public.roles where roles.code = 'godown_manager'
+      select godown_id, roles.id, admin_id from public.roles where roles.code = 'store_keeper'
       on conflict do nothing;
 
       perform set_config('request.jwt.claim.sub', admin_id::text, true);
@@ -138,7 +138,7 @@ test.beforeAll(() => {
   )
 })
 
-test("godown managers cannot open the refill queue", async ({ page }) => {
+test("store keepers cannot open the refill queue", async ({ page }) => {
   await login(page, "godown.m62e2e@example.com")
   await expect(page.getByRole("link", { name: "Refill", exact: true })).toHaveCount(0)
   await page.goto("/refill")

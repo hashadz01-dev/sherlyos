@@ -146,7 +146,7 @@ export function RouteDayDrawer({
     }
   }
 
-  /** Persist crew first so the Godown Manager sees the vehicle and helpers on the sheet. */
+  /** Persist crew first so the Store Keeper sees the vehicle and helpers on the sheet. */
   async function sendToGodown() {
     if (!row || !canSendToGodown || busy) return
     if (canManage) {
@@ -381,7 +381,7 @@ export function RouteDayDrawer({
                 ))}
                 {!notesViewed ? (
                   <p className="text-sm text-[#5a7f9f]">
-                    Review the delivery note above, then send it to the Godown Manager.
+                    Review the delivery note above, then send it to the Store Keeper.
                   </p>
                 ) : null}
               </section>
@@ -399,7 +399,7 @@ export function RouteDayDrawer({
             ) : null}
             {canSendToGodown ? (
               <Button type="button" disabled={busy} onClick={() => void sendToGodown()}>
-                {sending ? "Sending…" : "Send to Godown Manager"}
+                {sending ? "Sending…" : "Send to Store Keeper"}
               </Button>
             ) : null}
             {canManage ? (

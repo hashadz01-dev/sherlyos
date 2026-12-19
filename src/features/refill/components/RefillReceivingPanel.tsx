@@ -114,7 +114,7 @@ export function RefillReceivingPanel({
       <p className="text-sm text-muted-foreground">
         {canOpenReceiving
           ? "Create the next physical receipt from Stock receiving and select this request."
-          : "Accounts cannot post receiving. A Store Keeper counts the delivery; a Godown Manager verifies it."}
+          : "Accounts cannot post receiving. A Store Keeper counts the delivery and verifies it."}
       </p>
       {canOpenReceiving ? (
         <div>

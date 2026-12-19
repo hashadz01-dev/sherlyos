@@ -110,7 +110,7 @@ function ReceiptDetail({ receipt }: { receipt: StockReceipt }) {
       receipt.status === "submitted" ||
       receipt.status === "held") &&
     (can("receiving.execute") || can("receiving.verify"))
-  // Store Keepers edit their own open receipts; Godown Managers can attach while verifying.
+  // Store Keepers edit their own open receipts and can attach proof while verifying.
   const canEditReceivingProofs =
     canEditReceiptReceivingProofs(receipt.status) &&
     (can("receiving.verify") ||

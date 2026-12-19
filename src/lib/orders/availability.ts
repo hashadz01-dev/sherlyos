@@ -151,7 +151,7 @@ export function deliveryNoteHandoverLabel(status: string | null | undefined) {
     case "generated":
       return "Generated — not yet sent to godown"
     case "sent":
-      return "Sent — waiting for Godown Manager acknowledgement"
+      return "Sent — waiting for Store Keeper acknowledgement"
     case "acknowledged":
       return "Acknowledged — packing may start when other gates pass"
     case "voided":

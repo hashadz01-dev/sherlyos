@@ -234,11 +234,58 @@ export function PoReviewPage() {
             </label>
           </div>
 
-          <p className="text-sm text-muted-foreground">
-            Buyer on file: {doc.buyer_name || "—"}
-            {doc.buyer_gstin ? ` · ${doc.buyer_gstin}` : ""}
-            {doc.grand_total != null ? ` · Total ₹${doc.grand_total}` : ""}
-          </p>
+          {/* Purchase info read from the attachment, shown before the reviewer matches each line. */}
+          <div className="space-y-2 rounded-lg border border-border p-3">
+            <p className="text-sm font-medium">Purchase info</p>
+            <dl className="grid gap-1 text-sm sm:grid-cols-2">
+              <div>
+                <dt className="text-xs text-muted-foreground">Buyer</dt>
+                <dd>{doc.buyer_name || "—"}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">GSTIN</dt>
+                <dd>{doc.buyer_gstin || "—"}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">Buyer email</dt>
+                <dd>{doc.buyer_email || "—"}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">Total</dt>
+                <dd>{doc.grand_total != null ? `₹${doc.grand_total}` : "—"}</dd>
+              </div>
+              <div className="sm:col-span-2">
+                <dt className="text-xs text-muted-foreground">Ship to</dt>
+                <dd>{doc.shipping_address || "—"}</dd>
+              </div>
+            </dl>
+            {detail.data.lines.length > 0 ? (
+              <table className="w-full text-left text-xs">
+                <thead className="text-muted-foreground">
+                  <tr>
+                    <th className="py-1 pr-2 font-medium">Item</th>
+                    <th className="py-1 pr-2 font-medium">Qty</th>
+                    <th className="py-1 pr-2 font-medium">Rate</th>
+                    <th className="py-1 font-medium">Amount</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {detail.data.lines.map((line) => (
+                    <tr key={line.id} className="border-t border-border">
+                      <td className="py-1 pr-2">{line.description}</td>
+                      <td className="py-1 pr-2">
+                        {line.quantity != null ? `${line.quantity} ${line.uom_raw ?? ""}`.trim() : "—"}
+                      </td>
+                      <td className="py-1 pr-2">{line.rate != null ? `₹${line.rate}` : "—"}</td>
+                      <td className="py-1">{line.amount != null ? `₹${line.amount}` : "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : (
+              <p className="text-xs text-muted-foreground">No purchase lines were read from this file.</p>
+            )}
+          </div>
 
           {blocking.length > 0 ? (
             <ul className="space-y-1 rounded-md bg-muted/40 px-3 py-2 text-sm">

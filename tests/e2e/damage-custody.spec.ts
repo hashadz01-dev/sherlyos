@@ -142,7 +142,7 @@ test.beforeAll(() => {
       insert into public.user_roles (user_id, role_id, assigned_by)
       select map.user_id, r.id, admin_id
       from (values
-        (godown_id, 'godown_manager'),
+        (godown_id, 'store_keeper'),
         (keeper_id, 'store_keeper'),
         (driver_id, 'delivery_person')
       ) as map(user_id, role_code)
@@ -361,7 +361,7 @@ test("quarantine list respects godown scope and hold labels", async ({
   await expect(
     page.locator("td", { hasText: /logical on-hand isolation/i }).first(),
   ).toBeVisible()
-  // Company-wide Godown Manager may see another active godown unfiltered.
+  // Company-wide Store Keeper may see another active godown unfiltered.
   await expect(page.getByText(`${PREFIX}-OT`)).toBeVisible()
   await page.getByLabel("Godown").selectOption({ label: fixture.godownName })
   await expect(page.getByText(fixture.rejectedNumber)).toBeVisible()

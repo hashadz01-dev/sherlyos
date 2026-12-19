@@ -1,7 +1,7 @@
 /**
  * Delivery plan — workflow screen for Office Manager prior-day planning.
  *
- * Verified orders → route-day notes → send to Godown Manager (day before delivery) →
+ * Verified orders → route-day notes → send to Store Keeper (day before delivery) →
  * assign vehicle/crew → Godown picks & loads → Dispatch/delivery unchanged.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
@@ -553,7 +553,7 @@ export function DeliverySchedulePage() {
     onSuccess: async (row) => {
       setCreatingRouteId(null)
       setDrawerRow(row)
-      notify.success("Delivery note created. View it, then send to the Godown Manager.")
+      notify.success("Delivery note created. View it, then send to the Store Keeper.")
       await refreshAll()
     },
     onError: (error: Error) => {
@@ -564,21 +564,21 @@ export function DeliverySchedulePage() {
 
   /**
    * Step 2: after the notes have been viewed, send them onto the draft run
-   * sheet and hand that sheet to the Godown Manager.
+   * sheet and hand that sheet to the Store Keeper.
    */
   const sendOne = useMutation({
     mutationFn: async (row: RouteDayPlanRow) => {
       setSendingRouteId(row.routeId)
       if (!canManage) {
-        throw new Error("You do not have permission to send the run sheet to the Godown Manager.")
+        throw new Error("You do not have permission to send the run sheet to the Store Keeper.")
       }
       if (row.pendingOrders.length > 0) {
-        throw new Error("Create and view the delivery notes before sending to the Godown Manager.")
+        throw new Error("Create and view the delivery notes before sending to the Store Keeper.")
       }
       const generated = generatedNotes.data ?? (await listDeliveryNotes({ status: "generated" }))
       const reviewNotes = reviewNotesForRoute(row, generated, rows)
       if (!allReviewNotesViewed(reviewNotes, readViewedDeliveryNotes())) {
-        throw new Error("View the delivery note before sending to the Godown Manager.")
+        throw new Error("View the delivery note before sending to the Store Keeper.")
       }
       return sendRouteDayToGodownManager(row, keyFor)
     },
@@ -586,7 +586,7 @@ export function DeliverySchedulePage() {
       setSendingRouteId(null)
       setSendConfirmRow(null)
       setDrawerRow(null)
-      notify.success("Delivery note sent to the Godown Manager.")
+      notify.success("Delivery note sent to the Store Keeper.")
       await refreshAll()
     },
     onError: (error: Error) => {
@@ -616,7 +616,7 @@ export function DeliverySchedulePage() {
       setSendAllOpen(false)
       notify.success(
         count > 0
-          ? `Sent ${count} run ${count === 1 ? "sheet" : "sheets"} to the Godown Manager.`
+          ? `Sent ${count} run ${count === 1 ? "sheet" : "sheets"} to the Store Keeper.`
           : "No draft run sheets to send for this day.",
       )
       await refreshAll()
@@ -704,7 +704,7 @@ export function DeliverySchedulePage() {
         description={
           godownInbox
             ? "Run sheets arrive the working day before delivery. Pick goods, load the assigned vehicle, then hand over when the crew arrives."
-            : "Allocate verified orders to route days, create notes, send them to the Godown Manager the day before delivery, and assign vehicle and crew."
+            : "Allocate verified orders to route days, create notes, send them to the Store Keeper the day before delivery, and assign vehicle and crew."
         }
         action={
           showPlanning && activeTab === "plan" ? (
@@ -713,7 +713,7 @@ export function DeliverySchedulePage() {
               disabled={readyToSend.length === 0 || sendAll.isPending}
               onClick={() => setSendAllOpen(true)}
             >
-              Send all notes to Godown Manager ({readyToSend.length})
+              Send all notes to Store Keeper ({readyToSend.length})
             </Button>
           ) : null
         }
@@ -873,11 +873,11 @@ export function DeliverySchedulePage() {
         onOpenChange={(open) => {
           if (!open && !sendOne.isPending) setSendConfirmRow(null)
         }}
-        title="Send to Godown Manager"
+        title="Send to Store Keeper"
         description={
           sendConfirmRow
-            ? `Send ${sendConfirmRow.routeName} notes for ${formatDay(sendConfirmRow.deliveryDate)} to the Godown Manager.`
-            : "Send this route day's notes to the Godown Manager."
+            ? `Send ${sendConfirmRow.routeName} notes for ${formatDay(sendConfirmRow.deliveryDate)} to the Store Keeper.`
+            : "Send this route day's notes to the Store Keeper."
         }
         footer={
           <div className="flex justify-end gap-2">
@@ -902,7 +902,7 @@ export function DeliverySchedulePage() {
         }
       >
         <p className="text-sm text-muted-foreground">
-          Stock does not change on send. Stock is held when the Godown Manager accepts the run
+          Stock does not change on send. Stock is held when the Store Keeper accepts the run
           sheet the day before delivery.
         </p>
       </AppModal>
@@ -910,8 +910,8 @@ export function DeliverySchedulePage() {
       <AppModal
         open={sendAllOpen}
         onOpenChange={setSendAllOpen}
-        title="Send all notes to Godown Manager"
-        description={`Send draft run sheets for ${formatDay(selectedDate)} to the Godown Manager. ${cutoff.label}.`}
+        title="Send all notes to Store Keeper"
+        description={`Send draft run sheets for ${formatDay(selectedDate)} to the Store Keeper. ${cutoff.label}.`}
         footer={
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={() => setSendAllOpen(false)}>
@@ -1116,7 +1116,7 @@ function WaitingList({
   )
 }
 
-/** Sent / draft run sheets for the Godown Manager inbox and OM overview. */
+/** Sent / draft run sheets for the Store Keeper inbox and OM overview. */
 function GodownNotesPanel({ canReceive }: { canReceive: boolean }) {
   const [status, setStatus] = useState("all")
   const from = addDays(businessToday(), -RUN_HISTORY_DAYS)
@@ -1140,7 +1140,7 @@ function GodownNotesPanel({ canReceive }: { canReceive: boolean }) {
       <p className="text-sm text-muted-foreground">
         {canReceive
           ? "Notes and run sheets sent to you for picking and loading."
-          : "Run sheets sent to the Godown Manager, with pick/load status. (Former Run sheets tab.)"}
+          : "Run sheets sent to the Store Keeper, with pick/load status. (Former Run sheets tab.)"}
       </p>
       <FilterToolbar>
         <FilterSelect label="Status" value={status} onChange={setStatus}>

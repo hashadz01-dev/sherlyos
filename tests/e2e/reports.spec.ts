@@ -98,7 +98,7 @@ test.beforeAll(() => {
 
       insert into public.user_roles (user_id, role_id, assigned_by)
       select u.id, r.id, admin_id
-      from (values (godown_id, 'godown_manager'), (driver_id, 'delivery_person')) u(id, code)
+      from (values (godown_id, 'store_keeper'), (driver_id, 'delivery_person')) u(id, code)
       join public.roles r on r.code = u.code
       on conflict do nothing;
 
@@ -158,7 +158,7 @@ test("unauthenticated visitors cannot open reports", async ({ page }) => {
   await expect(page).toHaveURL(/\/login$/)
 })
 
-test("godown manager sees dashboard KPIs and inventory without available-to-pick", async ({
+test("store keeper sees dashboard KPIs and inventory without available-to-pick", async ({
   page,
 }) => {
   await signIn(page, "godown.m4e2e@example.com")

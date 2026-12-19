@@ -116,6 +116,7 @@ import {
   PettyCashPage,
   RecurringCostsPage,
   PayrollHomePage,
+  PayrollApprovalPage,
   PayrollRunsPage,
   PayrollRunDetailPage,
   PayrollEmployeesPage,
@@ -132,6 +133,7 @@ import {
   HolidayCalendarPage,
   StaffCalendarPage,
   AttendanceCorrectionsPage,
+  MyProfilePage,
 } from "@/app/lazy-pages"
 import { ATTENDANCE_READ } from "@/lib/attendance/rules"
 import {
@@ -883,6 +885,14 @@ export const appRouteObjects: RouteObject[] = [
             ),
           },
           {
+            path: "payroll/approval",
+            element: (
+              <RequireAnyPermission permissions={[...payrollNavPermissions]}>
+                <PayrollApprovalPage />
+              </RequireAnyPermission>
+            ),
+          },
+          {
             path: "payroll/runs",
             element: (
               <RequireAnyPermission permissions={[...payrollNavPermissions]}>
@@ -1264,6 +1274,16 @@ export const appRouteObjects: RouteObject[] = [
               <RequirePermission permission={ATTENDANCE_READ}>
                 <DailyRegisterPage />
               </RequirePermission>
+            ),
+          },
+          {
+            path: "alm/profile",
+            element: (
+              <RequireAnyPermission
+                permissions={[LEAVE_READ, LEAVE_APPLY, LEAVE_APPROVE, ATTENDANCE_READ]}
+              >
+                <MyProfilePage />
+              </RequireAnyPermission>
             ),
           },
           {

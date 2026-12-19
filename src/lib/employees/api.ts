@@ -423,6 +423,13 @@ export async function setHrEmployeeActive(employeeId: string, active: boolean) {
   })
 }
 
+/** Permanently remove an inactive employee profile. */
+export async function deleteHrEmployee(employeeId: string) {
+  return callRpc<void>("delete_hr_employee", {
+    p_employee_id: employeeId,
+  })
+}
+
 /** Tick / untick non-phone user on the employee profile. */
 export async function setEmployeeNonPhoneUser(
   employeeId: string,

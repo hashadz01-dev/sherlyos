@@ -1,6 +1,6 @@
 /**
  * Leave & Applications — single ALM module with tabs:
- * - Leave approvals (Admin / leave.approve only; placeholder until approval chain)
+ * - Leave approvals (Admin for office staff; Rani Maijo for field designations)
  * - Apply leave (linked HR profile, including Owner)
  */
 import { useMemo, useState } from "react"
@@ -22,13 +22,16 @@ import {
 } from "@/components/ui/table"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { useAccess } from "@/lib/access/use-access"
-import { sidebarProfileKeys } from "@/lib/alm/sidebar-profile"
+import { myProfileKeys, sidebarProfileKeys } from "@/lib/alm/sidebar-profile"
 import { istDateKey } from "@/lib/attendance/rules"
 import {
   applyLeave,
+  canReviewLeave,
+  decideLeave,
   getLeaveBalance,
   getMyLeaveEmployeeId,
   leaveKeys,
+  listLeaveReviewQueue,
   listMyLeaveApplications,
 } from "@/lib/leave/api"
 import {
@@ -45,12 +48,19 @@ type LeaveTab = "approvals" | "apply"
 export function LeaveApplicationsPage() {
   useDocumentTitle("Leave & Applications")
   const access = useAccess()
-  const canApprove = access.can(LEAVE_APPROVE)
   const canApply = access.can(LEAVE_APPLY)
+  const reviewAccess = useQuery({
+    queryKey: leaveKeys.canReview,
+    queryFn: canReviewLeave,
+  })
+  // Admin reviews office leave. Rani Maijo reviews field leave.
+  const canApprove =
+    reviewAccess.data === true ||
+    (access.can(LEAVE_APPROVE) && access.roles.includes("admin"))
   const [params, setParams] = useSearchParams()
 
   const requested = params.get("tab") === "approvals" ? "approvals" : "apply"
-  // Admin defaults to approvals; staff only ever sees apply
+  // Reviewers default to approvals; staff only ever sees apply
   const tab: LeaveTab = canApprove
     ? requested === "apply" && canApply
       ? "apply"
@@ -86,7 +96,7 @@ export function LeaveApplicationsPage() {
     <section className="min-w-0 space-y-5">
       <PageHeader
         title="Leave & Applications"
-        description="Review executive-routed leave and apply for your own leave."
+        description="Review routed leave and apply for your own leave."
       />
 
       {canApprove && canApply ? (
@@ -143,16 +153,127 @@ function TabButton({
   )
 }
 
-/** Admin approvals tab — actions deferred until the approval chain is provided. */
+/** Pending leave routed to the signed-in reviewer. */
 function LeaveApprovalsPanel() {
+  const queryClient = useQueryClient()
+  const queue = useQuery({
+    queryKey: leaveKeys.reviewQueue,
+    queryFn: listLeaveReviewQueue,
+  })
+
+  const decide = useMutation({
+    mutationFn: (input: { applicationId: string; decision: "approved" | "rejected"; note: string }) =>
+      decideLeave(input),
+    onSuccess: async (_row, input) => {
+      notify.success(input.decision === "approved" ? "Leave approved" : "Leave rejected")
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: leaveKeys.reviewQueue }),
+        queryClient.invalidateQueries({ queryKey: leaveKeys.all }),
+        queryClient.invalidateQueries({ queryKey: myProfileKeys.all }),
+      ])
+    },
+    onError: (error: Error) => notify.error(error.message),
+  })
+
+  if (queue.isLoading) return <LoadingBlock />
+  if (queue.isError) {
+    return (
+      <div className="rounded-2xl bg-card ring-1 ring-border">
+        <EmptyState
+          icon={ClipboardCheck}
+          title="Leave approvals could not be loaded"
+          description={queue.error.message}
+        />
+      </div>
+    )
+  }
+
+  const rows = queue.data ?? []
+  if (rows.length === 0) {
+    return (
+      <div className="rounded-2xl bg-card ring-1 ring-border">
+        <EmptyState
+          icon={ClipboardCheck}
+          title="No leave waiting for approval"
+          description="Applications routed to you appear here until you approve or reject them."
+        />
+      </div>
+    )
+  }
+
   return (
-    <div className="rounded-2xl bg-card ring-1 ring-border">
-      <EmptyState
-        icon={ClipboardCheck}
-        title="Approval chain not configured yet"
-        description="Leave applications are accepted as pending from Apply leave. Approve and reject actions will appear here once you provide the approval chain."
-      />
-    </div>
+    <ul className="space-y-4">
+      {rows.map((row) => (
+        <LeaveApprovalCard
+          key={row.id}
+          row={row}
+          busy={decide.isPending}
+          onDecide={(decision, note) =>
+            decide.mutate({ applicationId: row.id, decision, note })
+          }
+        />
+      ))}
+    </ul>
+  )
+}
+
+function LeaveApprovalCard({
+  row,
+  busy,
+  onDecide,
+}: {
+  row: {
+    id: string
+    employee_name: string
+    employee_code: string
+    designation: string
+    from_date: string
+    to_date: string
+    days: number
+    reason: string
+  }
+  busy: boolean
+  onDecide: (decision: "approved" | "rejected", note: string) => void
+}) {
+  const [note, setNote] = useState("")
+  return (
+    <li className="rounded-2xl bg-card p-4 ring-1 ring-border sm:p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="font-semibold text-navy">{row.employee_name}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {row.employee_code} · {row.designation} · {row.days} day{row.days === 1 ? "" : "s"}
+          </p>
+          <p className="mt-2 text-sm text-navy">
+            {row.from_date} to {row.to_date}
+          </p>
+          <p className="mt-1 text-sm text-muted-foreground">{row.reason || "No reason given"}</p>
+        </div>
+        <StatusBadge tone="warning">Pending</StatusBadge>
+      </div>
+      <label className="mt-4 grid gap-1.5 text-sm font-medium">
+        <span>Note</span>
+        <input
+          value={note}
+          onChange={(event) => setNote(event.target.value)}
+          placeholder="Optional note"
+          className="h-10 rounded-lg border border-input bg-transparent px-2.5 text-sm"
+        />
+      </label>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button type="button" disabled={busy} onClick={() => onDecide("approved", note)}>
+          Approve
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={busy}
+          onClick={() => onDecide("rejected", note)}
+        >
+          Reject
+        </Button>
+      </div>
+    </li>
   )
 }
 
@@ -194,15 +315,16 @@ function ApplyLeavePanel() {
       setReason("")
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: leaveKeys.myApplications }),
-        // Keep the ALM sidebar pending-count chip in sync after apply.
+        // Keep profile leave/pending figures in sync after apply.
         queryClient.invalidateQueries({ queryKey: sidebarProfileKeys.me }),
+        queryClient.invalidateQueries({ queryKey: myProfileKeys.all }),
       ])
     },
     onError: (error: Error) => notify.error(error.message),
   })
 
   const balanceLabel = useMemo(
-    () => formatLeaveBalance(balance.data?.entitled),
+    () => formatLeaveBalance(balance.data?.entitled, balance.data?.used),
     [balance.data?.entitled],
   )
 
@@ -244,7 +366,7 @@ function ApplyLeavePanel() {
               {balance.isLoading ? "…" : balanceLabel}
             </p>
             <p className="mt-1 text-sm text-muted-foreground">
-              {year} entitlement · pending applications do not reduce this display yet
+              {year} remaining casual leave · pending applications do not reduce this until approved
             </p>
           </div>
           <StatusBadge tone="info">Casual</StatusBadge>
@@ -254,7 +376,7 @@ function ApplyLeavePanel() {
       <div className="rounded-2xl bg-card p-4 ring-1 ring-border sm:p-5">
         <h2 className="text-sm font-semibold text-navy">New application</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Applications are saved as pending until the approval chain is configured.
+          Applications stay pending until the leave approver on your profile reviews them.
         </p>
         <form
           className="mt-4 grid gap-3 sm:grid-cols-2"
@@ -326,7 +448,7 @@ function ApplyLeavePanel() {
           <EmptyState
             icon={CalendarClock}
             title="No leave applications yet"
-            description="Submitted requests appear here as pending until Admin reviews them."
+            description="Submitted requests appear here as pending until your leave approver reviews them."
           />
         ) : (
           <div className="overflow-x-auto">
@@ -350,7 +472,17 @@ function ApplyLeavePanel() {
                       {row.reason || "—"}
                     </TableCell>
                     <TableCell>
-                      <StatusBadge tone="warning">{row.status}</StatusBadge>
+                      <StatusBadge
+                        tone={
+                          row.status === "approved"
+                            ? "success"
+                            : row.status === "rejected"
+                              ? "danger"
+                              : "warning"
+                        }
+                      >
+                        {row.status}
+                      </StatusBadge>
                     </TableCell>
                   </TableRow>
                 ))}

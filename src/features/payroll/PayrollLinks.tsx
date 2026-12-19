@@ -3,13 +3,11 @@ import { cn } from "cn"
 
 const links = [
   { to: "/payroll", label: "Home", end: true },
-  { to: "/payroll/runs", label: "Runs" },
+  { to: "/payroll/approval", label: "Approval" },
   { to: "/payroll/employees", label: "Employees" },
-  { to: "/payroll/queries", label: "Queries" },
-  { to: "/payroll/audit", label: "Audit" },
 ] as const
 
-/** Sub-nav shared by Payroll screens (KMCT Home / Runs / Queries pattern). */
+/** Sub-nav shared by Payroll screens. */
 export function PayrollLinks() {
   return (
     <nav

@@ -11,12 +11,15 @@ import { StatusBadge } from "@/components/shared/StatusBadge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { PayrollLinks } from "@/features/payroll/PayrollLinks"
+import { useAuth } from "@/hooks/use-auth"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { useAccess } from "@/lib/access/use-access"
+import { listEmployeeDirectory } from "@/lib/employees/api"
 import { formatInr } from "@/lib/invoices/rules"
 import {
   computePayrollRun,
   fetchPayrollRun,
+  listPayrollPolicies,
   listPayrollRunEvents,
   listPayrollRunLines,
   lockPayrollRun,
@@ -26,11 +29,14 @@ import {
   type PayrollRunLine,
 } from "@/lib/payroll/api"
 import {
+  computePayLine,
+  DRAFT_PAYROLL_POLICY,
   formatYearMonthLabel,
   payrollPermissions,
   payrollRunStatuses,
   payrollRunStatusLabels,
   payrollRunStatusTones,
+  statutoryPolicyFromRow,
   type PayrollRunStatus,
 } from "@/lib/payroll/rules"
 import { notify } from "@/lib/utilities/notify"
@@ -38,6 +44,9 @@ import { notify } from "@/lib/utilities/notify"
 export function PayrollRunDetailPage() {
   const { runId = "" } = useParams()
   const access = useAccess()
+  const { session } = useAuth()
+  const userId = session?.user.id ?? null
+  const isAdmin = access.roles.includes("admin")
   const queryClient = useQueryClient()
   const [disbursedRef, setDisbursedRef] = useState("")
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -57,6 +66,14 @@ export function PayrollRunDetailPage() {
     queryKey: payrollKeys.runEvents(runId),
     queryFn: () => listPayrollRunEvents(runId),
     enabled: Boolean(runId),
+  })
+  const employeesQuery = useQuery({
+    queryKey: ["hr-employees", "directory", "payroll-run"],
+    queryFn: listEmployeeDirectory,
+  })
+  const policiesQuery = useQuery({
+    queryKey: payrollKeys.policies,
+    queryFn: listPayrollPolicies,
   })
 
   const run = runQuery.data
@@ -92,7 +109,7 @@ export function PayrollRunDetailPage() {
     onError: (e) => notify.error(e instanceof Error ? e.message : "Compute failed."),
   })
   const transitionMut = useMutation({
-    mutationFn: (action: "hr_ok" | "review" | "approve" | "disburse") =>
+    mutationFn: (action: "hr_ok" | "verify" | "review" | "approve" | "disburse") =>
       transitionPayrollRun(
         runId,
         action,
@@ -132,6 +149,19 @@ export function PayrollRunDetailPage() {
 
   const status = run?.status as PayrollRunStatus | undefined
   const chain = useMemo(() => payrollRunStatuses, [])
+  const employmentById = useMemo(() => {
+    const map = new Map<string, string>()
+    for (const row of employeesQuery.data ?? []) map.set(row.id, row.employment_type)
+    return map
+  }, [employeesQuery.data])
+  const policy = useMemo(() => {
+    const rows = policiesQuery.data ?? []
+    const chosen =
+      rows.find((row) => row.status === "active") ??
+      rows.find((row) => row.status === "draft") ??
+      rows[0]
+    return chosen ? statutoryPolicyFromRow(chosen) : DRAFT_PAYROLL_POLICY
+  }, [policiesQuery.data])
 
   if (runQuery.isLoading) return <LoadingBlock label="Loading run" />
   if (!run) {
@@ -203,43 +233,43 @@ export function PayrollRunDetailPage() {
             {status === "computed" ? "Recompute" : "Compute"}
           </Button>
         ) : null}
-        {status === "computed" && access.can(payrollPermissions.hrReview) ? (
+        {(status === "computed" || status === "hr_ok") &&
+        Boolean(userId) &&
+        run.verifier_user_id === userId ? (
           <Button
-            onClick={() => transitionMut.mutate("hr_ok")}
+            onClick={() => transitionMut.mutate("verify")}
             disabled={transitionMut.isPending}
           >
-            HR OK
+            Verify and send to Admin
           </Button>
         ) : null}
-        {status === "hr_ok" && access.can(payrollPermissions.review) ? (
-          <Button
-            onClick={() => transitionMut.mutate("review")}
-            disabled={transitionMut.isPending}
-          >
-            Mark reviewed
-          </Button>
-        ) : null}
-        {status === "reviewed" && access.can(payrollPermissions.approve) ? (
+        {status === "reviewed" && isAdmin ? (
           <Button
             onClick={() => transitionMut.mutate("approve")}
             disabled={transitionMut.isPending}
           >
-            Approve
+            Approve payroll
           </Button>
         ) : null}
-        {status === "approved" && access.can(payrollPermissions.disburse) ? (
+        {status === "approved" &&
+        access.can(payrollPermissions.disburse) &&
+        (isAdmin || run.cash_accountant_user_id === userId) ? (
           <div className="flex flex-wrap items-center gap-2">
             <Input
-              placeholder="Disbursed reference"
+              placeholder="Send reference"
               value={disbursedRef}
               onChange={(e) => setDisbursedRef(e.target.value)}
               className="w-48"
             />
             <Button
               onClick={() => transitionMut.mutate("disburse")}
-              disabled={transitionMut.isPending || !disbursedRef.trim()}
+              disabled={
+                transitionMut.isPending ||
+                !disbursedRef.trim() ||
+                !run.cash_accountant_user_id
+              }
             >
-              Mark disbursed
+              Send amount
             </Button>
           </div>
         ) : null}
@@ -266,7 +296,35 @@ export function PayrollRunDetailPage() {
         </h2>
         {linesQuery.isLoading ? <LoadingBlock label="Loading lines" /> : null}
         <ul className="space-y-2">
-          {(linesQuery.data ?? []).map((line) => (
+          {(linesQuery.data ?? []).map((line) => {
+            const computed = computePayLine(
+              {
+                basic: Number(line.basic),
+                da: Number(line.da),
+                hra: Number(line.hra),
+                travel: Number(line.travel),
+                food: Number(line.food),
+                salesCommission: Number(line.sales_commission),
+                collectionCommission: Number(line.collection_commission),
+                deliveryCommission: Number(line.delivery_commission),
+                cleaning: Number(line.cleaning),
+                incentive: Number(line.incentive),
+                overtime: Number(line.overtime),
+                batta: Number(line.batta),
+                milkUnloading: Number(line.milk_unloading),
+                lop: Number(line.lop),
+                advanceRequest: Number(line.advance_request),
+                otherDeduction: Number(line.other_deduction),
+                // Preview uses the run request; compute still caps against outstanding.
+                advanceOutstanding: Number(line.advance_request),
+                pfApplicable: line.pf_applicable,
+                esiApplicable: line.esi_applicable,
+                ptApplicable: line.pt_applicable,
+                employmentType: employmentById.get(line.employee_id),
+              },
+              policy,
+            )
+            return (
             <li
               key={line.id}
               className="rounded-xl bg-white px-4 py-3 ring-1 ring-slate-200/80"
@@ -276,15 +334,45 @@ export function PayrollRunDetailPage() {
                   <p className="font-medium text-navy">{line.full_name}</p>
                   <p className="text-sm text-slate-500">
                     {line.designation} · {line.employee_code}
+                    {employmentById.get(line.employee_id)
+                      ? ` · ${employmentById.get(line.employee_id)}`
+                      : ""}
                     {line.bank_last4 ? ` · ****${line.bank_last4}` : ""}
                   </p>
                 </div>
                 <div className="text-right text-sm">
-                  <p>Gross {formatInr(Number(line.gross_amount))}</p>
+                  <p>T Salary {formatInr(computed.tSalary)}</p>
                   <p className="font-semibold">
-                    Net {formatInr(Number(line.net_amount))}
+                    Net{" "}
+                    {formatInr(
+                      status === "open" || status === "locked"
+                        ? computed.net
+                        : Number(line.net_amount),
+                    )}
                   </p>
                 </div>
+              </div>
+
+              <div className="mt-3 grid gap-2 sm:grid-cols-3 lg:grid-cols-4">
+                <Metric label="Tra. Exp" value={formatInr(Number(line.travel))} />
+                <Metric
+                  label="Sales Commission"
+                  value={formatInr(
+                    Number(line.sales_commission) +
+                      Number(line.collection_commission) +
+                      Number(line.delivery_commission),
+                  )}
+                />
+                <Metric label="food allowance" value={formatInr(Number(line.food))} />
+                <Metric label="LOP" value={formatInr(Number(line.lop))} />
+                <Metric label="ESI CAL. Amount" value={formatInr(computed.esiBase)} />
+                <Metric label="ESI" value={formatInr(computed.esi)} />
+                <Metric label="PF CAL. Amount" value={formatInr(computed.pfBase)} />
+                <Metric label="PF Contribution" value={formatInr(computed.pf)} />
+                <Metric label="P. Tax" value={formatInr(computed.pt)} />
+                <Metric label="Welfare" value={formatInr(computed.welfare)} />
+                <Metric label="Advance" value={formatInr(computed.advance)} />
+                <Metric label="Net Amount" value={formatInr(computed.net)} />
               </div>
 
               {status === "open" && access.can(payrollPermissions.employeesManage) ? (
@@ -360,7 +448,8 @@ export function PayrollRunDetailPage() {
                 </div>
               ) : null}
             </li>
-          ))}
+            )
+          })}
         </ul>
       </div>
 

@@ -53,7 +53,7 @@ export function PayrollEmployeesPage() {
         </p>
         <PageHeader
           title="Employees"
-          description="Basic, DA, HRA, travel and food packages. Bank and PF/ESI flags stay on the HR statutory profile."
+          description="Open an employee to see the salary-statement cubes: T Salary, PF, ESI, P. Tax, welfare, advance, and net. Temporary staff skip statutory deductions."
           action={<PayrollLinks />}
         />
       </div>
@@ -89,7 +89,7 @@ export function PayrollEmployeesPage() {
                 <div>
                   <p className="font-medium text-navy">{row.full_name}</p>
                   <p className="text-sm text-slate-500">
-                    {row.designation} · {row.employee_code}
+                    {row.designation} · {row.employee_code} · {row.employment_type}
                     {row.branch_name ? ` · ${row.branch_name}` : ""}
                   </p>
                 </div>

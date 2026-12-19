@@ -16,6 +16,31 @@ export const leaveKeys = {
   employeeMonth: (employeeId: string, from: string, to: string) =>
     ["leave", "employee-month", employeeId, from, to] as const,
   holidays: (year: number) => ["leave", "holidays", year] as const,
+  approver: (employeeId: string | null) => ["leave", "approver", employeeId] as const,
+  canReview: ["leave", "can-review"] as const,
+  reviewQueue: ["leave", "review-queue"] as const,
+}
+
+export type LeaveApprover = {
+  route: "field" | "admin"
+  name: string
+  employee_id: string | null
+  employee_code: string | null
+}
+
+export type LeaveReviewRow = {
+  id: string
+  employee_id: string
+  employee_name: string
+  employee_code: string
+  designation: string
+  from_date: string
+  to_date: string
+  days: number
+  reason: string
+  status: string
+  created_at: string
+  approver_name: string
 }
 
 export type LeaveBalance = {
@@ -95,6 +120,37 @@ export async function applyLeave(input: {
 export async function listMyLeaveApplications(): Promise<LeaveApplication[]> {
   const rows = await callRpc<LeaveApplication[] | null>("leave_list_my_applications", {})
   return rows ?? []
+}
+
+/** Leave approver name for one employee, or the signed-in employee when omitted. */
+export async function getLeaveApprover(employeeId?: string | null): Promise<LeaveApprover | null> {
+  return callRpc<LeaveApprover | null>("leave_get_employee_approver", {
+    p_employee_id: employeeId ?? null,
+  })
+}
+
+/** True when the signed-in user reviews field or office leave. */
+export async function canReviewLeave(): Promise<boolean> {
+  return Boolean(await callRpc<boolean>("leave_can_review", {}))
+}
+
+/** Pending leave the signed-in reviewer is allowed to decide. */
+export async function listLeaveReviewQueue(): Promise<LeaveReviewRow[]> {
+  const rows = await callRpc<LeaveReviewRow[] | null>("leave_list_review_queue", {})
+  return rows ?? []
+}
+
+/** Approve or reject one pending leave application. */
+export async function decideLeave(input: {
+  applicationId: string
+  decision: "approved" | "rejected"
+  note?: string
+}): Promise<LeaveApplication> {
+  return callRpc<LeaveApplication>("leave_decide", {
+    p_application_id: input.applicationId,
+    p_decision: input.decision,
+    p_note: input.note ?? "",
+  })
 }
 
 /** Holidays for a calendar year. */

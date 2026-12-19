@@ -17,6 +17,9 @@ export const payrollPermissions = {
   policyManage: "payroll.policy.manage",
 } as const
 
+export const PAYROLL_VERIFIER_ROLE = "payroll_verifier" as const
+export const PAYROLL_CASH_ACCOUNTANT_ROLE = "payroll_cash_accountant" as const
+
 export const payrollNavPermissions = [payrollPermissions.access] as const
 
 export const payrollRunStatuses = [
@@ -32,14 +35,22 @@ export const payrollRunStatuses = [
 export type PayrollRunStatus = (typeof payrollRunStatuses)[number]
 
 export const payrollRunStatusLabels: Record<PayrollRunStatus, string> = {
-  open: "Open",
+  open: "Draft",
   locked: "Locked",
-  computed: "Computed",
+  computed: "Calculated",
   hr_ok: "HR OK",
-  reviewed: "Reviewed",
+  reviewed: "Sent to admin",
   approved: "Approved",
-  disbursed: "Disbursed",
+  disbursed: "Sent",
 }
+
+/** Overview chain shown after a month is calculated. */
+export const payrollChainSteps = [
+  { key: "computed", label: "Calculated" },
+  { key: "reviewed", label: "Verified" },
+  { key: "approved", label: "Admin approved" },
+  { key: "disbursed", label: "Amount sent" },
+] as const
 
 export type StatusTone = "neutral" | "info" | "success" | "warning" | "danger"
 
@@ -91,10 +102,14 @@ export type EmployeePayLineInput = {
   pfApplicable: boolean
   esiApplicable: boolean
   ptApplicable: boolean
+  /** Temporary staff skip PF, ESI, P. Tax, and welfare. */
+  employmentType?: string | null
 }
 
 export type ComputedPayLine = {
   earnings: number
+  /** Excel T Salary: earnings before LOP. */
+  tSalary: number
   gross: number
   pfBase: number
   esiBase: number
@@ -109,6 +124,53 @@ export type ComputedPayLine = {
   net: number
 }
 
+export const DRAFT_PAYROLL_POLICY: StatutoryPolicyInput = {
+  pfEmployeeRate: 0.12,
+  pfEmployerRate: 0.12,
+  pfWageCeiling: 25000,
+  esiEmployeeRate: 0.0075,
+  esiEmployerRate: 0.0325,
+  esiWageCeiling: 21000,
+  ptAmount: 125,
+  welfareAmount: 50,
+  rounding: "nearest",
+}
+
+/** Map a stored policy row onto the compute input used by screens and tests. */
+export function statutoryPolicyFromRow(row: {
+  pf_employee_rate: number
+  pf_employer_rate: number
+  pf_wage_ceiling: number
+  esi_employee_rate: number
+  esi_employer_rate: number
+  esi_wage_ceiling: number
+  pt_amount: number
+  welfare_amount: number
+  rounding: RoundingMode
+}): StatutoryPolicyInput {
+  return {
+    pfEmployeeRate: Number(row.pf_employee_rate),
+    pfEmployerRate: Number(row.pf_employer_rate),
+    pfWageCeiling: Number(row.pf_wage_ceiling),
+    esiEmployeeRate: Number(row.esi_employee_rate),
+    esiEmployerRate: Number(row.esi_employer_rate),
+    esiWageCeiling: Number(row.esi_wage_ceiling),
+    ptAmount: Number(row.pt_amount),
+    welfareAmount: Number(row.welfare_amount),
+    rounding: row.rounding,
+  }
+}
+
+/** Current calendar month as YYYY-MM in local time. */
+export function currentPayrollYearMonth(now = new Date()) {
+  const month = String(now.getMonth() + 1).padStart(2, "0")
+  return `${now.getFullYear()}-${month}`
+}
+
+function isTemporaryEmployment(employmentType: string | null | undefined) {
+  return (employmentType ?? "").trim().toLowerCase() === "temporary"
+}
+
 /** Round INR statutory amounts the same way as app_private.payroll_round_amount. */
 export function roundPayrollAmount(value: number, mode: RoundingMode): number {
   if (mode === "up") return Math.ceil(value)
@@ -117,8 +179,12 @@ export function roundPayrollAmount(value: number, mode: RoundingMode): number {
 }
 
 /**
- * Pure v1 compute used by golden tests. Must stay aligned with
- * public.payroll_compute_run in the M10.1 migration.
+ * Salary-statement compute used by golden tests and the employee pay preview.
+ * Must stay aligned with public.payroll_compute_run.
+ *
+ * Permanent + PF: PF CAL = min(Basic + DA − LOP, ceiling), PF = 12% rounded.
+ * ESI employee: ESI CAL = Basic + DA + HRA + travel + commissions − LOP, ESI = ROUNDUP(0.75%).
+ * Temporary staff: no PF, ESI, P. Tax, or welfare.
  */
 export function computePayLine(
   line: EmployeePayLineInput,
@@ -139,13 +205,20 @@ export function computePayLine(
     line.batta +
     line.milkUnloading
 
+  const tSalary = earnings
   const gross = Math.max(earnings - line.lop, 0)
+  const temporary = isTemporaryEmployment(line.employmentType)
+  const pfAllowed = !temporary && line.pfApplicable
+  const esiAllowed = !temporary && line.esiApplicable
+  const ptAllowed = !temporary && line.ptApplicable
+  const statutoryStaff =
+    !temporary && (line.pfApplicable || line.esiApplicable || line.ptApplicable)
 
   let pfBase = 0
   let pf = 0
   let pfEmployer = 0
-  if (line.pfApplicable) {
-    pfBase = Math.min(gross, policy.pfWageCeiling)
+  if (pfAllowed) {
+    pfBase = Math.min(Math.max(line.basic + line.da - line.lop, 0), policy.pfWageCeiling)
     pf = roundPayrollAmount(pfBase * policy.pfEmployeeRate, policy.rounding)
     pfEmployer = roundPayrollAmount(pfBase * policy.pfEmployerRate, policy.rounding)
   }
@@ -153,23 +226,33 @@ export function computePayLine(
   let esiBase = 0
   let esi = 0
   let esiEmployer = 0
-  if (line.esiApplicable && gross <= policy.esiWageCeiling) {
-    esiBase = gross
-    esi = roundPayrollAmount(esiBase * policy.esiEmployeeRate, policy.rounding)
-    esiEmployer = roundPayrollAmount(
-      esiBase * policy.esiEmployerRate,
-      policy.rounding,
+  if (esiAllowed) {
+    esiBase = Math.max(
+      line.basic +
+        line.da +
+        line.hra +
+        line.travel +
+        line.salesCommission +
+        (line.collectionCommission ?? 0) +
+        (line.deliveryCommission ?? 0) -
+        line.lop,
+      0,
     )
+    // Workbook uses ROUNDUP for ESI, not nearest rupee.
+    esi = Math.ceil(esiBase * policy.esiEmployeeRate)
+    esiEmployer = Math.ceil(esiBase * policy.esiEmployerRate)
   }
 
-  const pt = line.ptApplicable ? policy.ptAmount : 0
-  const welfare = policy.welfareAmount
+  const ptAmount = policy.ptAmount > 0 ? policy.ptAmount : 125
+  const pt = ptAllowed ? ptAmount : 0
+  const welfare = statutoryStaff ? policy.welfareAmount : 0
   const advance = Math.min(line.advanceRequest, line.advanceOutstanding)
   const deductions = pf + esi + pt + welfare + advance + line.otherDeduction
   const net = gross - deductions
 
   return {
     earnings,
+    tSalary,
     gross,
     pfBase,
     esiBase,

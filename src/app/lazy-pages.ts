@@ -580,6 +580,11 @@ export const PayrollHomePage = lazy(() =>
     default: m.PayrollHomePage,
   })),
 )
+export const PayrollApprovalPage = lazy(() =>
+  import("@/features/payroll/PayrollApprovalPage").then((m) => ({
+    default: m.PayrollApprovalPage,
+  })),
+)
 export const PayrollRunsPage = lazy(() =>
   import("@/features/payroll/PayrollRunsPage").then((m) => ({
     default: m.PayrollRunsPage,
@@ -654,6 +659,11 @@ export const HolidayCalendarPage = lazy(() =>
 export const StaffCalendarPage = lazy(() =>
   import("@/features/alm/StaffCalendarPage").then((m) => ({
     default: m.StaffCalendarPage,
+  })),
+)
+export const MyProfilePage = lazy(() =>
+  import("@/features/alm/MyProfilePage").then((m) => ({
+    default: m.MyProfilePage,
   })),
 )
 export const AttendanceCorrectionsPage = lazy(() =>

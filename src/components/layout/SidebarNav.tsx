@@ -16,7 +16,6 @@ import {
 } from "lucide-react"
 import { cn } from "cn"
 import { navigationGroups, navigationItems } from "@/app/navigation"
-import { SidebarEmployeeProfile } from "@/components/layout/SidebarEmployeeProfile"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import {
   canSeeNavigationItem,
@@ -25,20 +24,6 @@ import {
 import { useAccess } from "@/lib/access/use-access"
 import { preloadNavRoute, preloadNavRoutesIdle } from "@/lib/routing/preload-nav"
 import type { NavGroup } from "@/types/navigation"
-
-/** True when the menu search should keep the ALM profile card visible. */
-function matchesSidebarProfileSearch(needle: string): boolean {
-  if (!needle) return true
-  return (
-    "profile".includes(needle) ||
-    "attendance".includes(needle) ||
-    "leave".includes(needle) ||
-    "balance".includes(needle) ||
-    needle.includes("profile") ||
-    needle.includes("attendance") ||
-    needle.includes("leave")
-  )
-}
 
 /** One icon per section so the collapsed rail stays short enough to scan. */
 const groupIcons: Record<NavGroup, LucideIcon> = {
@@ -238,16 +223,8 @@ export function SidebarNav({
                     {items.map((item) => {
                       const Icon = item.icon
                       const active = isNavigationPathActive(item.to, pathname, item.end)
-                      // Profile card belongs immediately above Leave & Applications for all employees.
-                      const showProfileBefore =
-                        group === "ALM" &&
-                        item.to === "/alm/leave" &&
-                        matchesSidebarProfileSearch(needle)
                       return (
                         <div key={item.to} className="contents">
-                          {showProfileBefore ? (
-                            <SidebarEmployeeProfile onNavigate={onNavigate} />
-                          ) : null}
                           <NavLink
                             ref={active ? activeRef : undefined}
                             to={item.to}
@@ -272,12 +249,6 @@ export function SidebarNav({
                         </div>
                       )
                     })}
-                    {/* When Leave is hidden (approvals-only roles), still show the card at the end of ALM. */}
-                    {group === "ALM" &&
-                    matchesSidebarProfileSearch(needle) &&
-                    !items.some((item) => item.to === "/alm/leave") ? (
-                      <SidebarEmployeeProfile onNavigate={onNavigate} />
-                    ) : null}
                   </div>
                 </div>
               </div>

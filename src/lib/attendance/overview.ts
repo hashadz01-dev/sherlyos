@@ -361,7 +361,11 @@ export function buildTrendSeries(
 ): AlmTrendPoint[] {
   return dateKeys.map((date) => {
     const day = rangeRows.filter((row) => row.work_date === date)
-    const present = day.length
+    // Match overview KPIs: Present is mapped staff, not unmapped device IDs.
+    const mappedPresent = new Set(
+      day.map((row) => row.employee_id).filter((id): id is string => Boolean(id)),
+    )
+    const present = mappedPresent.size > 0 ? mappedPresent.size : day.length
     const incomplete = day.filter((row) => row.punch_count === 1).length
     const attendanceExpected = isAttendanceExpectedDay(date, holidays)
     // On non-work days keep present/incomplete if anyone punched, but never

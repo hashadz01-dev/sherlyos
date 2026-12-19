@@ -222,4 +222,28 @@ describe("ALM overview aggregations", () => {
     expect(monday?.absent).toBe(46)
     expect(monday?.attendanceExpected).toBe(true)
   })
+
+  it("counts mapped staff as present so unmapped device IDs do not hide No punch", () => {
+    const series = buildTrendSeries(
+      ["2026-12-19"],
+      [
+        punch({
+          device_user_id: "1",
+          employee_id: "a",
+          work_date: "2026-12-19",
+          punch_count: 1,
+        }),
+        punch({
+          device_user_id: "99",
+          employee_id: null,
+          work_date: "2026-12-19",
+          punch_count: 1,
+        }),
+      ],
+      47,
+      [],
+    )
+    expect(series[0]?.present).toBe(1)
+    expect(series[0]?.absent).toBe(46)
+  })
 })

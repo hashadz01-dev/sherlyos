@@ -3,6 +3,10 @@
  * auth linkage uniqueness, designation normalize, import preview.
  */
 import { describe, expect, it } from "vitest"
+import employeesPage from "../../src/features/administration/employees/EmployeesPage.tsx?raw"
+import employeeProfile from "../../src/features/administration/employees/EmployeeProfilePage.tsx?raw"
+import deleteMigration from "../../supabase/migrations/20261219181000_delete_inactive_employee.sql?raw"
+import deleteFix from "../../supabase/migrations/20261219182000_fix_delete_inactive_employee.sql?raw"
 import {
   buildEmployeeImportPreview,
   previewRowsToBatchPayload,
@@ -212,5 +216,17 @@ describe("import preview", () => {
     const preview = buildEmployeeImportPreview("staff.xlsx", blankCode, ["EMP-0003"])
     expect(preview.rows[0]?.proposed_employee_code).toBe("EMP-0004")
     expect(preview.rows[0]?.importAction).toBe("create")
+  })
+})
+
+describe("inactive employee delete", () => {
+  it("offers Delete only for inactive profiles", () => {
+    expect(deleteMigration).toContain("status <> 'inactive'")
+    expect(deleteFix).not.toContain("delete from public.attendance_daily_summary")
+    expect(deleteFix).not.toContain("delete from public.attendance_device_user_daily")
+    expect(employeesPage).toContain("Delete")
+    expect(employeesPage).toContain('row.status !== "active"')
+    expect(employeeProfile).toContain("Delete")
+    expect(employeeProfile).toContain('employee.status !== "active"')
   })
 })

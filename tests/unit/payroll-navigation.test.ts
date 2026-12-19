@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { navigationGroups, navigationItems } from "@/app/navigation"
-import { PAYROLL_GROUP, payrollPermissions } from "@/lib/payroll/rules"
+import { PAYROLL_GROUP } from "@/lib/payroll/rules"
 
 describe("Payroll navigation", () => {
   it("registers the Payroll group after Purchasing & Cost", () => {
@@ -13,19 +13,10 @@ describe("Payroll navigation", () => {
   it("exposes core payroll routes under the Payroll group", () => {
     const payrollItems = navigationItems.filter((item) => item.group === PAYROLL_GROUP)
     expect(payrollItems.map((item) => item.to).sort()).toEqual(
-      [
-        "/payroll",
-        "/payroll/audit",
-        "/payroll/employees",
-        "/payroll/queries",
-        "/payroll/runs",
-      ].sort(),
+      ["/payroll", "/payroll/approval", "/payroll/employees"].sort(),
     )
     expect(payrollItems.every((item) => item.anyPermissions || item.permission)).toBe(
       true,
     )
-    expect(
-      payrollItems.some((item) => item.permission === payrollPermissions.audit),
-    ).toBe(true)
   })
 })

@@ -6,6 +6,7 @@ import monthPage from "../../src/features/commission-batta/CommissionBattaPage.t
 import withoutBatta from "../../supabase/migrations/20261217200000_commission_without_batta.sql?raw"
 import detailNegative from "../../supabase/migrations/20261217210000_commission_detail_and_negative.sql?raw"
 import popupLinks from "../../supabase/migrations/20261217220000_commission_popup_links.sql?raw"
+import autoPayroll from "../../supabase/migrations/20261219174000_commission_auto_payroll.sql?raw"
 import {
   formatCommissionEntryType,
   formatCommissionMonth,
@@ -62,6 +63,9 @@ describe("Commission and batta migration", () => {
     expect(autoSync).toContain("perform app_private.commission_batta_sync_month(p_year_month)")
     expect(otAlias).toContain("exempt_dispatch")
     expect(monthPage).not.toContain("Recalculate")
+    expect(monthPage).not.toContain("Apply to payroll")
+    expect(autoPayroll).toContain("commission_batta_write_payroll")
+    expect(autoPayroll).toContain("perform app_private.commission_batta_write_payroll(p_year_month)")
   })
 
   it("keeps a constant audit table and leaves batta off the month screen", () => {

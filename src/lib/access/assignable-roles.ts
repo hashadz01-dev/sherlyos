@@ -6,6 +6,7 @@
 export const HIDDEN_ASSIGNABLE_ROLE_CODES = new Set([
   "damage_verifier",
   "statutory_verifier",
+  "leave_field_approver",
 ])
 
 /** Drop hidden catalog roles before they reach a role picker. */

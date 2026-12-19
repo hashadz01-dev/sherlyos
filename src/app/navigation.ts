@@ -36,7 +36,6 @@ import {
   Fingerprint,
   Ticket,
   Landmark,
-  FileSearch,
 } from "lucide-react"
 import {
   creditAdjustmentNavPermissions,
@@ -60,7 +59,6 @@ import {
 import {
   PAYROLL_GROUP,
   payrollNavPermissions,
-  payrollPermissions,
 } from "@/lib/payroll/rules"
 import {
   COMMISSION_BATTA_GROUP,
@@ -111,6 +109,15 @@ export const navigationItems: AppNavItem[] = [
     permission: "attendance.read",
     // Covered by ALM Overview KPIs, recent punches, and Register actions — keep the route.
     hideInSidebar: true,
+  },
+  {
+    to: "/alm/profile",
+    label: "Profile",
+    title: "Profile",
+    description: "Your punch-in record, leave balance, and attendance calendar.",
+    group: "ALM",
+    icon: UserRound,
+    anyPermissions: ["leave.read", "leave.apply", "leave.approve", "attendance.read"],
   },
   {
     to: "/alm/leave",
@@ -556,22 +563,21 @@ export const navigationItems: AppNavItem[] = [
     label: "Overview",
     title: "Payroll",
     description:
-      "Owner oversight for pay packages, monthly runs, statements, queries, and audit.",
+      "Owner oversight for pay packages and employee salary statements.",
     group: PAYROLL_GROUP,
     icon: Landmark,
     end: true,
     anyPermissions: [...payrollNavPermissions],
   },
   {
-    // Off the sidebar — Overview / Pay packages stay; routes remain for deep links.
-    to: "/payroll/runs",
-    label: "Runs",
-    title: "Payroll runs",
-    description: "Monthly payroll run queue and control chain.",
+    to: "/payroll/approval",
+    label: "Payroll approval",
+    title: "Payroll approval",
+    description:
+      "Review payrolls sent for Admin approval.",
     group: PAYROLL_GROUP,
-    icon: Banknote,
+    icon: ClipboardCheck,
     anyPermissions: [...payrollNavPermissions],
-    hideInSidebar: true,
   },
   {
     to: "/payroll/employees",
@@ -581,26 +587,6 @@ export const navigationItems: AppNavItem[] = [
     group: PAYROLL_GROUP,
     icon: Users,
     anyPermissions: [...payrollNavPermissions],
-  },
-  {
-    to: "/payroll/queries",
-    label: "Queries",
-    title: "Payroll queries",
-    description: "Exception flags raised during payroll compute.",
-    group: PAYROLL_GROUP,
-    icon: FileSearch,
-    anyPermissions: [...payrollNavPermissions],
-    hideInSidebar: true,
-  },
-  {
-    to: "/payroll/audit",
-    label: "Audit",
-    title: "Payroll audit",
-    description: "Who locked, computed, reviewed, approved, or disbursed each run.",
-    group: PAYROLL_GROUP,
-    icon: ScrollText,
-    permission: payrollPermissions.audit,
-    hideInSidebar: true,
   },
   {
     to: "/commission-batta",
@@ -727,7 +713,14 @@ export const navigationGroups: NavGroup[] = [
 // /payroll/employees/:id and /payroll/runs/:id are covered by prefix matching.
 
 /** Routes that exist but are not sidebar entries. */
-const EXTRA_APP_PREFIXES = ["/branches", "/purchasing/recurring"]
+const EXTRA_APP_PREFIXES = [
+  "/branches",
+  "/purchasing/recurring",
+  // Payroll run / query / audit screens stay reachable by URL after the tabs were removed.
+  "/payroll/runs",
+  "/payroll/queries",
+  "/payroll/audit",
+]
 
 const knownAppPrefixes = [
   ...new Set(

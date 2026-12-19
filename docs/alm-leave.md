@@ -3,20 +3,27 @@
 ## Casual leave
 
 - Every active employee is seeded with **12** casual leave days for the current IST year (`leave_balances`).
-- Until the approval chain ships, the UI always shows **entitled/entitled** (for example `12/12`). Pending applications do not reduce the chip.
+- The UI shows **remaining/entitled** (for example `12/12`, then `11/12` after one approved day). Pending applications do not reduce the chip.
+- **Driver**, **Helper**, **Sales Executive**, and **Store Keeper** leave is approved by **Rani Maijo**. Every other designation is approved by the **Admin** role.
+- Employee profile and own Profile show **Leave approver** as that person’s name, or Admin.
 
 ## Leave & Applications (combined module)
 
-- Path: `/alm/leave` — tabs for **Leave approvals** (Admin) and **Apply leave**.
-- Permissions: `leave.apply` and/or `leave.approve` (`RequireAnyPermission`).
+- Path: `/alm/leave` — tabs for **Leave approvals** and **Apply leave**.
+- Admin reviews office leave. Rani Maijo reviews Driver, Helper, Sales Executive, and Store Keeper leave.
+- Permissions: `leave.apply` and/or reviewer access (`RequireAnyPermission` plus `leave_can_review`).
 - Legacy `/alm/leave-approvals` redirects to `/alm/leave?tab=approvals`.
-- Applications are stored as `pending`. Approve/reject UI is not built yet.
+- Approve writes used days. Reject leaves the balance unchanged. A person cannot review their own leave.
 
-## Sidebar profile card
+## Profile
 
-- Shown in the ALM sidebar immediately above **Leave & Applications** for every login that can open ALM leave/attendance.
-- Loads own data via `alm_get_my_sidebar_profile` (today In/Out, casual leave balance, pending applications, shift).
-- Unlinked logins still showcase the sign-in name and role. Punch and leave figures appear after Admin links the login to an HR employee.
+- Sidebar item **Profile** (`/alm/profile`) sits in ALM above **Leave & Applications**. The menu shows the word Profile, not the employee’s personal name.
+- The page uses the same banner and card layout as the HR employee profile, and loads own data via `alm_get_my_profile`: photo, contact/work details, shift, today’s In/Out, casual leave, month punch-in calendar, and punch-in record. Today’s punch box and the attendance calendar sit at the top of the page, under the profile banner. Statutory, bank, and salary stay on the admin employee page.
+- **Punch-in device** at the top of Profile matches ALM Overview. The same RPC returns active devices and, when a serial is chosen, filters today’s punch, the month calendar, and the punch-in record.
+- Own profile details sit in one **Profile** card (contact, personal, work, shift, and address). Shift hours appear there as **8:30 AM – 5:30 PM** unless HR recorded a different shift. The Employment, Shift & schedule, and Address cards are not shown. Date of exit, Work location, and Notes stay off this page.
+- **Edit profile** on the banner lets the signed-in employee update name, phone, email, date of birth, gender, emergency contact, and address via `alm_update_my_profile`. Designation, department, shift, and leave stay HR-controlled.
+- Unlinked logins still showcase the sign-in name. Punch and leave figures appear after Admin links the login to an HR employee.
+- Owner designation is leave-only: punch tiles and the punch-in table stay hidden.
 
 ## Owner designation
 

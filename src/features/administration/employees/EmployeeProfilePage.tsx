@@ -2,9 +2,10 @@
  * M8.3 employee profile — banner + dense card grid (single page).
  */
 import { useMemo, useState, type ReactNode } from "react"
-import { Link, useParams } from "react-router"
+import { Link, useNavigate, useParams } from "react-router"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ArrowLeft, Pencil } from "lucide-react"
+import { AppModal } from "@/components/shared/AppModal"
 import { EmptyState } from "@/components/shared/EmptyState"
 import { LoadingBlock } from "@/components/shared/LoadingState"
 import { Button } from "@/components/ui/button"
@@ -15,6 +16,7 @@ import { useAccess } from "@/lib/access/use-access"
 import {
   employeeKeys,
   getEmployeeProfile,
+  deleteHrEmployee,
   getEmployeeStatutory,
   resolveEmployeePhotoUrl,
   setHrEmployeeActive,
@@ -35,7 +37,7 @@ import {
   shiftDurationMinutes,
 } from "@/lib/employees/rules"
 import { formatInr } from "@/lib/invoices/rules"
-import { getLeaveBalance, leaveKeys } from "@/lib/leave/api"
+import { getLeaveApprover, getLeaveBalance, leaveKeys } from "@/lib/leave/api"
 import { LEAVE_READ, formatLeaveBalance, leaveIstYear } from "@/lib/leave/rules"
 import { notify } from "@/lib/utilities/notify"
 
@@ -117,6 +119,7 @@ function formatDateLabel(raw: string | null | undefined): string | null {
 
 export function EmployeeProfilePage() {
   const { employeeId = "" } = useParams<{ employeeId: string }>()
+  const navigate = useNavigate()
   const access = useAccess()
   const { session } = useAuth()
   const queryClient = useQueryClient()
@@ -127,6 +130,7 @@ export function EmployeeProfilePage() {
   const leaveYear = leaveIstYear()
 
   const [statForm, setStatForm] = useState<Partial<EmployeeStatutory> | null>(null)
+  const [deleteOpen, setDeleteOpen] = useState(false)
 
   const profile = useQuery({
     queryKey: employeeKeys.detail(employeeId),
@@ -150,10 +154,14 @@ export function EmployeeProfilePage() {
     enabled: Boolean(profile.data?.employee),
   })
 
-  // Casual leave chip stays entitled/entitled until approvals mutate used
   const leaveBalance = useQuery({
     queryKey: leaveKeys.balance(employeeId || null, leaveYear),
     queryFn: () => getLeaveBalance({ employeeId, year: leaveYear }),
+    enabled: Boolean(employeeId) && canReadLeave,
+  })
+  const leaveApprover = useQuery({
+    queryKey: leaveKeys.approver(employeeId || null),
+    queryFn: () => getLeaveApprover(employeeId),
     enabled: Boolean(employeeId) && canReadLeave,
   })
 
@@ -164,7 +172,7 @@ export function EmployeeProfilePage() {
   }, [profile.data?.shift])
 
   const casualLeaveLabel = canReadLeave
-    ? formatLeaveBalance(leaveBalance.data?.entitled)
+    ? formatLeaveBalance(leaveBalance.data?.entitled, leaveBalance.data?.used)
     : null
 
   const toggleActive = useMutation({
@@ -173,6 +181,16 @@ export function EmployeeProfilePage() {
       await queryClient.invalidateQueries({ queryKey: employeeKeys.detail(employeeId) })
       await queryClient.invalidateQueries({ queryKey: employeeKeys.all })
       notify.success("Status updated")
+    },
+    onError: (error: Error) => notify.error(error.message),
+  })
+
+  const removeEmployee = useMutation({
+    mutationFn: () => deleteHrEmployee(employeeId),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: employeeKeys.all })
+      notify.success("Employee deleted")
+      navigate("/employees")
     },
     onError: (error: Error) => notify.error(error.message),
   })
@@ -367,6 +385,17 @@ export function EmployeeProfilePage() {
                   >
                     {employee.status === "active" ? "Deactivate" : "Activate"}
                   </Button>
+                  {employee.status !== "active" ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="text-red-600 hover:bg-red-50 hover:text-red-700"
+                      onClick={() => setDeleteOpen(true)}
+                    >
+                      Delete
+                    </Button>
+                  ) : null}
                   <Button asChild size="sm">
                     <Link to={`/employees/${employee.id}/edit`}>
                       <Pencil className="size-3.5" />
@@ -437,6 +466,10 @@ export function EmployeeProfilePage() {
                   ? "…"
                   : casualLeaveLabel
               }
+            />
+            <Field
+              label="Leave approver"
+              value={leaveApprover.isLoading ? "…" : leaveApprover.data?.name}
             />
             {/* Marked only from Edit profile; profile is read-only Yes / No. */}
             <Field
@@ -732,6 +765,35 @@ export function EmployeeProfilePage() {
           )}
         </ProfileCard>
       ) : null}
+
+      <AppModal
+        open={deleteOpen}
+        onOpenChange={(open) => {
+          if (!removeEmployee.isPending) setDeleteOpen(open)
+        }}
+        title={`Delete ${employee.full_name}?`}
+        description="This permanently removes the inactive employee profile."
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={removeEmployee.isPending}
+              onClick={() => setDeleteOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={removeEmployee.isPending}
+              onClick={() => removeEmployee.mutate()}
+            >
+              {removeEmployee.isPending ? "Deleting…" : "Delete"}
+            </Button>
+          </>
+        }
+      />
     </section>
   )
 }

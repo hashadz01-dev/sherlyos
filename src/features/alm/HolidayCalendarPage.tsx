@@ -5,6 +5,7 @@
 import { useMemo, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { CalendarDays, ChevronLeft, ChevronRight, Pencil, Trash2 } from "lucide-react"
+import { AppModal } from "@/components/shared/AppModal"
 import { EmptyState } from "@/components/shared/EmptyState"
 import { LoadingBlock } from "@/components/shared/LoadingState"
 import { PageHeader } from "@/components/shared/PageHeader"
@@ -51,6 +52,8 @@ export function HolidayCalendarPage() {
   const [officeWorking, setOfficeWorking] = useState(false)
   const [notes, setNotes] = useState("")
   const [formOpen, setFormOpen] = useState(false)
+  /** Holiday waiting for the centered delete confirm; null when the dialog is closed. */
+  const [deleteTarget, setDeleteTarget] = useState<Holiday | null>(null)
 
   const yearOptions = useMemo(
     () => [leaveIstYear() - 1, leaveIstYear(), leaveIstYear() + 1, leaveIstYear() + 2],
@@ -125,6 +128,7 @@ export function HolidayCalendarPage() {
     mutationFn: (id: string) => deleteHoliday(id),
     onSuccess: async () => {
       notify.success("Holiday removed")
+      setDeleteTarget(null)
       setFormOpen(false)
       resetForm()
       await queryClient.invalidateQueries({ queryKey: leaveKeys.all })
@@ -422,11 +426,7 @@ export function HolidayCalendarPage() {
                       variant="ghost"
                       aria-label={`Delete ${row.name}`}
                       disabled={remove.isPending}
-                      onClick={() => {
-                        if (window.confirm(`Remove “${row.name}”?`)) {
-                          remove.mutate(row.id)
-                        }
-                      }}
+                      onClick={() => setDeleteTarget(row)}
                     >
                       <Trash2 className="size-4 text-rose-600" />
                     </Button>
@@ -437,6 +437,38 @@ export function HolidayCalendarPage() {
           </ul>
         )}
       </div>
+
+      <AppModal
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => {
+          // Keep the dialog up while the delete RPC is in flight so a second click cannot race.
+          if (!open && !remove.isPending) setDeleteTarget(null)
+        }}
+        title={deleteTarget ? `Remove “${deleteTarget.name}”?` : "Remove holiday?"}
+        description="This holiday will be taken off the calendar."
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={remove.isPending}
+              onClick={() => setDeleteTarget(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={remove.isPending || !deleteTarget}
+              onClick={() => {
+                if (deleteTarget) remove.mutate(deleteTarget.id)
+              }}
+            >
+              {remove.isPending ? "Removing…" : "Remove"}
+            </Button>
+          </>
+        }
+      />
     </section>
   )
 }

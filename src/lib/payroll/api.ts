@@ -18,6 +18,7 @@ function client() {
 export const payrollKeys = {
   all: ["payroll"] as const,
   home: ["payroll", "home"] as const,
+  monthChain: (yearMonth: string) => ["payroll", "month-chain", yearMonth] as const,
   components: ["payroll", "components"] as const,
   policies: ["payroll", "policies"] as const,
   periods: ["payroll", "periods"] as const,
@@ -28,6 +29,8 @@ export const payrollKeys = {
   payPackages: ["payroll", "pay-packages"] as const,
   employeePay: (employeeId: string) =>
     ["payroll", "employee-pay", employeeId] as const,
+  employeeMonth: (employeeId: string, yearMonth: string) =>
+    ["payroll", "employee-month", employeeId, yearMonth] as const,
   advances: (employeeId?: string) =>
     ["payroll", "advances", employeeId ?? "all"] as const,
   queries: (status: string) => ["payroll", "queries", status] as const,
@@ -57,6 +60,8 @@ export type PayrollRun = {
   created_at: string
   year_month?: string
   branch_name?: string | null
+  verifier_user_id?: string | null
+  cash_accountant_user_id?: string | null
 }
 
 export type PayrollRunLine = {
@@ -158,9 +163,15 @@ export type PayrollStatutoryPolicy = {
   label: string
   status: "draft" | "active" | "retired"
   effective_from: string
+  pf_employee_rate: number
+  pf_employer_rate: number
   pf_wage_ceiling: number
+  esi_employee_rate: number
+  esi_employer_rate: number
   esi_wage_ceiling: number
+  pt_amount: number
   welfare_amount: number
+  rounding: "nearest" | "up" | "down"
   source_note: string | null
 }
 
@@ -213,7 +224,7 @@ export async function listPayrollRuns() {
       supabase
         .from("payroll_runs")
         .select(
-          "id, period_id, branch_id, status, run_hash, disbursed_reference, employee_count, gross_total, deduction_total, net_total, version, created_at, payroll_periods(year_month), branches(name)",
+          "id, period_id, branch_id, status, run_hash, disbursed_reference, employee_count, gross_total, deduction_total, net_total, version, created_at, verifier_user_id, cash_accountant_user_id, payroll_periods(year_month), branches(name)",
         )
         .order("created_at", { ascending: false })
         .range(from, to),
@@ -236,6 +247,8 @@ export async function listPayrollRuns() {
         created_at: row.created_at as string,
         year_month: period?.year_month,
         branch_name: branch?.name ?? null,
+        verifier_user_id: (row.verifier_user_id as string | null) ?? null,
+        cash_accountant_user_id: (row.cash_accountant_user_id as string | null) ?? null,
       } satisfies PayrollRun
     })
   } catch (error) {
@@ -370,7 +383,7 @@ export async function listPayrollQueries(status: PayrollQueryStatus | "all") {
 export async function listPayrollPolicies() {
   return loadTable<PayrollStatutoryPolicy>(
     "payroll_statutory_policies",
-    "id, code, label, status, effective_from, pf_wage_ceiling, esi_wage_ceiling, welfare_amount, source_note",
+    "id, code, label, status, effective_from, pf_employee_rate, pf_employer_rate, pf_wage_ceiling, esi_employee_rate, esi_employer_rate, esi_wage_ceiling, pt_amount, welfare_amount, rounding, source_note",
     "effective_from",
   )
 }
@@ -443,6 +456,64 @@ export function activatePayrollPolicy(policyId: string) {
   })
 }
 
+export type PayrollEmployeeMonthAmounts = {
+  run_id: string
+  run_status: PayrollRunStatus
+  year_month: string
+  line_id?: string
+  sales_commission?: number
+  collection_commission?: number
+  delivery_commission?: number
+  cleaning?: number
+  overtime?: number
+  batta?: number
+  milk_unloading?: number
+  lop?: number
+  travel?: number
+  food?: number
+}
+
+export async function getEmployeeMonthAmounts(employeeId: string, yearMonth: string) {
+  try {
+    return await callRpc<PayrollEmployeeMonthAmounts | null>(
+      "payroll_get_employee_month_amounts",
+      {
+        p_employee_id: employeeId,
+        p_year_month: yearMonth,
+      },
+    )
+  } catch (error) {
+    if (isMissingDatabaseObject(error)) return null
+    throw error
+  }
+}
+
+export function saveEmployeeMonthAmounts(input: {
+  employeeId: string
+  yearMonth: string
+  salesCommission: number
+  lop: number
+  cleaning: number
+  overtime: number
+  batta: number
+  milkUnloading: number
+  travel?: number
+  food?: number
+}) {
+  return callRpc<PayrollEmployeeMonthAmounts>("payroll_save_employee_month_amounts", {
+    p_employee_id: input.employeeId,
+    p_year_month: input.yearMonth,
+    p_sales_commission: input.salesCommission,
+    p_lop: input.lop,
+    p_cleaning: input.cleaning,
+    p_overtime: input.overtime,
+    p_batta: input.batta,
+    p_milk_unloading: input.milkUnloading,
+    p_travel: input.travel ?? null,
+    p_food: input.food ?? null,
+  })
+}
+
 export function ensurePayrollPeriod(yearMonth: string) {
   return callRpc<PayrollPeriod>("payroll_ensure_period", {
     p_year_month: yearMonth,
@@ -488,6 +559,85 @@ export function updatePayrollRunLine(input: {
   })
 }
 
+export type PayrollAccountantOption = {
+  id: string
+  full_name: string
+  designation?: string
+}
+
+export type PayrollMonthChain = {
+  year_month: string
+  run: {
+    id: string
+    status: PayrollRunStatus
+    employee_count: number
+    gross_total: number
+    deduction_total: number
+    net_total: number
+    disbursed_reference: string | null
+    verifier_user_id: string | null
+    cash_accountant_user_id: string | null
+    verifier_name: string | null
+    cash_accountant_name: string | null
+  } | null
+  lines: Array<{
+    id: string
+    employee_id: string
+    full_name: string
+    employee_code: string
+    designation: string
+    gross_amount: number
+    deduction_amount: number
+    net_amount: number
+  }>
+  verifier_candidates: PayrollAccountantOption[]
+  cash_candidates: PayrollAccountantOption[]
+}
+
+export async function fetchPayrollMonthChain(yearMonth: string) {
+  try {
+    return await callRpc<PayrollMonthChain>("payroll_month_chain", {
+      p_year_month: yearMonth,
+    })
+  } catch (error) {
+    if (isMissingDatabaseObject(error)) {
+      return {
+        year_month: yearMonth,
+        run: null,
+        lines: [],
+        verifier_candidates: [],
+        cash_candidates: [],
+      } satisfies PayrollMonthChain
+    }
+    throw error
+  }
+}
+
+export function assignPayrollMonthAccountants(input: {
+  yearMonth: string
+  verifierUserId: string | null
+  cashAccountantUserId: string | null
+}) {
+  return callRpc<PayrollMonthChain>("payroll_assign_month_accountants", {
+    p_year_month: input.yearMonth,
+    p_verifier_user_id: input.verifierUserId,
+    p_cash_accountant_user_id: input.cashAccountantUserId,
+  })
+}
+
+export function calculatePayrollMonth(yearMonth: string) {
+  return callRpc<PayrollMonthChain>("payroll_calculate_month", {
+    p_year_month: yearMonth,
+  })
+}
+
+export function syncPayrollCommissionMonth(yearMonth: string) {
+  return callRpc<{ year_month: string; updated_lines: number }>(
+    "payroll_sync_commission_month",
+    { p_year_month: yearMonth },
+  )
+}
+
 export function lockPayrollRun(runId: string) {
   return callRpc<PayrollRun>("payroll_lock_run", { p_run_id: runId })
 }
@@ -498,13 +648,15 @@ export function computePayrollRun(runId: string) {
 
 export function transitionPayrollRun(
   runId: string,
-  action: "hr_ok" | "review" | "approve" | "disburse",
+  action: "hr_ok" | "verify" | "review" | "approve" | "reject" | "disburse",
   disbursedReference?: string,
+  note?: string,
 ) {
   return callRpc<PayrollRun>("payroll_transition_run", {
     p_run_id: runId,
     p_action: action,
     p_disbursed_reference: disbursedReference ?? null,
+    p_note: note ?? null,
   })
 }
 

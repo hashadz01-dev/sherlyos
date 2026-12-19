@@ -5,7 +5,7 @@
  */
 import { useEffect, useMemo, useState } from "react"
 import { Link, useNavigate, useSearchParams } from "react-router"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useQuery } from "@tanstack/react-query"
 import { Search, Users } from "lucide-react"
 import { AppModal } from "@/components/shared/AppModal"
 import { EmptyState } from "@/components/shared/EmptyState"
@@ -16,7 +16,6 @@ import { StaffAvatar } from "@/features/alm/StaffAvatar"
 import { inputClass, tableShellClass, thClass } from "@/features/purchasing/components/styles"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import {
-  applyCommissionPayroll,
   commissionBattaKeys,
   getCommissionMonth,
   listCommissionEmployees,
@@ -25,7 +24,6 @@ import {
 import { formatCommissionEntryType, formatCommissionMonth, istYearMonth } from "@/lib/commission-batta/rules"
 import { formatInr } from "@/lib/invoices/rules"
 import { matchesSearch } from "@/lib/masters/filters"
-import { notify } from "@/lib/utilities/notify"
 import { cn } from "cn"
 
 /** Popup records stay ten at a time. */
@@ -34,7 +32,6 @@ const POPUP_PAGE_SIZE = 10
 export function CommissionBattaPage() {
   useDocumentTitle("Commission & Batta")
   const navigate = useNavigate()
-  const queryClient = useQueryClient()
   const [searchParams, setSearchParams] = useSearchParams()
   const empParam = searchParams.get("emp")
   const [yearMonth, setYearMonth] = useState(istYearMonth)
@@ -77,7 +74,6 @@ export function CommissionBattaPage() {
     setSearchParams({ emp: selectedId }, { replace: true })
   }, [selectedId, empParam, setSearchParams])
 
-  const canManage = month.data?.can_manage === true
   const totals = month.data?.totals
   const payableTotal = useMemo(() => {
     if (!totals) return 0
@@ -108,19 +104,6 @@ export function CommissionBattaPage() {
   useEffect(() => {
     if (popupPage > popupPageCount) setPopupPage(popupPageCount)
   }, [popupPage, popupPageCount])
-
-  async function refreshMonth() {
-    await queryClient.invalidateQueries({ queryKey: commissionBattaKeys.all })
-  }
-
-  const apply = useMutation({
-    mutationFn: () => applyCommissionPayroll(yearMonth),
-    onSuccess: async (result) => {
-      notify.success(`Applied commission to ${result.updated_lines} payroll lines.`)
-      await refreshMonth()
-    },
-    onError: (error: Error) => notify.error(error.message),
-  })
 
   function selectEmployee(id: string) {
     setPopupHead(null)
@@ -165,16 +148,6 @@ export function CommissionBattaPage() {
             aria-label="Month"
           />
         </label>
-        {canManage ? (
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => apply.mutate()}
-            disabled={apply.isPending}
-          >
-            {apply.isPending ? "Applying…" : "Apply to payroll"}
-          </Button>
-        ) : null}
       </div>
 
       {month.isLoading ? (

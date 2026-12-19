@@ -249,15 +249,20 @@ export async function listDeviceUserMappings(): Promise<DeviceUserMapping[]> {
 export async function listDeviceUserDailyForDate(
   workDate: string,
 ): Promise<DeviceUserDaily[]> {
-  const { data, error } = await requireClient()
-    .from("attendance_device_user_daily")
-    .select(
-      "device_serial, device_user_id, work_date, punch_count, first_punch_at, last_punch_at, employee_id",
-    )
-    .eq("work_date", workDate)
-    .order("last_punch_at", { ascending: false })
-  if (error) throw new Error(error.message)
-  return (data ?? []) as DeviceUserDaily[]
+  const client = requireClient()
+  // Page past PostgREST's 1000-row cap if a day ever has more device-user rows.
+  return fetchAllRows<DeviceUserDaily>((from, to) =>
+    client
+      .from("attendance_device_user_daily")
+      .select(
+        "device_serial, device_user_id, work_date, punch_count, first_punch_at, last_punch_at, employee_id",
+      )
+      .eq("work_date", workDate)
+      .order("last_punch_at", { ascending: false })
+      .order("device_serial")
+      .order("device_user_id")
+      .range(from, to),
+  )
 }
 
 /**
@@ -269,16 +274,22 @@ export async function listDeviceUserDailyRange(
   fromDate: string,
   toDate: string,
 ): Promise<DeviceUserDaily[]> {
-  const { data, error } = await requireClient()
-    .from("attendance_device_user_daily")
-    .select(
-      "device_serial, device_user_id, work_date, punch_count, first_punch_at, last_punch_at, employee_id",
-    )
-    .gte("work_date", fromDate)
-    .lte("work_date", toDate)
-    .order("work_date")
-  if (error) throw new Error(error.message)
-  return (data ?? []) as DeviceUserDaily[]
+  const client = requireClient()
+  // Month-to-date can exceed 1000 device-user-day rows. Without paging, later
+  // dates (including today) never arrive and the trend treats them as No punch.
+  return fetchAllRows<DeviceUserDaily>((from, to) =>
+    client
+      .from("attendance_device_user_daily")
+      .select(
+        "device_serial, device_user_id, work_date, punch_count, first_punch_at, last_punch_at, employee_id",
+      )
+      .gte("work_date", fromDate)
+      .lte("work_date", toDate)
+      .order("work_date")
+      .order("device_serial")
+      .order("device_user_id")
+      .range(from, to),
+  )
 }
 
 /**

@@ -23,6 +23,7 @@ import { useAccess } from "@/lib/access/use-access"
 import {
   employeeKeys,
   importEmployeesBatch,
+  deleteHrEmployee,
   listEmployeeDirectory,
   provisionEmployeeLogins,
   setHrEmployeeActive,
@@ -64,6 +65,7 @@ export function EmployeesPage() {
     initialStatus === "active" || initialStatus === "inactive" ? initialStatus : "all",
   )
   const [menuId, setMenuId] = useState<string | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null)
   const [importPreview, setImportPreview] = useState<EmployeeImportPreview | null>(
     null,
   )
@@ -128,6 +130,17 @@ export function EmployeesPage() {
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: employeeKeys.all })
       notify.success("Employee status updated")
+      setMenuId(null)
+    },
+    onError: (error: Error) => notify.error(error.message),
+  })
+
+  const removeEmployee = useMutation({
+    mutationFn: (id: string) => deleteHrEmployee(id),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: employeeKeys.all })
+      notify.success("Employee deleted")
+      setDeleteTarget(null)
       setMenuId(null)
     },
     onError: (error: Error) => notify.error(error.message),
@@ -374,7 +387,7 @@ export function EmployeesPage() {
                     <MoreHorizontal className="size-4" />
                   </Button>
                   {menuId === row.id ? (
-                    <div className="absolute right-0 z-10 mt-1 w-40 rounded-lg bg-white p-1 shadow-md ring-1 ring-slate-200">
+                    <div className="absolute right-0 z-10 mt-1 w-44 rounded-lg bg-white p-1 shadow-md ring-1 ring-slate-200">
                       <button
                         type="button"
                         className="block w-full rounded-md px-2 py-1.5 text-left text-sm hover:bg-slate-50"
@@ -395,6 +408,18 @@ export function EmployeesPage() {
                       >
                         {row.status === "active" ? "Deactivate" : "Activate"}
                       </button>
+                      {row.status !== "active" ? (
+                        <button
+                          type="button"
+                          className="block w-full rounded-md px-2 py-1.5 text-left text-sm text-red-600 hover:bg-red-50"
+                          onClick={() => {
+                            setMenuId(null)
+                            setDeleteTarget({ id: row.id, name: row.full_name })
+                          }}
+                        >
+                          Delete
+                        </button>
+                      ) : null}
                     </div>
                   ) : null}
                 </div>
@@ -403,6 +428,37 @@ export function EmployeesPage() {
           )
         })}
       </div>
+
+      <AppModal
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => {
+          if (!open && !removeEmployee.isPending) setDeleteTarget(null)
+        }}
+        title={deleteTarget ? `Delete ${deleteTarget.name}?` : "Delete employee?"}
+        description="This permanently removes the inactive employee profile."
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={removeEmployee.isPending}
+              onClick={() => setDeleteTarget(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={removeEmployee.isPending || !deleteTarget}
+              onClick={() => {
+                if (deleteTarget) removeEmployee.mutate(deleteTarget.id)
+              }}
+            >
+              {removeEmployee.isPending ? "Deleting…" : "Delete"}
+            </Button>
+          </>
+        }
+      />
 
       <AppModal
         open={Boolean(importPreview)}

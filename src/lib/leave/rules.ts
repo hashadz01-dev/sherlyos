@@ -7,8 +7,23 @@
  * 3. Link the Auth user to the HR employee via link_employee_auth_user
  * 4. Admin keeps Leave approvals nav (placeholder) and Holiday manage
  *
- * Until the approval chain ships, the UI always shows entitled/entitled (e.g. 12/12).
+ * Balance display is remaining/entitled after approved leave uses days.
  */
+
+/** Field designations whose leave is approved by Rani Maijo. */
+export const FIELD_LEAVE_DESIGNATIONS = [
+  "driver",
+  "helper",
+  "sales executive",
+  "store keeper",
+] as const
+
+/** True when this designation's leave goes to the field approver. */
+export function isFieldLeaveDesignation(designation: string | null | undefined): boolean {
+  return FIELD_LEAVE_DESIGNATIONS.includes(
+    (designation ?? "").trim().toLowerCase() as (typeof FIELD_LEAVE_DESIGNATIONS)[number],
+  )
+}
 
 export const LEAVE_READ = "leave.read"
 export const LEAVE_APPLY = "leave.apply"
@@ -19,14 +34,19 @@ export const CASUAL_LEAVE_TYPE = "casual"
 export const DEFAULT_CASUAL_ENTITLED = 12
 
 /**
- * Format balance for display. Until approvals mutate `used`, always show
- * entitled/entitled so pending applications do not reduce the chip.
+ * Format balance as remaining/entitled. Pending applications do not reduce it.
  * @param entitled - Annual entitlement (defaults to 12)
- * @returns Display like "12/12"
+ * @param used - Approved days already taken
+ * @returns Display like "11/12"
  */
-export function formatLeaveBalance(entitled: number | null | undefined): string {
+export function formatLeaveBalance(
+  entitled: number | null | undefined,
+  used: number | null | undefined = 0,
+): string {
   const total = entitled == null || entitled < 0 ? DEFAULT_CASUAL_ENTITLED : entitled
-  return `${total}/${total}`
+  const taken = used == null || used < 0 ? 0 : used
+  const remaining = Math.max(total - taken, 0)
+  return `${remaining}/${total}`
 }
 
 /**

@@ -80,12 +80,13 @@ describe("navigation", () => {
     expect(navigationItems.find((item) => item.to === "/refill")?.hideInSidebar).toBe(true)
   })
 
-  it("keeps Payroll Overview and Pay packages; hides Runs, Queries, and Audit", () => {
+  it("keeps Payroll Overview, Payroll approval, and Pay packages", () => {
     expect(navigationItems.find((item) => item.to === "/payroll")?.hideInSidebar).toBeFalsy()
+    expect(navigationItems.find((item) => item.to === "/payroll/approval")?.hideInSidebar).toBeFalsy()
     expect(navigationItems.find((item) => item.to === "/payroll/employees")?.hideInSidebar).toBeFalsy()
-    expect(navigationItems.find((item) => item.to === "/payroll/runs")?.hideInSidebar).toBe(true)
-    expect(navigationItems.find((item) => item.to === "/payroll/queries")?.hideInSidebar).toBe(true)
-    expect(navigationItems.find((item) => item.to === "/payroll/audit")?.hideInSidebar).toBe(true)
+    expect(navigationItems.find((item) => item.to === "/payroll/runs")).toBeUndefined()
+    expect(navigationItems.find((item) => item.to === "/payroll/queries")).toBeUndefined()
+    expect(navigationItems.find((item) => item.to === "/payroll/audit")).toBeUndefined()
   })
 
   it("hides Sales Commission from the sidebar", () => {

@@ -410,7 +410,8 @@ export function verifyOrder(orderId: string, expectedVersion: number, idempotenc
   })
 }
 
-/** Total containment weight from product piece weights × pack size × cases. */
+/** Total containment weight from product piece weights × pack size × cases.
+ * Readable by order viewers and by warehouse/delivery roles on the related dispatch. */
 export function getOrderLoadWeight(orderId: string) {
   return callRpc<{
     order_id: string

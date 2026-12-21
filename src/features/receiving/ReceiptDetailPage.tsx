@@ -29,6 +29,7 @@ import {
   type StockReceipt,
 } from "@/lib/receiving/api"
 import {
+  canEditReceiptLotAttributions,
   canEditReceiptReceivingProofs,
   receiptActions,
   receiptHasRequiredReceivingProof,
@@ -104,17 +105,18 @@ function ReceiptDetail({ receipt }: { receipt: StockReceipt }) {
       damagedCases: line.damaged_cases,
     })),
   )
-  const canEditAttributions =
-    dualWriteEnabled &&
-    (receipt.status === "draft" ||
-      receipt.status === "submitted" ||
-      receipt.status === "held") &&
-    (can("receiving.execute") || can("receiving.verify"))
-  // Store Keepers edit their own open receipts and can attach proof while verifying.
+  const isCreator = session?.user.id === receipt.created_by
+  const canEditAttributions = canEditReceiptLotAttributions({
+    dualWrite: dualWriteEnabled,
+    status: receipt.status,
+    isCreator,
+    canExecute: can("receiving.execute"),
+  })
+  // Store Keeper attaches proof on the draft. Accounts reviews it and does not add data.
   const canEditReceivingProofs =
     canEditReceiptReceivingProofs(receipt.status) &&
-    (can("receiving.verify") ||
-      (can("receiving.execute") && session?.user.id === receipt.created_by))
+    can("receiving.execute") &&
+    isCreator
   const attributionsReady = useMemo(() => {
     if (!dualWriteEnabled) return true
     return receipt.lines.every((line) => {
@@ -132,6 +134,10 @@ function ReceiptDetail({ receipt }: { receipt: StockReceipt }) {
   const receivingProofReady = receiptHasRequiredReceivingProof(
     receipt.receiving_proofs,
   )
+  // Keep verify closed until the cutover flag is known. Otherwise a loading
+  // false would briefly enable Verify and post before lot checks apply.
+  const lotsReadyForPosting =
+    !cutover.isLoading && (!dualWriteEnabled || attributionsReady)
 
   async function refresh() {
     await queryClient.invalidateQueries({ queryKey: ["stock-receipt", receipt.id] })
@@ -179,7 +185,7 @@ function ReceiptDetail({ receipt }: { receipt: StockReceipt }) {
     onSuccess: async () => {
       setHoldOpen(false)
       setReason("")
-      notify.success("Receipt held")
+      notify.success("Receipt rejected")
       await refresh()
     },
     onError: (error: Error) => notify.error(error.message),
@@ -285,10 +291,74 @@ function ReceiptDetail({ receipt }: { receipt: StockReceipt }) {
         ) : null}
       </dl>
       {receipt.hold_reason ? (
-        <p className="mb-4 text-sm">Hold reason: {receipt.hold_reason}</p>
+        <p className="mb-4 text-sm">Reject reason: {receipt.hold_reason}</p>
+      ) : null}
+      {receipt.status === "submitted" && !actions.canVerify ? (
+        <p className="mb-4 text-sm text-muted-foreground">
+          Accounts verifies this receipt before accepted cases enter stock.
+        </p>
       ) : null}
       {receipt.cancellation_reason ? (
         <p className="mb-4 text-sm">Cancellation reason: {receipt.cancellation_reason}</p>
+      ) : null}
+      {/* Accounts needs Verify and post in view without scrolling past lots and proofs. */}
+      <div className="mb-6 flex flex-wrap gap-2">
+        {actions.canSubmit ? (
+          <Button
+            disabled={
+              submit.isPending ||
+              !receivingProofReady ||
+              (dualWriteEnabled && !attributionsReady)
+            }
+            onClick={() => submit.mutate()}
+          >
+            Submit for verification
+          </Button>
+        ) : null}
+        {actions.canHold ? (
+          <Button variant="outline" onClick={() => setHoldOpen(true)}>
+            Reject
+          </Button>
+        ) : null}
+        {actions.canRelease ? (
+          <Button variant="outline" disabled={release.isPending} onClick={() => release.mutate()}>
+            Return for correction
+          </Button>
+        ) : null}
+        {actions.canVerify ? (
+          <Button
+            onClick={() => setVerifyOpen(true)}
+            disabled={!receivingProofReady || !lotsReadyForPosting}
+          >
+            Verify and post
+          </Button>
+        ) : null}
+        {actions.canCancelOwn || actions.canCancelAsManager ? (
+          <Button variant="destructive" onClick={() => setCancelOpen(true)}>
+            Cancel receipt
+          </Button>
+        ) : null}
+      </div>
+      {(actions.canSubmit || actions.canVerify) && !receivingProofReady ? (
+        <p role="status" className="mb-4 text-sm text-destructive">
+          Receiving proof is required before you can{" "}
+          {actions.canSubmit ? "submit" : "verify"} this receipt.
+        </p>
+      ) : null}
+      {actions.canSubmit &&
+      receivingProofReady &&
+      dualWriteEnabled &&
+      !attributionsReady ? (
+        <p role="status" className="mb-4 text-sm text-destructive">
+          Save lot cases for every accepted line, including expiry dates where
+          required, before you can submit this receipt.
+        </p>
+      ) : null}
+      {actions.canVerify && dualWriteEnabled && !attributionsReady ? (
+        <p role="status" className="mb-4 text-sm text-destructive">
+          This receipt is missing Store Keeper lot cases. Reject it so the Store
+          Keeper can complete the lots and submit again.
+        </p>
       ) : null}
       {actions.canEdit && options.isLoading ? <LoadingBlock label="Loading receipt editor" /> : null}
       {actions.canEdit && options.error ? (
@@ -320,47 +390,6 @@ function ReceiptDetail({ receipt }: { receipt: StockReceipt }) {
         canEdit={canEditReceivingProofs}
         onChanged={refresh}
       />
-      <div className="mt-4 flex flex-wrap gap-2">
-        {actions.canSubmit ? (
-          <Button
-            disabled={submit.isPending || !receivingProofReady}
-            onClick={() => submit.mutate()}
-          >
-            Submit for verification
-          </Button>
-        ) : null}
-        {actions.canHold ? (
-          <Button variant="outline" onClick={() => setHoldOpen(true)}>
-            Hold
-          </Button>
-        ) : null}
-        {actions.canRelease ? (
-          <Button variant="outline" disabled={release.isPending} onClick={() => release.mutate()}>
-            Return for correction
-          </Button>
-        ) : null}
-        {actions.canVerify ? (
-          <Button
-            onClick={() => setVerifyOpen(true)}
-            disabled={
-              !receivingProofReady || (dualWriteEnabled && !attributionsReady)
-            }
-          >
-            Verify and post
-          </Button>
-        ) : null}
-        {actions.canCancelOwn || actions.canCancelAsManager ? (
-          <Button variant="destructive" onClick={() => setCancelOpen(true)}>
-            Cancel receipt
-          </Button>
-        ) : null}
-      </div>
-      {(actions.canSubmit || actions.canVerify) && !receivingProofReady ? (
-        <p role="status" className="mt-2 text-sm text-destructive">
-          Receiving proof is required before you can{" "}
-          {actions.canSubmit ? "submit" : "verify"} this receipt.
-        </p>
-      ) : null}
       {receipt.transactions.length > 0 ? (
         <section className="mt-8">
           <h2 className="mb-3 text-sm font-semibold">Stock transactions</h2>
@@ -376,20 +405,20 @@ function ReceiptDetail({ receipt }: { receipt: StockReceipt }) {
       <AppModal
         open={holdOpen}
         onOpenChange={setHoldOpen}
-        title="Hold receipt"
-        description="The original Store Keeper can correct this receipt after it is returned."
+        title="Reject receipt"
+        description="Reject this receipt so the Store Keeper can correct the lots, proof, or counts and submit it again."
         footer={
           <>
             <Button variant="outline" onClick={() => setHoldOpen(false)}>
               Close
             </Button>
             <Button disabled={hold.isPending || reason.trim().length === 0} onClick={() => hold.mutate()}>
-              Hold receipt
+              Reject receipt
             </Button>
           </>
         }
       >
-        <TextField label="Hold reason" value={reason} onChange={(event) => setReason(event.target.value)} />
+        <TextField label="Reject reason" value={reason} onChange={(event) => setReason(event.target.value)} />
       </AppModal>
       <AppModal
         open={cancelOpen}
@@ -428,7 +457,7 @@ function ReceiptDetail({ receipt }: { receipt: StockReceipt }) {
               Close
             </Button>
             <Button
-              disabled={verify.isPending || (dualWriteEnabled && !attributionsReady)}
+              disabled={verify.isPending || !lotsReadyForPosting}
               onClick={() => verify.mutate()}
             >
               Verify and post
@@ -481,8 +510,9 @@ function ReceiptLotAttributionPanel({
     <section className="mt-8 grid gap-4">
       <h2 className="text-sm font-semibold">Lot attributions</h2>
       <p className="text-sm text-muted-foreground">
-        When dual-write is active, accepted quantities must be attributed across one or more lots
-        before verification.
+        Store Keeper saves accepted cases against one or more lots before submit.
+        Accounts reviews these lots and does not edit them. Expiry-controlled
+        products need an expiry date.
       </p>
       {receipt.lines.map((line) => (
         <LineAttributionEditor
@@ -596,7 +626,7 @@ function LineAttributionEditor({
           {rows.map((row, index) => (
             <div key={index} className="grid gap-2 md:grid-cols-4">
               <TextField
-                label="Quantity"
+                label="Quantity (Cases)"
                 inputMode="numeric"
                 value={row.cartonQuantity}
                 disabled={!canEdit}

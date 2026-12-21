@@ -131,6 +131,16 @@ export function istWallClockToUtcMs(dateKey: string, timeHHmm: string): number {
 }
 
 /**
+ * Shift start instant for a work day.
+ */
+export function shiftStartUtcMs(
+  workDate: string,
+  shiftStart?: string | null,
+): number {
+  return istWallClockToUtcMs(workDate, clockToHhMm(shiftStart, DEFAULT_SHIFT_START))
+}
+
+/**
  * Shift end instant for a work day (next IST day when the shift is overnight).
  */
 export function shiftEndUtcMs(

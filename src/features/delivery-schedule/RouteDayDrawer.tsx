@@ -25,6 +25,10 @@ import {
   allReviewNotesViewed,
   reviewNotesForRoute,
 } from "@/lib/delivery-schedule/note-review"
+import {
+  ROUTE_DAY_CREW_REQUIRED,
+  routeDayCrewReady,
+} from "@/lib/delivery-schedule/route-day-crew"
 import { formatDay } from "@/lib/delivery-schedule/rules"
 import { planVehicleOptionLabel } from "@/lib/delivery-schedule/vehicle-label"
 import { type RouteDayPlanRow } from "@/lib/delivery-schedule/plan-status"
@@ -111,6 +115,12 @@ export function RouteDayDrawer({
     }),
   )
   const notesViewed = allReviewNotesViewed(reviewNotes, viewedNoteIds)
+  // Use the form values, because Send saves the crew before the handoff.
+  const crewReady = routeDayCrewReady({
+    vehicleId: vehicleId || null,
+    deliveryPersonId: driverId || null,
+    helpers: chosenHelpers.map((id) => ({ id, full_name: "" })),
+  })
   const canSendToGodown = Boolean(
     row &&
       canManage &&
@@ -148,7 +158,7 @@ export function RouteDayDrawer({
 
   /** Persist crew first so the Store Keeper sees the vehicle and helpers on the sheet. */
   async function sendToGodown() {
-    if (!row || !canSendToGodown || busy) return
+    if (!row || !canSendToGodown || busy || !crewReady) return
     if (canManage) {
       try {
         await onSaveCrew({
@@ -377,12 +387,24 @@ export function RouteDayDrawer({
                     key={note.id}
                     noteId={note.id}
                     onViewed={onNoteViewed}
+                    deliveryDate={row.deliveryDate}
+                    deliveryPersonName={
+                      drivers.find((driver) => driver.id === driverId)?.full_name ??
+                      (row.deliveryPersonId ? row.deliveryPersonName : null)
+                    }
+                    vehicleLabel={
+                      selectedVehicle
+                        ? `${selectedVehicle.display_name} · ${selectedVehicle.registration_number}`
+                        : row.vehicleLabel
+                    }
                   />
                 ))}
                 {!notesViewed ? (
                   <p className="text-sm text-[#5a7f9f]">
                     Review the delivery note above, then send it to the Store Keeper.
                   </p>
+                ) : !crewReady ? (
+                  <p className="text-sm text-[#5a7f9f]">{ROUTE_DAY_CREW_REQUIRED}</p>
                 ) : null}
               </section>
             ) : null}
@@ -398,7 +420,11 @@ export function RouteDayDrawer({
               </Button>
             ) : null}
             {canSendToGodown ? (
-              <Button type="button" disabled={busy} onClick={() => void sendToGodown()}>
+              <Button
+                type="button"
+                disabled={busy || !crewReady}
+                onClick={() => void sendToGodown()}
+              >
                 {sending ? "Sending…" : "Send to Store Keeper"}
               </Button>
             ) : null}
@@ -432,9 +458,15 @@ export function RouteDayDrawer({
 function PlanDeliveryNotePreview({
   noteId,
   onViewed,
+  deliveryDate,
+  deliveryPersonName,
+  vehicleLabel,
 }: {
   noteId: string
   onViewed: (noteId: string) => void
+  deliveryDate: string
+  deliveryPersonName: string | null
+  vehicleLabel: string | null
 }) {
   const detail = useQuery({
     queryKey: ["delivery-note", noteId],
@@ -471,7 +503,13 @@ function PlanDeliveryNotePreview({
         </Button>
       </div>
       <div className="overflow-x-auto rounded-md border border-[#d7e8f6] bg-white p-2">
-        <DeliveryNoteDocument detail={detail.data} company={identity.data ?? null} />
+        <DeliveryNoteDocument
+          detail={detail.data}
+          company={identity.data ?? null}
+          deliveryDate={deliveryDate}
+          deliveryPersonName={deliveryPersonName}
+          vehicleLabel={vehicleLabel}
+        />
       </div>
     </div>
   )

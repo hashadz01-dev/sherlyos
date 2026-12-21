@@ -5,7 +5,10 @@ import {
   acceptedCases,
   normalizeDocumentReference,
   receiptActions,
+  canEditReceiptLotAttributions,
+  canEditReceiptReceivingProofs,
   receiptLineNeedsExpiryClassification,
+  productsForReceivingSupplier,
   receiptTotals,
   receivingErrorMessage,
 } from "@/lib/receiving/rules"
@@ -91,6 +94,14 @@ describe("receiving rules", () => {
     ).toBe(true)
     expect(
       receiptActions({
+        status: "submitted",
+        isCreator: true,
+        canExecute: true,
+        canVerify: true,
+      }).canVerify,
+    ).toBe(false)
+    expect(
+      receiptActions({
         status: "posted",
         isCreator: true,
         canExecute: true,
@@ -112,6 +123,27 @@ describe("receiving rules", () => {
     ).toBe(true)
   })
 
+  it("lets only the creating Store Keeper edit draft lots and proofs", () => {
+    expect(
+      canEditReceiptLotAttributions({
+        dualWrite: true,
+        status: "draft",
+        isCreator: true,
+        canExecute: true,
+      }),
+    ).toBe(true)
+    expect(
+      canEditReceiptLotAttributions({
+        dualWrite: true,
+        status: "submitted",
+        isCreator: false,
+        canExecute: false,
+      }),
+    ).toBe(false)
+    expect(canEditReceiptReceivingProofs("draft")).toBe(true)
+    expect(canEditReceiptReceivingProofs("submitted")).toBe(false)
+  })
+
   it("surfaces the database error message", () => {
     expect(receivingErrorMessage(new Error("document reference was already used"))).toBe(
       "document reference was already used",
@@ -120,6 +152,28 @@ describe("receiving rules", () => {
       receivingErrorMessage(new Error("product expiry policy is unclassified")),
     ).toBe("Classify this product as expiry-controlled or non-expiring before saving lots.")
     expect(receivingErrorMessage("nope")).toBe("The receipt could not be saved.")
+    expect(
+      receivingErrorMessage(new Error("product does not belong to this supplier")),
+    ).toBe("Choose products from the selected supplier.")
+    expect(
+      receivingErrorMessage(
+        new Error("receipt line abc requires lot attributions totaling accepted_cases (10)"),
+      ),
+    ).toBe("Save lot attributions totaling accepted cases before continuing.")
+  })
+
+  it("lists only the selected supplier's products for receiving", () => {
+    const catalog = [
+      { id: ids.productId, supplier_id: ids.supplierId },
+      { id: ids.otherProductId, supplier_id: "99999999-9999-4999-8999-999999999999" },
+    ]
+    expect(productsForReceivingSupplier(catalog, "")).toEqual([])
+    expect(productsForReceivingSupplier(catalog, ids.supplierId).map((row) => row.id)).toEqual([
+      ids.productId,
+    ])
+    expect(
+      productsForReceivingSupplier(catalog, ids.supplierId, new Set([ids.otherProductId])),
+    ).toEqual([])
   })
 
   it("blocks dual-write lots until an accepted line is classified", () => {

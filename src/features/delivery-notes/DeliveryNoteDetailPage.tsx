@@ -58,7 +58,7 @@ function statusLabel(
       return "Ready"
     case "sent":
       if (!withGodown) return "Ready to send"
-      return deliveryDate ? `With Store Keeper · ${formatDay(deliveryDate)}` : "With Store Keeper"
+      return deliveryDate ? `To be acknowledged · ${formatDay(deliveryDate)}` : "To be acknowledged"
     case "acknowledged":
       return "Accepted by Store Keeper"
     case "voided":

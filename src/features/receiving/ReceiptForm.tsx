@@ -6,7 +6,7 @@ import { useUnsavedWorkGuard } from "@/hooks/use-unsaved-work-guard"
 import { formatCases, formatRefillReceivingLabel } from "@/features/refill/utils/labels"
 import { getStockRefillReceivingReconciliation } from "@/lib/refill/api"
 import type { ReceivingOptions } from "@/lib/receiving/api"
-import { acceptedCases } from "@/lib/receiving/rules"
+import { acceptedCases, productsForReceivingSupplier } from "@/lib/receiving/rules"
 import { receiptFormSchema, type ReceiptFormValues } from "@/lib/validations/receiving"
 import { formatGodownLabel } from "@/lib/warehouse/labels"
 import {
@@ -52,9 +52,14 @@ export function ReceiptForm({
   )
   // Keepers have stock.receive, not products.read, so this picker uses the
   // receiving-options RPC catalog rather than search_products.
-  const products = linked
-    ? options.products.filter((product) => allowedProductIds.has(product.id))
-    : options.products
+  // Show only the selected supplier's SKUs; linked receipts also stay on the request.
+  const products = productsForReceivingSupplier(
+    options.products,
+    draft.supplierId,
+    linked ? allowedProductIds : undefined,
+  )
+  // Zones belong to a godown, so location pickers stay locked until that header is chosen.
+  const godownSelected = Boolean(draft.godownId)
   const zones = options.zones.filter((zone) => zone.branch_id === draft.godownId)
   const zoneIds = new Set(zones.map((zone) => zone.id))
   const crates = options.crates.filter((crate) => zoneIds.has(crate.zone_id))
@@ -71,6 +76,16 @@ export function ReceiptForm({
     const parsed = receiptFormSchema.safeParse(draft)
     if (!parsed.success) {
       setErrors(parsed.error.issues.map((issue) => issue.message))
+      return
+    }
+    // A receipt is one supplier delivery, so every line must belong to that company.
+    const supplierProductIds = new Set(
+      productsForReceivingSupplier(options.products, parsed.data.supplierId).map(
+        (product) => product.id,
+      ),
+    )
+    if (parsed.data.lines.some((line) => !supplierProductIds.has(line.productId))) {
+      setErrors(["Choose products from the selected supplier."])
       return
     }
     // Linked receipts may only credit SKUs that remain on the refill request.
@@ -183,9 +198,24 @@ export function ReceiptForm({
           aria-label="Supplier"
           value={draft.supplierId}
           disabled={linked}
-          onChange={(event) =>
-            setDraft((current) => ({ ...current, supplierId: event.target.value }))
-          }
+          onChange={(event) => {
+            const supplierId = event.target.value
+            const supplierProductIds = new Set(
+              productsForReceivingSupplier(options.products, supplierId).map(
+                (product) => product.id,
+              ),
+            )
+            setDraft((current) => ({
+              ...current,
+              supplierId,
+              // Drop lines that belonged to the previous supplier.
+              lines: current.lines.map((line) =>
+                supplierProductIds.has(line.productId)
+                  ? line
+                  : { ...line, productId: "", sellingPricePerPiece: "" },
+              ),
+            }))
+          }}
         >
           <option value="">Choose a supplier</option>
           {options.suppliers.map((supplier) => (
@@ -210,11 +240,7 @@ export function ReceiptForm({
           }
         />
       </div>
-      <TextField
-        label="Notes (optional)"
-        value={draft.notes}
-        onChange={(event) => setDraft((current) => ({ ...current, notes: event.target.value }))}
-      />
+      {/* Notes stay on the draft payload so editing a saved receipt does not clear them. */}
       <div className="grid gap-3">
         {draft.lines.map((line, index) => {
           const lineCrates = crates.filter((crate) => crate.zone_id === line.zoneId)
@@ -236,6 +262,7 @@ export function ReceiptForm({
                   <SelectField
                     label="Product"
                     value={line.productId}
+                    disabled={!draft.supplierId}
                     onChange={(event) => {
                       const productId = event.target.value
                       const product = products.find((row) => row.id === productId)
@@ -249,7 +276,9 @@ export function ReceiptForm({
                       })
                     }}
                   >
-                    <option value="">Choose a product</option>
+                    <option value="">
+                      {draft.supplierId ? "Choose a product" : "Choose a supplier first"}
+                    </option>
                     {products.map((product) => (
                       <option key={product.id} value={product.id}>
                         {product.name} ({product.sku})
@@ -259,11 +288,14 @@ export function ReceiptForm({
                   <SelectField
                     label="Zone"
                     value={line.zoneId}
+                    disabled={!godownSelected}
                     onChange={(event) =>
                       updateLine(line.key, { zoneId: event.target.value, crateId: "" })
                     }
                   >
-                    <option value="">Choose a zone</option>
+                    <option value="">
+                      {godownSelected ? "Choose a zone" : "Choose a godown first"}
+                    </option>
                     {zones.map((zone) => (
                       <option key={zone.id} value={zone.id}>
                         {zone.name}
@@ -273,9 +305,17 @@ export function ReceiptForm({
                   <SelectField
                     label="Destination crate"
                     value={line.crateId}
+                    // Crates sit inside a zone, so this list opens only after zone is chosen.
+                    disabled={!line.zoneId}
                     onChange={(event) => updateLine(line.key, { crateId: event.target.value })}
                   >
-                    <option value="">Choose a crate</option>
+                    <option value="">
+                      {line.zoneId
+                        ? "Choose a crate"
+                        : godownSelected
+                          ? "Choose a zone first"
+                          : "Choose a godown first"}
+                    </option>
                     {lineCrates.map((crate) => (
                       <option key={crate.id} value={crate.id}>
                         {crate.code}

@@ -53,6 +53,8 @@ export type DeliveryNoteDocumentProps = {
   deliveryPersonName?: string | null
   /** Planned or confirmed vehicle label (registration / display name). */
   vehicleLabel?: string | null
+  /** Route-day date shown while the note is still being reviewed on the plan. */
+  deliveryDate?: string | null
 }
 
 export function DeliveryNoteDocument({
@@ -62,6 +64,7 @@ export function DeliveryNoteDocument({
   shopTax = null,
   deliveryPersonName = null,
   vehicleLabel = null,
+  deliveryDate = null,
 }: DeliveryNoteDocumentProps) {
   const note = detail.delivery_note
   const lines = detail.lines
@@ -231,11 +234,13 @@ export function DeliveryNoteDocument({
         <p className="font-medium">{totalCases} cases</p>
       </div>
 
-      {/* Route logistics: filled once the Office Manager schedules the note on a beaker day. */}
+      {/* Route logistics: the plan can show the route day before the note is scheduled. */}
       <div className="relative grid grid-cols-1 gap-1 border-b border-black px-3 py-2 text-xs sm:grid-cols-3">
         <p>
           <span className="font-semibold">Delivery date :</span>{" "}
-          {note.delivery_date ? formatNoteDate(note.delivery_date) : "—"}
+          {deliveryDate || note.delivery_date
+            ? formatNoteDate(deliveryDate || note.delivery_date)
+            : "—"}
         </p>
         <p>
           <span className="font-semibold">Delivery person :</span>{" "}

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import {
   formatGodownLabel,
+  formatStorageLocationCode,
   isNumberedGodownLabel,
 } from "@/lib/warehouse/labels"
 import { readableSiteLabel } from "@/lib/orders/verification"
@@ -36,6 +37,28 @@ describe("formatGodownLabel", () => {
     expect(isNumberedGodownLabel("gd_1")).toBe(true)
     expect(isNumberedGodownLabel("Godown-1")).toBe(true)
     expect(isNumberedGodownLabel("Central warehouse")).toBe(false)
+  })
+})
+
+describe("formatStorageLocationCode", () => {
+  it("joins godown, zone, and crate into one location code", () => {
+    expect(
+      formatStorageLocationCode({
+        godown_code: "gd_1",
+        godown_name: "Godown-1",
+        zone_code: "C",
+        zone_name: "Zone C",
+        crate_code: "C-02",
+        crate_name: "Crate 02",
+      }),
+    ).toBe("G1-C-C-02")
+    expect(
+      formatStorageLocationCode({
+        godown_code: "gd_2",
+        zone_code: "A",
+        crate_code: "A-01",
+      }),
+    ).toBe("G2-A-A-01")
   })
 })
 

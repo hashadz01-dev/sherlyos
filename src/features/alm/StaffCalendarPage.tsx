@@ -18,12 +18,12 @@ import {
   type DeviceUserDaily,
 } from "@/lib/attendance/api"
 import { mergeDeviceUserDailyByPerson } from "@/lib/attendance/overview"
+import { attendanceRuleKeys, getAttendanceRules } from "@/lib/attendance/mercy-api"
 import {
-  classifyStaffDay,
+  classifyStaffMonth,
   countPresentDays,
   formatShiftWindow,
   type StaffDayKind,
-  type StaffDayView,
 } from "@/lib/attendance/staff-calendar"
 import { istDateKey } from "@/lib/attendance/rules"
 import {
@@ -51,6 +51,7 @@ import { cn } from "cn"
 
 const LEGEND: { kind: StaffDayKind; label: string; className: string }[] = [
   { kind: "present", label: "Present", className: "bg-emerald-500" },
+  { kind: "half_lop", label: "½ LOP", className: "bg-amber-500" },
   { kind: "lop", label: "LOP", className: "bg-rose-500" },
   { kind: "leave", label: "Leave", className: "bg-sky-500" },
   { kind: "leave_pending", label: "Leave awaiting approval", className: "bg-sky-300" },
@@ -65,6 +66,8 @@ function dayCellClass(kind: StaffDayKind, selected: boolean): string {
   switch (kind) {
     case "present":
       return `${base} border-emerald-200 bg-emerald-50 text-emerald-950${selectedRing}`
+    case "half_lop":
+      return `${base} border-amber-200 bg-amber-50 text-amber-950${selectedRing}`
     case "lop":
       return `${base} border-rose-200 bg-rose-50 text-rose-950${selectedRing}`
     case "leave":
@@ -108,6 +111,10 @@ export function StaffCalendarPage() {
   const holidays = useQuery({
     queryKey: leaveKeys.holidays(year),
     queryFn: () => listHolidays(year),
+  })
+  const attendanceRules = useQuery({
+    queryKey: attendanceRuleKeys.all,
+    queryFn: getAttendanceRules,
   })
 
   const activeStaff = useMemo(
@@ -172,22 +179,28 @@ export function StaffCalendarPage() {
 
   const dayViews = useMemo(() => {
     const grid = buildMonthGrid(year, month)
-    const views = new Map<string, StaffDayView>()
-    for (const cell of grid) {
-      if (!cell.dateKey) continue
-      views.set(
-        cell.dateKey,
-        classifyStaffDay({
-          dateKey: cell.dateKey,
-          todayKey,
-          punch: punchByDate.get(cell.dateKey) ?? null,
-          holidays: holidays.data ?? [],
-          leaveApplications: leaveRows.data ?? [],
-        }),
-      )
-    }
-    return views
-  }, [year, month, todayKey, punchByDate, holidays.data, leaveRows.data])
+    const dateKeys = grid.flatMap((cell) => (cell.dateKey ? [cell.dateKey] : []))
+    return classifyStaffMonth({
+      dateKeys,
+      todayKey,
+      punches: punchByDate,
+      holidays: holidays.data ?? [],
+      leaveApplications: leaveRows.data ?? [],
+      shiftStart: shift?.start_time,
+      shiftEnd: shift?.end_time,
+      rules: attendanceRules.data,
+    })
+  }, [
+    year,
+    month,
+    todayKey,
+    punchByDate,
+    holidays.data,
+    leaveRows.data,
+    shift?.start_time,
+    shift?.end_time,
+    attendanceRules.data,
+  ])
 
   const presentCount = useMemo(
     () => countPresentDays([...dayViews.values()]),
@@ -315,7 +328,7 @@ export function StaffCalendarPage() {
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   {LEGEND.filter((item) =>
-                    ["present", "lop", "leave"].includes(item.kind),
+                    ["present", "half_lop", "lop", "leave"].includes(item.kind),
                   ).map((item) => (
                     <span
                       key={item.kind}
@@ -357,7 +370,7 @@ export function StaffCalendarPage() {
                 </Button>
               </div>
 
-              {punches.isLoading || leaveRows.isLoading || holidays.isLoading ? (
+              {punches.isLoading || leaveRows.isLoading || holidays.isLoading || attendanceRules.isLoading ? (
                 <LoadingBlock />
               ) : (
                 <div className="overflow-x-auto">
@@ -383,8 +396,9 @@ export function StaffCalendarPage() {
                           className={dayCellClass(view.kind, cell.dateKey === selectedDate)}
                         >
                           <span className="text-sm font-semibold">{cell.dayOfMonth}</span>
-                          {view.kind === "present" ? (
+                          {view.kind === "present" || view.kind === "half_lop" || (view.kind === "lop" && view.inTime) ? (
                             <span className="mt-1 text-[10px] leading-tight tabular-nums">
+                              {view.label !== "Present" ? `${view.label} · ` : ""}
                               {view.inTime}
                               {view.outTime ? ` – ${view.outTime}` : ""}
                             </span>

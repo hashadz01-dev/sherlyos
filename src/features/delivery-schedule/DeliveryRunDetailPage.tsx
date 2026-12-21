@@ -2,8 +2,8 @@
  * One run sheet: every delivery note one delivery person carries on one day.
  *
  * - Office Manager: reviews a draft sheet, sends it to the Store Keeper, or cancels it.
- * - Store Keeper: sees the products pooled across the sheet, accepts it (which holds stock for
- *   each order), then packs from the linked packing requests.
+ * - Store Keeper: sees the godown products pooled across the sheet and accepts it.
+ *   Accepting reserves those cases for dispatch. Packing counts are not a separate step.
  */
 import { useState } from "react"
 import { Link, useParams } from "react-router"
@@ -29,7 +29,6 @@ import {
   allocationLabel,
   allocationTone,
   formatDay,
-  packingActionLabel,
   runStatusLabel,
   runStatusTone,
 } from "@/lib/delivery-schedule/rules"
@@ -67,9 +66,7 @@ export function DeliveryRunDetailPage() {
   const canManage = can("delivery_runs.manage")
   const canAccept = can("delivery_runs.receive") && can("picking.allocate")
   const canAllocate = can("picking.allocate")
-  const canOpenPacking =
-    can("picking.execute") || can("picking.manage") || can("picking.allocate")
-  const packingStops = (detail.data?.notes ?? []).filter((note) => note.picking)
+  const canDispatch = can("dispatch.confirm") || can("dispatch.view")
 
   async function refresh() {
     await queryClient.invalidateQueries({ queryKey: deliveryScheduleKeys.run(runId) })
@@ -141,7 +138,7 @@ export function DeliveryRunDetailPage() {
           `Accepted, but ${blocked} ${blocked === 1 ? "order needs" : "orders need"} attention. See below.`,
         )
       } else {
-        notify.success("Run sheet accepted and stock held. Start packing next.")
+        notify.success("Order accepted. Godown products are ready for the driver.")
       }
       await refresh()
     },
@@ -161,12 +158,10 @@ export function DeliveryRunDetailPage() {
         }
         action={
           <div className="flex flex-wrap gap-2">
-            {/* After accept, packing is the next warehouse step and must stay visible without scrolling. */}
-            {canOpenPacking && packingStops.length === 1 && packingStops[0]?.picking ? (
+            {/* After accept, dispatch is the next step. The driver collects these godown products. */}
+            {canDispatch && run?.status === "acknowledged" ? (
               <Button asChild>
-                <Link to={`/picking/${packingStops[0].picking.id}`}>
-                  {packingActionLabel(packingStops[0].picking.status)}
-                </Link>
+                <Link to="/dispatch">Open dispatch</Link>
               </Button>
             ) : null}
             <Button asChild variant="outline">
@@ -201,7 +196,7 @@ export function DeliveryRunDetailPage() {
                 ) : null}
                 {canAccept && run.status === "sent" ? (
                   <Button disabled={pending} onClick={() => open("accept")}>
-                    Accept and hold stock
+                    Accept order
                   </Button>
                 ) : null}
               </div>
@@ -225,43 +220,15 @@ export function DeliveryRunDetailPage() {
             </div>
           </div>
 
-          {canOpenPacking && packingStops.length > 0 ? (
-            <section aria-labelledby="packing-heading" className="grid gap-2">
-              <h2 id="packing-heading" className="text-sm font-medium">
-                Packing
-              </h2>
-              <p className="text-sm text-muted-foreground">
-                Stock is held. Pack each stop before dispatch.
-              </p>
-              <ul className="grid gap-2">
-                {packingStops.map((note) =>
-                  note.picking ? (
-                    <li
-                      key={note.run_note_id}
-                      className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-card p-4 ring-1 ring-border"
-                    >
-                      <span className="text-sm">
-                        <span className="font-medium">{note.shop_name}</span>
-                        <span className="text-muted-foreground">
-                          {` · ${note.picking.request_number} · ${note.total_cases} cases`}
-                        </span>
-                      </span>
-                      <Button asChild>
-                        <Link to={`/picking/${note.picking.id}`}>
-                          {packingActionLabel(note.picking.status)} {note.picking.request_number}
-                        </Link>
-                      </Button>
-                    </li>
-                  ) : null,
-                )}
-              </ul>
-            </section>
-          ) : null}
-
           <section aria-labelledby="pool-heading" className="grid gap-2">
             <h2 id="pool-heading" className="text-sm font-medium">
-              Products to prepare
+              {run.status === "acknowledged" ? "Godown products for the driver" : "Products to prepare"}
             </h2>
+            {run.status === "acknowledged" ? (
+              <p className="text-sm text-muted-foreground">
+                These godown products are reserved for this run. Confirm dispatch so the driver sees them on the delivery.
+              </p>
+            ) : null}
             {detail.data.products.length === 0 ? (
               <p className="text-sm text-muted-foreground">No products on this run sheet.</p>
             ) : (
@@ -329,11 +296,11 @@ export function DeliveryRunDetailPage() {
                     </p>
                   ) : null}
                   <div className="mt-3 flex flex-wrap gap-2">
-                    {canOpenPacking && note.picking ? (
+                    {can("dispatch.confirm") &&
+                    note.allocation_status === "allocated" &&
+                    note.picking?.status === "ready_for_dispatch" ? (
                       <Button asChild size="sm">
-                        <Link to={`/picking/${note.picking.id}`}>
-                          {packingActionLabel(note.picking.status)} {note.picking.request_number}
-                        </Link>
+                        <Link to={`/dispatch/prepare/${note.order_id}`}>Open dispatch</Link>
                       </Button>
                     ) : null}
                     {/* A blocked order is retried on the allocation page once stock is sorted out. */}
@@ -400,7 +367,7 @@ export function DeliveryRunDetailPage() {
         open={confirm === "accept"}
         onOpenChange={(next) => !next && setConfirm(null)}
         title="Accept run sheet"
-        description="Confirm you have received this run sheet and will pack it."
+        description="Confirm you have received this run sheet. The godown products on it will be ready for the driver."
         footer={
           <>
             <Button variant="outline" onClick={() => setConfirm(null)}>
@@ -411,8 +378,9 @@ export function DeliveryRunDetailPage() {
         }
       >
         <p className="text-sm text-muted-foreground">
-          Stock is held for every order on the sheet. An order that cannot be fully allocated is
-          flagged here so you can sort it out without holding up the others.
+          The godown products for every order on the sheet are reserved for the driver. An order
+          that cannot be fully reserved is flagged here so you can sort it out without holding up
+          the others.
         </p>
       </AppModal>
     </section>

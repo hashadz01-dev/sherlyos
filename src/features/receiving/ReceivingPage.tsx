@@ -1,6 +1,6 @@
 /**
  * One Receiving window with two in-page sections:
- * Receiving verification (GM inbox) and Received order details (full receipt list).
+ * Receiving verification (Accounts inbox) and Received order details (full receipt list).
  */
 import { useMemo, useState } from "react"
 import { Link, useSearchParams } from "react-router"

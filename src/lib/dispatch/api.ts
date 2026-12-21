@@ -40,7 +40,11 @@ export type DispatchReservation = {
   product_name: string
   crate_id: string
   crate_code: string
+  crate_name?: string | null
   zone_code: string
+  zone_name?: string | null
+  godown_code?: string | null
+  godown_name?: string | null
   lot_id: string
   manufacturer_lot_code: string | null
   expiry_date: string | null

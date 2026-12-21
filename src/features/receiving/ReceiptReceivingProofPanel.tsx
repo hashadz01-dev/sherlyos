@@ -275,12 +275,9 @@ export function ReceiptReceivingProofPanel({
       ? visible[viewerIndex]
       : null
 
-  const pendingLabel =
-    pending === "uploading"
-      ? "Uploading receiving proof…"
-      : pending === "finalizing"
-        ? "Verifying receiving proof…"
-        : null
+  // Keep attach/capture status in operator language; server finalize is still the
+  // same attach action from the Store Keeper's point of view.
+  const pendingLabel = pending !== null ? "Attaching file…" : null
 
   return (
     <section className="mt-8 grid min-w-0 gap-3 rounded-2xl bg-card p-4 text-sm ring-1 ring-border">

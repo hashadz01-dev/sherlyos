@@ -21,9 +21,24 @@ export function isSupportedReceiptReceivingProofMime(mime: string) {
   return (receiptReceivingProofMimeTypes as readonly string[]).includes(mime)
 }
 
-/** Proofs can change while the receipt is still open for receiving work. */
+/** Store Keeper attaches proofs on a draft, or after Accounts rejects it. */
 export function canEditReceiptReceivingProofs(status: ReceiptStatus) {
-  return status === "draft" || status === "submitted" || status === "held"
+  return status === "draft" || status === "held"
+}
+
+/** Lot cases are entered by the creating Store Keeper before submit. */
+export function canEditReceiptLotAttributions(input: {
+  dualWrite: boolean
+  status: ReceiptStatus
+  isCreator: boolean
+  canExecute: boolean
+}) {
+  return (
+    input.dualWrite &&
+    input.status === "draft" &&
+    input.isCreator &&
+    input.canExecute
+  )
 }
 
 /** Submit and verify require at least one finalized receiving proof image. */
@@ -75,7 +90,8 @@ export function receiptActions(input: {
     canRelease:
       input.status === "held" &&
       (input.canVerify || (input.canExecute && input.isCreator)),
-    canVerify: input.canVerify && input.status === "submitted",
+    // Accounts posts accepted cases. The Store Keeper who created the receipt cannot verify it.
+    canVerify: input.canVerify && input.status === "submitted" && !input.isCreator,
     canCancelAsManager: input.canVerify && open,
   }
 }
@@ -103,7 +119,35 @@ export function receivingErrorMessage(error: unknown) {
     if (error.message.includes("receiving proof is required")) {
       return "Attach at least one receiving proof photo before continuing."
     }
+    if (error.message.includes("product does not belong to this supplier")) {
+      return "Choose products from the selected supplier."
+    }
+    if (error.message.includes("receipt creator cannot verify")) {
+      return "The person who entered this receipt cannot verify it. Accounts must post accepted cases."
+    }
+    if (error.message.includes("requires lot attributions")) {
+      return "Save lot attributions totaling accepted cases before continuing."
+    }
     return error.message
   }
   return "The receipt could not be saved."
+}
+
+/**
+ * Receipt product pickers show only the chosen supplier's SKUs.
+ * Linked refill receipts also stay inside the approved request lines.
+ */
+export function productsForReceivingSupplier<
+  T extends { id: string; supplier_id?: string | null },
+>(
+  products: T[],
+  supplierId: string,
+  linkedProductIds?: Set<string>,
+) {
+  if (!supplierId) return []
+  return products.filter((product) => {
+    if (product.supplier_id !== supplierId) return false
+    if (linkedProductIds && !linkedProductIds.has(product.id)) return false
+    return true
+  })
 }

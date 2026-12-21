@@ -28,6 +28,7 @@ import {
   vehicleTypeLabel,
 } from "@/lib/dispatch/rules"
 import { getOrderLoadWeight } from "@/lib/orders/api"
+import { formatStorageLocationCode } from "@/lib/warehouse/labels"
 import { loadWeightLabel, vehicleOverweight } from "@/lib/products/weight"
 import { notify } from "@/lib/utilities/notify"
 
@@ -87,7 +88,8 @@ export function DispatchPreparePage() {
   const loadWeight = useQuery({
     queryKey: ["order-load-weight", orderId],
     queryFn: () => getOrderLoadWeight(orderId),
-    enabled: orderId !== "" && canAssign,
+    // Store Keeper opens prepare without deliveries.assign; still show the load.
+    enabled: orderId !== "",
   })
   const shopRoutes = useQuery({
     queryKey: dispatchKeys.shopRoutes(data?.shop_id ?? ""),
@@ -126,7 +128,7 @@ export function DispatchPreparePage() {
   const prepare = useMutation({
     mutationFn: async () => {
       if (!data?.picking_request_id || data.picking_version == null) {
-        throw new Error("Packing handoff is missing.")
+        throw new Error("The delivery note is not ready for dispatch.")
       }
       return prepareDispatch({
         target_order: orderId,
@@ -244,12 +246,8 @@ export function DispatchPreparePage() {
           ) : null}
           <dl className="grid gap-2 text-sm sm:grid-cols-2">
             <div>
-              <dt className="text-slate-500">Packing</dt>
-              <dd>{data.picking_request_number ?? "—"}</dd>
-            </div>
-            <div>
               <dt className="text-slate-500">Delivery note</dt>
-              <dd>{data.delivery_note_number ?? "None (paperwork is optional)"}</dd>
+              <dd>{data.delivery_note_number ?? "None"}</dd>
             </div>
             <div>
               <dt className="text-slate-500">Shipment document</dt>
@@ -413,9 +411,9 @@ export function DispatchPreparePage() {
                 Confirm dispatch
               </Button>
             ) : null}
-            {data.picking_request_id ? (
+            {data.delivery_note_id ? (
               <Button asChild variant="outline">
-                <Link to={`/picking/${data.picking_request_id}`}>Open packing</Link>
+                <Link to={`/deliveries/${data.delivery_note_id}`}>Open delivery note</Link>
               </Button>
             ) : null}
           </div>
@@ -454,7 +452,11 @@ function ReservationTable({
     sku: string
     product_name: string
     zone_code: string
+    zone_name?: string | null
     crate_code: string
+    crate_name?: string | null
+    godown_code?: string | null
+    godown_name?: string | null
     manufacturer_lot_code: string | null
     expiry_date: string | null
     reserved_cases: number
@@ -483,7 +485,7 @@ function ReservationTable({
                 {row.sku} · {row.product_name}
               </td>
               <td className="px-4 py-3">
-                {row.zone_code} / {row.crate_code}
+                {formatStorageLocationCode(row)}
               </td>
               <td className="px-4 py-3">
                 {row.manufacturer_lot_code ?? "—"}

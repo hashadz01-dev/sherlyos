@@ -19,7 +19,7 @@
 
 - Sidebar item **Profile** (`/alm/profile`) sits in ALM above **Leave & Applications**. The menu shows the word Profile, not the employee’s personal name.
 - The page uses the same banner and card layout as the HR employee profile, and loads own data via `alm_get_my_profile`: photo, contact/work details, shift, today’s In/Out, casual leave, month punch-in calendar, and punch-in record. Today’s punch box and the attendance calendar sit at the top of the page, under the profile banner. Statutory, bank, and salary stay on the admin employee page.
-- **Punch-in device** at the top of Profile matches ALM Overview. The same RPC returns active devices and, when a serial is chosen, filters today’s punch, the month calendar, and the punch-in record.
+- Employees see today’s punch, the month calendar, and the punch-in record across every punch-in device. **Admin** Profile keeps the **Punch-in device** filter; when a serial is chosen, the same RPC filters those punch figures.
 - Own profile details sit in one **Profile** card (contact, personal, work, shift, and address). Shift hours appear there as **8:30 AM – 5:30 PM** unless HR recorded a different shift. The Employment, Shift & schedule, and Address cards are not shown. Date of exit, Work location, and Notes stay off this page.
 - **Edit profile** on the banner lets the signed-in employee update name, phone, email, date of birth, gender, emergency contact, and address via `alm_update_my_profile`. Designation, department, shift, and leave stay HR-controlled.
 - Unlinked logins still showcase the sign-in name. Punch and leave figures appear after Admin links the login to an HR employee.
@@ -40,7 +40,15 @@
 ## Staff calendar
 
 - Path: `/alm/staff-calendar` (needs `attendance.read`). Optional `?emp=<employee-id>`.
-- Left: searchable active staff (Owner / punch-exempt designations excluded). Right: month grid coloured by present / LOP / leave / holiday / weekly off from punches, leave applications, and the holiday calendar.
+- Left: searchable active staff (Owner / punch-exempt designations excluded). Right: month grid coloured by present / ½ LOP / LOP / leave / holiday / weekly off from punches, leave applications, and the holiday calendar.
+
+## Attendance config
+
+- Path: `/alm/config` (needs `attendance.read`; Admin with `attendance.manage` can save).
+- Mercy minutes default to **15**. Each employee gets **2** mercies per month, shared by late punch-in and early punch-out. A day with both delays uses two mercies.
+- After those mercies are used, another delay inside the mercy window is **½ LOP**.
+- Extra minutes after the mercy window default to **15**. A delay in that extra window is **½ LOP**. A longer delay is **full LOP**.
+- No morning punch-in is full LOP. No evening punch-out is half LOP.
 
 ## Attendance corrections
 

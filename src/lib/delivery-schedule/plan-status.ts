@@ -96,10 +96,11 @@ export function buildRouteDayPlanRows(input: {
   vehicleByPerson: Record<string, { id: string; label: string } | null | undefined>
 }): RouteDayPlanRow[] {
   return input.beakers.map((beaker) => {
-    const personId = beaker.rows[0]?.delivery_person_id ?? null
+    // A generated note is not scheduled yet, so fall back to the route-list driver.
+    const personId = beaker.rows[0]?.delivery_person_id ?? beaker.deliveryPersonId ?? null
     const personName =
-      beaker.deliveryPersonName?.trim() ||
       beaker.rows[0]?.delivery_person_name?.trim() ||
+      beaker.deliveryPersonName?.trim() ||
       "Unassigned"
     const vehicle = input.vehicleByPerson[personId ?? ""] ?? null
     const { noteStatus, godownStatus } = deriveRouteDayStatuses({

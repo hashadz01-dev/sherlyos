@@ -183,6 +183,27 @@ export async function listEmployeeLeaveInRange(
   return (data ?? []) as LeaveApplication[]
 }
 
+/**
+ * Leave rows overlapping an inclusive IST window. Admin leave readers see every employee.
+ */
+export async function listLeaveApplicationsInRange(
+  fromDate: string,
+  toDate: string,
+): Promise<LeaveApplication[]> {
+  const supabase = getSupabaseBrowserClient()
+  if (!supabase) throw new Error("Supabase is not configured.")
+  const { data, error } = await supabase
+    .from("leave_applications")
+    .select(
+      "id, employee_id, leave_type, from_date, to_date, days, reason, status, created_by, created_at, updated_at",
+    )
+    .lte("from_date", toDate)
+    .gte("to_date", fromDate)
+    .order("from_date")
+  if (error) throw new Error(error.message)
+  return (data ?? []) as LeaveApplication[]
+}
+
 /** Create or update a holiday (leave.manage). */
 export async function upsertHoliday(input: {
   id?: string | null

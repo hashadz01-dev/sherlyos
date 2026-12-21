@@ -62,7 +62,7 @@ export function ReceiptEditorPage() {
     <section>
       <PageHeader
         title="New receipt"
-        description="Save a draft for the godown you work at. After saving, attach required proof of receiving on the receipt page (camera or file). Submitting asks a Store Keeper to verify accepted cases. Saving does not add stock."
+        description="Save a draft for the godown you work at. After saving, attach required proof of receiving and lot cases on the receipt page. Submitting asks Accounts to verify or reject accepted cases. Saving does not add stock."
         action={
           <Button asChild variant="outline">
             <Link to="/receiving">Back to receiving</Link>

@@ -21,6 +21,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { useDocumentTitle } from "@/hooks/use-document-title"
+import { useAccess } from "@/lib/access/use-access"
 import {
   getMyProfile,
   myProfileKeys,
@@ -29,8 +30,9 @@ import {
   type MyProfilePunchDay,
   type SidebarProfileEmployee,
 } from "@/lib/alm/sidebar-profile"
+import { attendanceRuleKeys, getAttendanceRules } from "@/lib/attendance/mercy-api"
 import {
-  classifyStaffDay,
+  classifyStaffMonth,
   countPresentDays,
   type StaffDayKind,
   type StaffDayView,
@@ -121,6 +123,7 @@ function genderLabel(raw: string | null | undefined): string | null {
 
 const LEGEND: { kind: StaffDayKind; label: string; className: string }[] = [
   { kind: "present", label: "Present", className: "bg-emerald-500" },
+  { kind: "half_lop", label: "½ LOP", className: "bg-amber-500" },
   { kind: "lop", label: "LOP", className: "bg-rose-500" },
   { kind: "leave", label: "Leave", className: "bg-sky-500" },
   { kind: "leave_pending", label: "Leave awaiting approval", className: "bg-sky-300" },
@@ -218,6 +221,8 @@ function dayCellClass(kind: StaffDayKind, selected: boolean): string {
   switch (kind) {
     case "present":
       return `${base} border-emerald-200 bg-emerald-50 text-emerald-950${selectedRing}`
+    case "half_lop":
+      return `${base} border-amber-200 bg-amber-50 text-amber-950${selectedRing}`
     case "lop":
       return `${base} border-rose-200 bg-rose-50 text-rose-950${selectedRing}`
     case "leave":
@@ -236,6 +241,9 @@ function dayCellClass(kind: StaffDayKind, selected: boolean): string {
 export function MyProfilePage() {
   useDocumentTitle("Profile")
   const queryClient = useQueryClient()
+  const access = useAccess()
+  // Device filtering is an Admin attendance control. Staff keep the merged punch record.
+  const isAdmin = access.roles.includes("admin")
   const todayKey = istDateKey()
   const todayParts = parseDateKey(todayKey)
   const [year, setYear] = useState(todayParts.year)
@@ -247,10 +255,12 @@ export function MyProfilePage() {
 
   const fromDate = toDateKey(year, month, 1)
   const toDate = toDateKey(year, month, daysInMonth(year, month))
+  // Employees always read every device; only Admin can narrow the serial.
+  const activeDeviceSerial = isAdmin ? deviceSerial : "all"
 
   const profile = useQuery({
-    queryKey: myProfileKeys.month(fromDate, toDate, deviceSerial),
-    queryFn: () => getMyProfile(fromDate, toDate, deviceSerial),
+    queryKey: myProfileKeys.month(fromDate, toDate, activeDeviceSerial),
+    queryFn: () => getMyProfile(fromDate, toDate, activeDeviceSerial),
     staleTime: 60_000,
     // Keep the punch-in device dropdown mounted while the filtered month reloads.
     placeholderData: keepPreviousData,
@@ -274,6 +284,10 @@ export function MyProfilePage() {
     queryFn: () => getLeaveApprover(employee?.id),
     enabled: Boolean(employee?.id),
   })
+  const attendanceRules = useQuery({
+    queryKey: attendanceRuleKeys.all,
+    queryFn: getAttendanceRules,
+  })
 
   const shiftStart = shift?.start_time ?? DEFAULT_SHIFT_START
   const shiftEnd = shift?.end_time ?? DEFAULT_SHIFT_END
@@ -295,28 +309,49 @@ export function MyProfilePage() {
 
   const dayViews = useMemo(() => {
     const grid = buildMonthGrid(year, month)
+    const dateKeys = grid.flatMap((cell) => (cell.dateKey ? [cell.dateKey] : []))
+    const classified = classifyStaffMonth({
+      dateKeys,
+      todayKey,
+      punches: punchByDate,
+      holidays: data?.holidays ?? [],
+      leaveApplications: data?.leave_applications ?? [],
+      shiftStart: shift?.start_time,
+      shiftEnd: shift?.end_time,
+      rules: attendanceRules.data,
+    })
     const views = new Map<string, StaffDayView>()
-    for (const cell of grid) {
-      if (!cell.dateKey) continue
-      const view = classifyStaffDay({
-        dateKey: cell.dateKey,
-        todayKey,
-        punch: punchByDate.get(cell.dateKey) ?? null,
-        holidays: data?.holidays ?? [],
-        leaveApplications: data?.leave_applications ?? [],
-      })
-      if (punchExempt && (view.kind === "lop" || view.label === "No punch")) {
-        views.set(cell.dateKey, { ...view, kind: "empty", label: "" })
+    for (const [dateKey, view] of classified) {
+      if (
+        punchExempt &&
+        (view.kind === "lop" || view.kind === "half_lop" || view.label === "No punch")
+      ) {
+        views.set(dateKey, { ...view, kind: "empty", label: "" })
       } else {
-        views.set(cell.dateKey, view)
+        views.set(dateKey, view)
       }
     }
     return views
-  }, [year, month, todayKey, punchByDate, data?.holidays, data?.leave_applications, punchExempt])
+  }, [
+    year,
+    month,
+    todayKey,
+    punchByDate,
+    data?.holidays,
+    data?.leave_applications,
+    punchExempt,
+    shift?.start_time,
+    shift?.end_time,
+    attendanceRules.data,
+  ])
 
   const presentCount = useMemo(() => countPresentDays([...dayViews.values()]), [dayViews])
   const lopCount = useMemo(
     () => [...dayViews.values()].filter((day) => day.kind === "lop").length,
+    [dayViews],
+  )
+  const halfLopCount = useMemo(
+    () => [...dayViews.values()].filter((day) => day.kind === "half_lop").length,
     [dayViews],
   )
 
@@ -396,7 +431,10 @@ export function MyProfilePage() {
     onError: (error: Error) => notify.error(error.message),
   })
 
-  if (profile.isPending) return <LoadingBlock label="Loading profile…" />
+  // Wait for roles so Admin does not flash the employee Profile without the device filter.
+  if (profile.isPending || access.loading || attendanceRules.isPending) {
+    return <LoadingBlock label="Loading profile…" />
+  }
 
   if (profile.isError) {
     return (
@@ -428,31 +466,28 @@ export function MyProfilePage() {
 
   return (
     <section className="mx-auto max-w-6xl space-y-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <nav className="flex flex-wrap items-center gap-1.5 text-sm text-slate-500">
-          <span>ALM</span>
-          <span aria-hidden>/</span>
-          <span className="font-medium text-slate-800">Profile</span>
-        </nav>
-        <label className="grid gap-1.5 text-sm font-medium">
-          <span className="leading-none text-slate-600">Punch-in device</span>
-          <select
-            aria-label="Punch-in device filter"
-            value={deviceSerial}
-            onChange={(event) =>
-              setDeviceSerial(event.target.value === "all" ? "all" : event.target.value)
-            }
-            className="h-10 min-w-[14rem] rounded-lg border border-input bg-transparent px-2.5 text-sm"
-          >
-            <option value="all">All punch-in devices</option>
-            {(data?.devices ?? []).map((device) => (
-              <option key={device.serial_number} value={device.serial_number}>
-                {punchDeviceLabel(device.device_name, device.location)}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
+      {isAdmin ? (
+        <div className="flex justify-end">
+          <label className="grid gap-1.5 text-sm font-medium">
+            <span className="leading-none text-slate-600">Punch-in device</span>
+            <select
+              aria-label="Punch-in device filter"
+              value={deviceSerial}
+              onChange={(event) =>
+                setDeviceSerial(event.target.value === "all" ? "all" : event.target.value)
+              }
+              className="h-10 min-w-[14rem] rounded-lg border border-input bg-transparent px-2.5 text-sm"
+            >
+              <option value="all">All punch-in devices</option>
+              {(data?.devices ?? []).map((device) => (
+                <option key={device.serial_number} value={device.serial_number}>
+                  {punchDeviceLabel(device.device_name, device.location)}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      ) : null}
 
       <article className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
         <div
@@ -620,7 +655,7 @@ export function MyProfilePage() {
                 <p className="text-xs text-muted-foreground">
                   {punchExempt
                     ? "Leave-only · punch calendar is not required"
-                    : `${presentCount} present · ${lopCount} LOP`}
+                    : `${presentCount} present · ${halfLopCount} ½ LOP · ${lopCount} LOP`}
                 </p>
               </div>
               <Button
@@ -657,8 +692,9 @@ export function MyProfilePage() {
                       className={dayCellClass(view.kind, cell.dateKey === selectedDate)}
                     >
                       <span className="text-sm font-semibold">{cell.dayOfMonth}</span>
-                      {view.kind === "present" ? (
+                      {view.kind === "present" || view.kind === "half_lop" || (view.kind === "lop" && view.inTime) ? (
                         <span className="mt-1 text-[10px] leading-tight tabular-nums">
+                          {view.label !== "Present" ? `${view.label} · ` : ""}
                           {view.inTime}
                           {view.outTime ? ` – ${view.outTime}` : ""}
                         </span>

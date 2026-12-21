@@ -13,8 +13,13 @@ import {
 import {
   buildDeliveryRuns,
   listDeliveryRuns,
+  listRouteDayCrew,
   sendDeliveryRun,
 } from "@/lib/delivery-schedule/api"
+import {
+  assertRouteDayCrewReady,
+  ROUTE_DAY_CREW_REQUIRED,
+} from "@/lib/delivery-schedule/route-day-crew"
 import { scheduleNoteFromRouteDayCrew } from "@/lib/delivery-schedule/send-route-day"
 
 /** A draft sheet is still with the Office Manager; sent/acknowledged is already with godown. */
@@ -56,6 +61,19 @@ export async function sendDeliveryNoteToGodownManager(input: {
       "Set the delivery date and person on the delivery plan, then send this note to the Store Keeper.",
     )
   }
+  if (!note.delivery_route_id) {
+    throw new Error(ROUTE_DAY_CREW_REQUIRED)
+  }
+
+  // Note-page send uses the crew already saved on the delivery plan.
+  const crew = (await listRouteDayCrew(note.delivery_date)).find(
+    (item) => item.route_id === note.delivery_route_id,
+  )
+  assertRouteDayCrewReady({
+    vehicleId: crew?.vehicle_id ?? null,
+    deliveryPersonId: crew?.driver_id ?? null,
+    helpers: crew?.helpers ?? [],
+  })
 
   // Rebuild so a note that just auto-bucketed is on today's draft sheet.
   await buildDeliveryRuns(note.delivery_date)

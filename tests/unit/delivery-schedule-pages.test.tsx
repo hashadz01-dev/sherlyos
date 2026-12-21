@@ -371,7 +371,7 @@ describe("Store Keeper run sheets", () => {
     expect(await screen.findByRole("heading", { name: "Godown notes" })).toBeInTheDocument()
     expect(await screen.findByText("DR-1")).toBeInTheDocument()
     const card = screen.getByRole("link", { name: /DR-1/ })
-    expect(card).toHaveTextContent("With Store Keeper")
+    expect(card).toHaveTextContent("To be acknowledged")
     expect(screen.queryByRole("tab")).not.toBeInTheDocument()
     expect(api.listDeliverySchedule).not.toHaveBeenCalled()
   })
@@ -382,7 +382,7 @@ describe("Store Keeper run sheets", () => {
     access.permissions = ["delivery_runs.receive", "picking.allocate"]
     renderAt("/delivery-plan/runs/run-1")
     const user = userEvent.setup()
-    await user.click(await screen.findByRole("button", { name: "Accept and hold stock" }))
+    await user.click(await screen.findByRole("button", { name: "Accept order" }))
     await user.click(screen.getByRole("button", { name: "Confirm accept" }))
     await waitFor(() =>
       expect(api.acknowledgeDeliveryRun).toHaveBeenCalledWith({
@@ -393,22 +393,25 @@ describe("Store Keeper run sheets", () => {
     )
   })
 
-  it("opens packing from an accepted stop", async () => {
+  it("shows godown products for the driver and skips packing", async () => {
     api.getDeliveryRun.mockResolvedValue(
       runDetail(
         { status: "acknowledged", version: 4 },
         {
           allocation_status: "allocated",
-          picking: { id: "pick-1", request_number: "PK-1", status: "allocated" },
+          picking: { id: "pick-1", request_number: "PK-1", status: "ready_for_dispatch" },
         },
       ),
     )
-    access.permissions = ["delivery_runs.receive", "picking.allocate"]
+    access.permissions = ["delivery_runs.receive", "picking.allocate", "dispatch.confirm"]
     renderAt("/delivery-plan/runs/run-1")
-    expect(await screen.findAllByRole("link", { name: /Start packing/ })).not.toHaveLength(0)
-    expect(screen.getAllByRole("link", { name: /Start packing/ })[0]).toHaveAttribute(
+    expect(await screen.findByRole("heading", { name: "Godown products for the driver" })).toBeInTheDocument()
+    expect(screen.getAllByText("Soap").length).toBeGreaterThan(0)
+    expect(screen.queryByRole("link", { name: /Start packing/ })).not.toBeInTheDocument()
+    expect(screen.queryByText(/Pack each stop before dispatch/)).not.toBeInTheDocument()
+    expect(screen.getAllByRole("link", { name: "Open dispatch" })[0]).toHaveAttribute(
       "href",
-      "/picking/pick-1",
+      "/dispatch",
     )
   })
 })

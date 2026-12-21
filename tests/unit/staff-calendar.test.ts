@@ -87,8 +87,8 @@ describe("staff day classification", () => {
         dateKey: "2026-12-08",
         todayKey: "2026-12-15",
         punch: {
-          first_punch_at: "2026-12-08T03:32:00Z",
-          last_punch_at: "2026-12-08T10:40:00Z",
+          first_punch_at: "2026-12-08T03:00:00Z",
+          last_punch_at: "2026-12-08T12:00:00Z",
           punch_count: 2,
         },
         holidays,
@@ -112,8 +112,8 @@ describe("staff day classification", () => {
         dateKey: "2026-12-08",
         todayKey: "2026-12-15",
         punch: {
-          first_punch_at: "2026-12-08T03:32:00Z",
-          last_punch_at: "2026-12-08T10:40:00Z",
+          first_punch_at: "2026-12-08T03:00:00Z",
+          last_punch_at: "2026-12-08T12:00:00Z",
           punch_count: 2,
         },
         holidays: [],

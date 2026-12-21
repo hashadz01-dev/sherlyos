@@ -22,6 +22,7 @@ import {
 } from "@/lib/delivery-schedule/api"
 import type { RouteDayPlanRow } from "@/lib/delivery-schedule/plan-status"
 import { generatedNotesForRoute } from "@/lib/delivery-schedule/note-review"
+import { assertRouteDayCrewReady } from "@/lib/delivery-schedule/route-day-crew"
 
 function needsRouteDaySchedule(
   note: { delivery_date?: string | null; delivery_person_id?: string | null; delivery_route_id?: string | null },
@@ -61,6 +62,8 @@ export async function sendRouteDayToGodownManager(
   row: RouteDayPlanRow,
   keyFor: (orderId: string) => string,
 ) {
+  // The sheet carries the planned vehicle and crew, so send waits until all three are set.
+  assertRouteDayCrewReady(row)
   if (!row.deliveryPersonId) {
     throw new Error("Assign a driver for this route before sending to the Store Keeper.")
   }

@@ -1,7 +1,6 @@
 /**
  * ALM Overview dashboard — punch-based KPIs, trends, and attention lists.
- * Leave / LOP registers are not live yet, so those figures stay at zero until
- * those modules ship.
+ * Half LOP and LOP follow the configurable monthly mercy rules.
  *
  * When the holiday calendar marks the selected day, the godown is closed and
  * attendance is not required there — a banner says so above the KPI strip.
@@ -56,12 +55,15 @@ import {
   punchDeviceLabel,
 } from "@/lib/attendance/overview"
 import { formatIstTime, istDateKey } from "@/lib/attendance/rules"
+import { attendanceRuleKeys, getAttendanceRules } from "@/lib/attendance/mercy-api"
+import { classifyStaffMonth } from "@/lib/attendance/staff-calendar"
 import {
   employeeKeys,
   listCurrentEmployeeShifts,
   listEmployeeDirectory,
 } from "@/lib/employees/api"
-import { leaveKeys, listHolidays } from "@/lib/leave/api"
+import { isAttendanceExemptDesignation } from "@/lib/employees/rules"
+import { leaveKeys, listHolidays, listLeaveApplicationsInRange } from "@/lib/leave/api"
 import { LEAVE_READ } from "@/lib/leave/rules"
 import { useAccess } from "@/lib/access/use-access"
 import { cn } from "cn"
@@ -129,13 +131,23 @@ export function AlmHubPage() {
     queryFn: () => listHolidays(holidayYear),
     enabled: canReadHolidays,
   })
+  const attendanceRules = useQuery({
+    queryKey: attendanceRuleKeys.all,
+    queryFn: getAttendanceRules,
+  })
+  const leaveRows = useQuery({
+    queryKey: ["leave", "range", fromDate, workDate],
+    queryFn: () => listLeaveApplicationsInRange(fromDate, workDate),
+    enabled: canReadHolidays,
+  })
 
   const loading =
     employees.isLoading ||
     shifts.isLoading ||
     devices.isLoading ||
     dayPunches.isLoading ||
-    rangePunches.isLoading
+    rangePunches.isLoading ||
+    attendanceRules.isLoading
 
   const error =
     employees.error ||
@@ -165,10 +177,53 @@ export function AlmHubPage() {
       : filtered
   }, [dayPunches.data, deviceSerial])
 
-  const kpis = useMemo(
-    () => buildOverviewKpis(staff, companyDayRows, "all"),
-    [staff, companyDayRows],
-  )
+  const kpis = useMemo(() => {
+    const base = buildOverviewKpis(staff, companyDayRows, "all")
+    const shiftByEmployeeId = new Map(shiftList.map((row) => [row.employee_id, row]))
+    const punchesByEmployee = new Map<string, Map<string, (typeof companyRangeRows)[number]>>()
+    for (const row of companyRangeRows) {
+      if (!row.employee_id) continue
+      const month = punchesByEmployee.get(row.employee_id) ?? new Map()
+      month.set(row.work_date, row)
+      punchesByEmployee.set(row.employee_id, month)
+    }
+
+    let present = 0
+    let halfLop = 0
+    let lop = 0
+    for (const person of staff) {
+      if (person.status !== "active") continue
+      if (isAttendanceExemptDesignation(person.designation)) continue
+      const views = classifyStaffMonth({
+        dateKeys,
+        todayKey: istDateKey(),
+        punches: punchesByEmployee.get(person.id) ?? new Map(),
+        holidays: holidays.data ?? [],
+        leaveApplications: (leaveRows.data ?? []).filter(
+          (row) => row.employee_id === person.id,
+        ),
+        shiftStart: shiftByEmployeeId.get(person.id)?.start_time,
+        shiftEnd: shiftByEmployeeId.get(person.id)?.end_time,
+        rules: attendanceRules.data,
+      })
+      const view = views.get(workDate)
+      if (view?.kind === "present") present += 1
+      if (view?.kind === "half_lop") halfLop += 1
+      if (view?.kind === "lop") lop += 1
+    }
+
+    return { ...base, present, halfLop, lop }
+  }, [
+    staff,
+    companyDayRows,
+    companyRangeRows,
+    shiftList,
+    dateKeys,
+    workDate,
+    holidays.data,
+    leaveRows.data,
+    attendanceRules.data,
+  ])
   const attention = useMemo(
     () => buildAttentionRows(staff, companyDayRows, "all", shiftList),
     [staff, companyDayRows, shiftList],
@@ -232,8 +287,7 @@ export function AlmHubPage() {
             {scopeLabel}
           </p>
           <p className="mt-2 text-xs text-slate-500">
-            Present and pending punch use live device punches. Leave and LOP stay at
-            zero until those registers are built.
+            Present, half LOP, and LOP follow punch times and the monthly mercy rules.
           </p>
         </div>
         <div className="flex flex-wrap items-end gap-2">

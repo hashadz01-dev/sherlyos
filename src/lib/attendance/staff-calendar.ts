@@ -8,11 +8,17 @@ import {
   isAttendanceExpectedDay,
   isIstSunday,
 } from "@/lib/attendance/overview"
+import {
+  classifyPunchDay,
+  DEFAULT_ATTENDANCE_MERCY_RULES,
+  type AttendanceMercyRules,
+} from "@/lib/attendance/mercy-rules"
 import { formatIstTime } from "@/lib/attendance/rules"
 import type { Holiday, LeaveApplication } from "@/lib/leave/api"
 
 export type StaffDayKind =
   | "present"
+  | "half_lop"
   | "lop"
   | "leave"
   | "leave_pending"
@@ -151,6 +157,74 @@ export function classifyStaffDay(args: {
 /** Count payable-style present days in a month (present cells only). */
 export function countPresentDays(days: readonly StaffDayView[]): number {
   return days.filter((day) => day.kind === "present").length
+}
+
+function punchView(
+  base: StaffDayView,
+  kind: StaffDayKind,
+  label: string,
+): StaffDayView {
+  return { ...base, kind, label }
+}
+
+/**
+ * Classify a month in date order so the shared mercy allowance is consumed
+ * from the first late/early punch onward.
+ */
+export function classifyStaffMonth(args: {
+  dateKeys: readonly string[]
+  todayKey: string
+  punches: ReadonlyMap<string, StaffDayPunch>
+  holidays: readonly Holiday[]
+  leaveApplications: readonly LeaveApplication[]
+  shiftStart?: string | null
+  shiftEnd?: string | null
+  rules?: AttendanceMercyRules
+  now?: Date
+}): Map<string, StaffDayView> {
+  const rules = args.rules ?? DEFAULT_ATTENDANCE_MERCY_RULES
+  const views = new Map<string, StaffDayView>()
+  let merciesLeft = rules.monthly_mercy_count
+  const ordered = [...args.dateKeys].sort()
+
+  for (const dateKey of ordered) {
+    const punch = args.punches.get(dateKey) ?? null
+    const base = classifyStaffDay({
+      dateKey,
+      todayKey: args.todayKey,
+      punch,
+      holidays: args.holidays,
+      leaveApplications: args.leaveApplications,
+    })
+
+    // Leave, holiday, and weekly off stay ahead of punch LOP.
+    if (base.kind !== "present" || !punch) {
+      views.set(dateKey, base)
+      continue
+    }
+
+    const outcome = classifyPunchDay({
+      workDate: dateKey,
+      todayKey: args.todayKey,
+      punch,
+      shiftStart: args.shiftStart,
+      shiftEnd: args.shiftEnd,
+      rules,
+      merciesLeft,
+      now: args.now,
+    })
+    merciesLeft = outcome.merciesLeft
+
+    if (outcome.band === "lop") {
+      views.set(dateKey, punchView(base, "lop", "LOP"))
+    } else if (outcome.band === "half_lop") {
+      views.set(dateKey, punchView(base, "half_lop", "½ LOP"))
+    } else {
+      views.set(dateKey, base)
+    }
+  }
+
+  return views
 }
 
 /** Format HH:MM[:SS] shift clocks as "8:30 AM – 5:30 PM". */

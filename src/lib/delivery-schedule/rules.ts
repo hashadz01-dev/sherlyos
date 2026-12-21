@@ -125,7 +125,8 @@ export function runStatusLabel(status: DeliveryRunStatus): string {
     case "draft":
       return "Not sent yet"
     case "sent":
-      return "With Store Keeper"
+      // Sent sheets wait for the Store Keeper to accept them.
+      return "To be acknowledged"
     case "acknowledged":
       return "Accepted"
     case "cancelled":
@@ -378,6 +379,7 @@ export type RouteBeakerCell<T extends ScheduleRowLike> = {
   rows: T[]
   /** Verified orders for shops on this route that still need Create & send. */
   pendingOrders: BeakerPendingOrder[]
+  deliveryPersonId: string | null
   deliveryPersonName: string | null
 }
 
@@ -456,6 +458,8 @@ export function planningRouteBeakerBoard<T extends ScheduleRouteRow>(args: {
   pendingOrders?: readonly BeakerPendingOrder[]
   /** Delivery person mapped to each route list name. */
   peopleByList?: Record<string, string | null | undefined>
+  /** Profile id for the person mapped to each route list. */
+  personIdsByList?: Record<string, string | null | undefined>
   /** Preferred display order for known route lists. */
   listOrder?: readonly string[]
   now?: Date
@@ -464,6 +468,7 @@ export function planningRouteBeakerBoard<T extends ScheduleRouteRow>(args: {
   const from = earliestDeliveryDay(now)
   const listOrder = args.listOrder ?? []
   const peopleByList = args.peopleByList ?? {}
+  const personIdsByList = args.personIdsByList ?? {}
   const active = args.routes.filter((route) => route.is_active)
 
   const notesByRouteDate = new Map<string, T[]>()
@@ -511,6 +516,7 @@ export function planningRouteBeakerBoard<T extends ScheduleRouteRow>(args: {
       .slice()
       .sort((left, right) => left.sort_order - right.sort_order)
     const personName = listName ? (peopleByList[listName] ?? null) : null
+    const personId = listName ? (personIdsByList[listName] ?? null) : null
 
     // Annotate so the unconfirmed column can join Mon–Sat without literal narrowing.
     const dayColumns: RouteBeakerListGroup<T>["days"] = openDays
@@ -533,6 +539,7 @@ export function planningRouteBeakerBoard<T extends ScheduleRouteRow>(args: {
             shops: route.shops,
             rows,
             pendingOrders,
+            deliveryPersonId: personId,
             deliveryPersonName: personName,
           } satisfies RouteBeakerCell<T>
         })
@@ -569,6 +576,7 @@ export function planningRouteBeakerBoard<T extends ScheduleRouteRow>(args: {
           rows: [],
           // Still surface pending orders on unconfirmed routes so OM sees the gap.
           pendingOrders: pendingByRoute.get(route.id) ?? [],
+          deliveryPersonId: personId,
           deliveryPersonName: personName,
         })),
       })

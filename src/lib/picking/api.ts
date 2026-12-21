@@ -247,6 +247,14 @@ export function reserveOrderAllocation(input: {
   return pickingRpc<PickingDetail>("reserve_order_allocation", input).then(asPickingDetail)
 }
 
+/** Full reserved godown cases become the dispatch quantity. Packing counts are skipped. */
+export function releaseOrderPickForDispatch(input: {
+  target_order: string
+  idempotency_key: string
+}) {
+  return pickingRpc<PickingDetail>("release_order_pick_for_dispatch", input).then(asPickingDetail)
+}
+
 export function startPicking(input: {
   target_request: string
   expected_version: number

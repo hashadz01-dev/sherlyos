@@ -58,6 +58,7 @@ import {
   dispatchStatusTone,
   isStaleDispatchVersion,
 } from "@/lib/dispatch/rules"
+import { formatStorageLocationCode } from "@/lib/warehouse/labels"
 
 function nextKey(prefix: string) {
   return `${prefix}-${crypto.randomUUID()}`
@@ -120,7 +121,8 @@ export function DispatchDetailPage() {
   const loadWeight = useQuery({
     queryKey: ["order-load-weight", request?.order_id ?? ""],
     queryFn: () => getOrderLoadWeight(request!.order_id),
-    enabled: Boolean(request?.order_id) && can("deliveries.assign"),
+    // Any role that can open this dispatch needs the kilograms, not only assigners.
+    enabled: Boolean(request?.order_id),
   })
   const shopRoutes = useQuery({
     queryKey: dispatchKeys.shopRoutes(request?.shop_id ?? ""),
@@ -324,6 +326,7 @@ export function DispatchDetailPage() {
           assigneesError={assignees.error?.message ?? null}
           vehicles={vehicles.data ?? []}
           loadWeight={loadWeight.data ?? null}
+          loadWeightLoading={loadWeight.isLoading}
           shopRoutes={shopRoutes.data ?? []}
           assigneeSlots={assigneeSlots}
           vehicle={vehicle}
@@ -373,7 +376,7 @@ export function DispatchDetailPage() {
         open={cancelOpen}
         onOpenChange={setCancelOpen}
         title="Cancel dispatch"
-        description="Allowed only before stock is consumed. Packing stays ready for a new dispatch."
+        description="Allowed only before stock is consumed. The delivery note stays ready for a new dispatch."
         footer={
           <>
             <Button type="button" variant="outline" onClick={() => setCancelOpen(false)}>
@@ -575,6 +578,7 @@ function DispatchBody({
   assigneesError,
   vehicles,
   loadWeight,
+  loadWeightLoading,
   shopRoutes,
   assigneeSlots,
   vehicle,
@@ -601,6 +605,7 @@ function DispatchBody({
   assigneesError: string | null
   vehicles: AssignableVehicle[]
   loadWeight: LoadWeightSummary | null
+  loadWeightLoading: boolean
   shopRoutes: ShopRouteLabel[]
   assigneeSlots: string[]
   vehicle: string
@@ -678,14 +683,6 @@ function DispatchBody({
           </dd>
         </div>
         <div>
-          <dt className="text-slate-500">Packing</dt>
-          <dd>
-            <Link className="underline" to={`/picking/${request.picking_request_id}`}>
-              {request.picking_request_number}
-            </Link>
-          </dd>
-        </div>
-        <div>
           <dt className="text-slate-500">Delivery note</dt>
           <dd>
             {request.delivery_note_id ? (
@@ -726,7 +723,9 @@ function DispatchBody({
         </div>
         <div className="min-w-0">
           <dt className="text-slate-500">Containment weight</dt>
-          <dd className="break-words leading-snug">{loadWeightLabel(loadWeight)}</dd>
+          <dd className="break-words leading-snug">
+            {loadWeightLoading ? "Loading…" : loadWeightLabel(loadWeight)}
+          </dd>
         </div>
         <div>
           <dt className="text-slate-500">Godown dispatch time</dt>
@@ -1073,7 +1072,7 @@ function DispatchBody({
                       {row.sku} · {row.product_name}
                     </td>
                     <td className="px-4 py-3">
-                      {row.zone_code} / {row.crate_code}
+                      {formatStorageLocationCode(row)}
                     </td>
                     <td className="px-4 py-3">
                       {row.manufacturer_lot_code ?? "—"}

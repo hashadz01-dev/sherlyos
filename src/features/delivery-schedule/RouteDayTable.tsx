@@ -17,6 +17,7 @@ import {
   allReviewNotesViewed,
   reviewNotesForRoute,
 } from "@/lib/delivery-schedule/note-review"
+import { routeDayCrewReady } from "@/lib/delivery-schedule/route-day-crew"
 import { assessPlanLoad, type PlanLoadAssessment } from "@/lib/vehicles/capacity"
 import type { LoadWeightSummary } from "@/lib/products/weight"
 import { cn } from "cn"
@@ -239,18 +240,35 @@ function RouteRow({
   })
   const reviewNotes = reviewNotesForRoute(row, generatedNotes, scheduleNotes)
   const canCreateNotes = canIssue && row.pendingCount > 0
-  const canSendToGodown =
+  // Show Send as soon as the note exists. The handoff itself still waits for review and crew.
+  const noteWaitingToSend =
     canManage &&
     row.pendingCount === 0 &&
-    (!row.runStatus || row.runStatus === "draft") &&
-    allReviewNotesViewed(reviewNotes, viewedNoteIds)
+    reviewNotes.length > 0 &&
+    (!row.runStatus || row.runStatus === "draft")
+  const canSendToGodown =
+    noteWaitingToSend &&
+    allReviewNotesViewed(reviewNotes, viewedNoteIds) &&
+    routeDayCrewReady(row)
+  const todoNote = !noteWaitingToSend
+    ? null
+    : !routeDayCrewReady(row)
+      ? "To be done: select vehicle, driver, and helper."
+      : !allReviewNotesViewed(reviewNotes, viewedNoteIds)
+        ? "To be done: review the delivery note."
+        : "To be done: send the delivery note."
 
   return (
     <tr
       className="cursor-pointer border-b border-[#e4f0f9] text-[#163a5c] hover:bg-[#f5fafd]/90"
       onClick={() => onOpen(row)}
     >
-      <td className="px-3 py-2.5 font-medium text-[#0a3f78]">{row.routeName}</td>
+      <td className="px-3 py-2.5 font-medium text-[#0a3f78]">
+        {row.routeName}
+        {todoNote ? (
+          <span className="mt-0.5 block text-xs font-normal text-amber-700">{todoNote}</span>
+        ) : null}
+      </td>
       <td className="px-3 py-2.5">{row.deliveryPersonName}</td>
       <td className="px-3 py-2.5 tabular-nums">{row.shopCount}</td>
       <td className="px-3 py-2.5 tabular-nums">
@@ -293,14 +311,22 @@ function RouteRow({
               {creating ? "Creating…" : "Create delivery note"}
             </Button>
           ) : null}
-          {canSendToGodown ? (
+          {noteWaitingToSend ? (
             <Button
               type="button"
               size="sm"
               disabled={sending}
-              onClick={() => onSend(row)}
+              title={
+                canSendToGodown
+                  ? undefined
+                  : "Open the route, review the note, and select vehicle, driver, and helper before sending."
+              }
+              onClick={() => {
+                if (canSendToGodown) onSend(row)
+                else onOpen(row)
+              }}
             >
-              {sending ? "Sending…" : "Send to Store Keeper"}
+              {sending ? "Sending…" : "Send delivery note"}
             </Button>
           ) : null}
           <Button type="button" size="sm" variant="ghost" onClick={() => onOpen(row)}>

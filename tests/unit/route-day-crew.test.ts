@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { applyRouteDayCrew, type RouteDayPlanRow } from "@/lib/delivery-schedule/plan-status"
+import { routeDayCrewReady } from "@/lib/delivery-schedule/route-day-crew"
 
 const baseRow: RouteDayPlanRow = {
   key: "route-1",
@@ -49,5 +50,18 @@ describe("applyRouteDayCrew", () => {
     expect(row.vehicleCapacityKg).toBe(500)
     expect(row.deliveryPersonName).toBe("Test Driver")
     expect(row.helpers).toHaveLength(2)
+  })
+})
+
+describe("routeDayCrewReady", () => {
+  it("requires a vehicle, driver, and at least one helper", () => {
+    expect(routeDayCrewReady(baseRow)).toBe(false)
+    expect(
+      routeDayCrewReady({
+        vehicleId: "veh-1",
+        deliveryPersonId: "drv-1",
+        helpers: [{ id: "h1", full_name: "Helper One" }],
+      }),
+    ).toBe(true)
   })
 })

@@ -671,3 +671,8 @@ export const AttendanceCorrectionsPage = lazy(() =>
     default: m.AttendanceCorrectionsPage,
   })),
 )
+export const AlmAttendanceConfigPage = lazy(() =>
+  import("@/features/alm/AlmAttendanceConfigPage").then((m) => ({
+    default: m.AlmAttendanceConfigPage,
+  })),
+)

@@ -66,6 +66,28 @@ async function chooseRefillRequest(page: Page) {
   await combo.selectOption({ label: optionText.trim() })
 }
 
+async function saveDraftLots(page: Page, quantities: string[]) {
+  const quantity = page.getByLabel("Quantity (Cases)")
+  if ((await quantity.count()) === 0) return
+  const classify = page.getByRole("button", { name: "Does not expire" })
+  while ((await classify.count()) > 0) {
+    const remaining = await classify.count()
+    await classify.first().click()
+    await expect(classify).toHaveCount(remaining - 1, { timeout: 20_000 })
+  }
+  for (let index = 0; index < quantities.length; index += 1) {
+    await quantity.nth(index).fill(quantities[index] ?? "")
+    const expiry = page.getByLabel("Expiry date").nth(index)
+    if (await expiry.isEnabled()) {
+      await expiry.fill("2027-12-31")
+    }
+    await page.getByRole("button", { name: "Save attributions" }).nth(index).click()
+    await expect(page.getByText("Lot attributions saved", { exact: false }).first()).toBeVisible({
+      timeout: 20_000,
+    })
+  }
+}
+
 async function fillLinkedLines(page: Page, countedA: string, countedB: string) {
   const zones = page.getByLabel("Zone")
   const crates = page.getByLabel("Destination crate")
@@ -223,6 +245,13 @@ test("accounts cannot open receiving creation", async ({ page }) => {
   await logout(page)
 })
 
+test("store keeper cannot verify a submitted receipt", async ({ page }) => {
+  await login(page, "keeper.m64e2e@example.com")
+  await page.goto("/receiving")
+  await expect(page.getByRole("button", { name: "Verify and post" })).toHaveCount(0)
+  await logout(page)
+})
+
 test("store keepers cannot approve refill from the refill module", async ({ page }) => {
   await login(page, "gm.m64e2e@example.com")
   await page.goto("/refill")
@@ -241,13 +270,15 @@ test("first partial receipt is counted and verified", async ({ page }) => {
   await fillLinkedLines(page, "4", "2")
   await page.getByRole("button", { name: "Save draft" }).click()
   await expect(page.getByRole("heading", { name: /^RC-/ })).toBeVisible({ timeout: 20_000 })
+  await saveDraftLots(page, ["4", "2"])
   await page.getByRole("button", { name: "Submit for verification" }).click()
   await expect(page.getByText("submitted", { exact: false }).first()).toBeVisible({ timeout: 20_000 })
   await logout(page)
 
-  await login(page, "gm.m64e2e@example.com")
+  await login(page, "accounts.m64e2e@example.com")
   await page.goto("/receiving")
   await page.getByRole("link", { name: /^RC-/ }).first().click()
+  await expect(page.getByRole("button", { name: "Save attributions" })).toHaveCount(0)
   await page.getByRole("button", { name: "Verify and post" }).click()
   await page.getByRole("button", { name: "Verify and post" }).last().click()
   await expect(page.getByText("posted", { exact: false }).first()).toBeVisible({ timeout: 20_000 })
@@ -274,11 +305,12 @@ test("second partial receipt updates reconciliation totals", async ({ page }) =>
   await fillLinkedLines(page, "3", "2")
   await page.getByRole("button", { name: "Save draft" }).click()
   await expect(page.getByRole("heading", { name: /^RC-/ })).toBeVisible({ timeout: 20_000 })
+  await saveDraftLots(page, ["3", "2"])
   await page.getByRole("button", { name: "Submit for verification" }).click()
   await expect(page.getByText("submitted", { exact: false }).first()).toBeVisible({ timeout: 20_000 })
   await logout(page)
 
-  await login(page, "gm.m64e2e@example.com")
+  await login(page, "accounts.m64e2e@example.com")
   await page.goto("/receiving")
   await page.getByRole("link", { name: /^RC-/ }).first().click()
   await page.getByRole("button", { name: "Verify and post" }).click()
@@ -339,9 +371,10 @@ test("unlinked receiving still posts accepted cases", async ({ page }) => {
   await page.getByLabel("Selling price per piece (INR)").fill("100")
   await page.getByRole("button", { name: "Save draft" }).click()
   await expect(page.getByRole("heading", { name: /^RC-/ })).toBeVisible({ timeout: 20_000 })
+  await saveDraftLots(page, ["1"])
   await page.getByRole("button", { name: "Submit for verification" }).click()
   await logout(page)
-  await login(page, "gm.m64e2e@example.com")
+  await login(page, "accounts.m64e2e@example.com")
   await page.goto("/receiving")
   await page.getByRole("link", { name: /^RC-/ }).first().click()
   await page.getByRole("button", { name: "Verify and post" }).click()

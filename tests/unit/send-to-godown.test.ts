@@ -11,6 +11,7 @@ const notes = vi.hoisted(() => ({
 const runs = vi.hoisted(() => ({
   buildDeliveryRuns: vi.fn(),
   listDeliveryRuns: vi.fn(),
+  listRouteDayCrew: vi.fn(),
   sendDeliveryRun: vi.fn(),
 }))
 
@@ -22,6 +23,7 @@ vi.mock("@/lib/delivery-notes/api", () => ({
 vi.mock("@/lib/delivery-schedule/api", () => ({
   buildDeliveryRuns: (...args: unknown[]) => runs.buildDeliveryRuns(...args),
   listDeliveryRuns: (...args: unknown[]) => runs.listDeliveryRuns(...args),
+  listRouteDayCrew: (...args: unknown[]) => runs.listRouteDayCrew(...args),
   sendDeliveryRun: (...args: unknown[]) => runs.sendDeliveryRun(...args),
 }))
 
@@ -43,6 +45,7 @@ const sentNote = {
     version: 3,
     delivery_date: "2026-12-19",
     delivery_person_id: "p-1",
+    delivery_route_id: "route-1",
     branch_id: "g-1",
   },
 }
@@ -53,8 +56,17 @@ describe("sendDeliveryNoteToGodownManager", () => {
     notes.getDeliveryNote.mockReset()
     runs.buildDeliveryRuns.mockReset()
     runs.listDeliveryRuns.mockReset()
+    runs.listRouteDayCrew.mockReset()
     runs.sendDeliveryRun.mockReset()
     runs.buildDeliveryRuns.mockResolvedValue({ run_ids: ["run-1"], added: 1 })
+    runs.listRouteDayCrew.mockResolvedValue([
+      {
+        route_id: "route-1",
+        vehicle_id: "veh-1",
+        driver_id: "p-1",
+        helpers: [{ id: "helper-1", full_name: "Helper One" }],
+      },
+    ])
     runs.sendDeliveryRun.mockResolvedValue({})
     crewSchedule.scheduleNoteFromRouteDayCrew.mockReset()
   })
@@ -127,6 +139,7 @@ describe("sendDeliveryNoteToGodownManager", () => {
       ...sentNote.delivery_note,
       delivery_date: "2026-12-21",
       delivery_person_id: "p-1",
+      delivery_route_id: "route-1",
     })
     runs.listDeliveryRuns.mockResolvedValue([
       {
@@ -149,5 +162,28 @@ describe("sendDeliveryNoteToGodownManager", () => {
     expect(crewSchedule.scheduleNoteFromRouteDayCrew).toHaveBeenCalled()
     expect(runs.buildDeliveryRuns).toHaveBeenCalledWith("2026-12-21")
     expect(runs.sendDeliveryRun).toHaveBeenCalled()
+  })
+
+  it("refuses the note-page send when the route day has no helper", async () => {
+    notes.sendDeliveryNote.mockResolvedValue(sentNote)
+    runs.listRouteDayCrew.mockResolvedValue([
+      {
+        route_id: "route-1",
+        vehicle_id: "veh-1",
+        driver_id: "p-1",
+        helpers: [],
+      },
+    ])
+
+    await expect(
+      sendDeliveryNoteToGodownManager({
+        noteId: "dn-1",
+        status: "generated",
+        version: 2,
+        sendKey: "dn-send-key-0001",
+        runKey: "dr-send-key-0001",
+      }),
+    ).rejects.toThrow("Select a vehicle, driver, and helper before sending to the Store Keeper.")
+    expect(runs.sendDeliveryRun).not.toHaveBeenCalled()
   })
 })

@@ -58,10 +58,10 @@ const row = {
   runStatus: null,
   noteStatus: "planned",
   godownStatus: "waiting",
-  vehicleId: null,
-  vehicleLabel: null,
-  vehicleCapacityKg: null,
-  helpers: [],
+  vehicleId: "veh-1",
+  vehicleLabel: "Veero",
+  vehicleCapacityKg: 1500,
+  helpers: [{ id: "helper-1", full_name: "Helper One" }],
 } as RouteDayPlanRow
 
 describe("sendRouteDayToGodownManager", () => {
@@ -150,5 +150,16 @@ describe("sendRouteDayToGodownManager", () => {
       }),
     )
     expect(runs.sendDeliveryRun).toHaveBeenCalled()
+  })
+
+  it("refuses to send when the route day has no vehicle, driver, or helper", async () => {
+    await expect(
+      sendRouteDayToGodownManager(
+        { ...row, vehicleId: null, deliveryPersonId: null, helpers: [] },
+        () => "dn-plan-key-0001",
+      ),
+    ).rejects.toThrow("Select a vehicle, driver, and helper before sending to the Store Keeper.")
+    expect(notes.listDeliveryNotes).not.toHaveBeenCalled()
+    expect(runs.sendDeliveryRun).not.toHaveBeenCalled()
   })
 })

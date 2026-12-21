@@ -433,9 +433,10 @@ function OrderRecordPage({ mode }: { mode: OrderWorkflowMode }) {
 
           {openPicking ? (
             <div>
-              <h2 className="mb-2 text-sm font-medium">Packing fulfilment</h2>
+              <h2 className="mb-2 text-sm font-medium">Godown reservation</h2>
               <p className="mb-2 text-sm text-muted-foreground">
-                {pickingStatusLabel[openPicking.status]} · {openPicking.request_number}. Reserved
+                {pickingStatusLabel[openPicking.status]}
+                {openNote?.delivery_note_number ? ` · ${openNote.delivery_note_number}` : ""}. Reserved
                 quantity is a hold. Stock is not deducted until dispatch.
               </p>
               <ul className="grid gap-2 sm:grid-cols-4 lg:grid-cols-7">
@@ -624,13 +625,13 @@ function OrderRecordPage({ mode }: { mode: OrderWorkflowMode }) {
           <div className="grid gap-4">
             {!isVerification && canAllocatePicking ? (
               <Button asChild variant="outline" className="w-full sm:w-auto">
-                <Link to={`/picking/allocate/${order.id}`}>Allocate for packing</Link>
+                <Link to={`/picking/allocate/${order.id}`}>Allocate stock</Link>
               </Button>
             ) : null}
 
-            {openPicking ? (
+            {canOpenDispatch ? (
               <Button asChild variant="outline" className="w-full sm:w-auto">
-                <Link to={`/picking/${openPicking.id}`}>Open packing</Link>
+                <Link to={`/dispatch/prepare/${order.id}`}>Open dispatch</Link>
               </Button>
             ) : null}
 

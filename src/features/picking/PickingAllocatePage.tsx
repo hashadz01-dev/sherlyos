@@ -9,6 +9,7 @@ import { useAccess } from "@/lib/access/use-access"
 import {
   pickingKeys,
   previewOrderAllocation,
+  releaseOrderPickForDispatch,
   reserveOrderAllocation,
 } from "@/lib/picking/api"
 import { cutoverBlocksPicking, isStalePickingVersion } from "@/lib/picking/rules"
@@ -26,17 +27,27 @@ export function PickingAllocatePage() {
   useDocumentTitle(preview.data ? `Allocate ${preview.data.order_number}` : "Allocate order")
 
   const reserve = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
       if (!preview.data) throw new Error("Preview is not loaded.")
-      return reserveOrderAllocation({
+      const reserved = await reserveOrderAllocation({
         target_order: preview.data.order_id,
         expected_order_version: preview.data.order_version,
         idempotency_key: `pk-reserve-${crypto.randomUUID()}`,
       })
+      // Reserved godown cases go straight to dispatch. Packing counts are not used.
+      return releaseOrderPickForDispatch({
+        target_order: reserved.order_id,
+        idempotency_key: `pk-release-${crypto.randomUUID()}`,
+      })
     },
     onSuccess: async (detail) => {
       await queryClient.invalidateQueries({ queryKey: pickingKeys.queue("pending_allocation") })
-      navigate(`/picking/${detail.id}`)
+      await queryClient.invalidateQueries({ queryKey: ["dispatch-queue"] })
+      navigate(
+        can("dispatch.confirm")
+          ? `/dispatch/prepare/${detail.order_id}`
+          : `/orders/${detail.order_id}`,
+      )
     },
   })
 

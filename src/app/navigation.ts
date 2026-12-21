@@ -168,6 +168,15 @@ export const navigationItems: AppNavItem[] = [
     permission: "attendance.read",
   },
   {
+    to: "/alm/config",
+    label: "Attendance config",
+    title: "Attendance config",
+    description: "Mercy minutes, monthly mercy count, and half-LOP window.",
+    group: "ALM",
+    icon: Settings,
+    permission: "attendance.read",
+  },
+  {
     to: "/emails",
     label: "Email inbox",
     title: "Email inbox",

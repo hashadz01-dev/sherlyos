@@ -68,6 +68,10 @@ import {
 } from "@/lib/delivery-schedule/note-review"
 import { sendRouteDayToGodownManager } from "@/lib/delivery-schedule/send-route-day"
 import {
+  assertRouteDayCrewReady,
+  routeDayCrewReady,
+} from "@/lib/delivery-schedule/route-day-crew"
+import {
   addDays,
   beakerOrderCount,
   businessToday,
@@ -281,6 +285,14 @@ export function DeliverySchedulePage() {
     return map
   }, [routePeople.data])
 
+  const personIdsByList = useMemo(() => {
+    const map: Record<string, string | null> = {}
+    for (const row of routePeople.data ?? []) {
+      map[row.route_list] = row.delivery_person_id
+    }
+    return map
+  }, [routePeople.data])
+
   const beakerGroups = useMemo(
     () =>
       planningRouteBeakerBoard({
@@ -288,9 +300,10 @@ export function DeliverySchedulePage() {
         rows,
         pendingOrders,
         peopleByList,
+        personIdsByList,
         listOrder: ROUTE_LIST_ORDER,
       }),
-    [routeSources, rows, pendingOrders, peopleByList],
+    [routeSources, rows, pendingOrders, peopleByList, personIdsByList],
   )
 
   const selectedWeekdayKey = WEEKDAY_KEYS[weekdayIndex(selectedDate)]
@@ -311,7 +324,7 @@ export function DeliverySchedulePage() {
     void vehicleTick
     const map: Record<string, { id: string; label: string } | null> = {}
     for (const beaker of selectedBeakers) {
-      const personId = beaker.rows[0]?.delivery_person_id ?? null
+      const personId = beaker.rows[0]?.delivery_person_id ?? beaker.deliveryPersonId ?? null
       const key = personId ?? ""
       if (key in map) continue
       map[key] = selectedDate ? readPlannedVehicle(selectedDate, personId) : null
@@ -455,7 +468,13 @@ export function DeliverySchedulePage() {
   const kpis = useMemo(() => {
     const ordersToDeliver = planRows.reduce((sum, row) => sum + row.orderCount, 0)
     const routesActive = planRows.filter((row) => row.shopCount > 0).length
-    const notesPending = planRows.reduce((sum, row) => sum + row.pendingCount, 0)
+    // Orders still waiting for a note, plus created notes that have not been sent.
+    const notesPending =
+      planRows.reduce((sum, row) => sum + row.pendingCount, 0) +
+      planRows.reduce((sum, row) => {
+        if (row.runStatus === "sent" || row.runStatus === "acknowledged") return sum
+        return sum + reviewNotesForRoute(row, generatedNotes.data ?? [], rows).length
+      }, 0)
     const sentToGodown = planRows.filter(
       (row) => row.runStatus === "sent" || row.runStatus === "acknowledged",
     ).length
@@ -471,10 +490,14 @@ export function DeliverySchedulePage() {
       vehiclesUnassigned,
       totalCases,
     }
-  }, [planRows])
+  }, [planRows, generatedNotes.data, rows])
 
   const readyToSend = planRows.filter(
-    (row) => row.runId && (!row.runStatus || row.runStatus === "draft") && row.noteCount > 0,
+    (row) =>
+      row.runId &&
+      (!row.runStatus || row.runStatus === "draft") &&
+      row.noteCount > 0 &&
+      routeDayCrewReady(row),
   )
 
   async function refreshAll() {
@@ -580,6 +603,7 @@ export function DeliverySchedulePage() {
       if (!allReviewNotesViewed(reviewNotes, readViewedDeliveryNotes())) {
         throw new Error("View the delivery note before sending to the Store Keeper.")
       }
+      assertRouteDayCrewReady(row)
       return sendRouteDayToGodownManager(row, keyFor)
     },
     onSuccess: async () => {
@@ -603,14 +627,19 @@ export function DeliverySchedulePage() {
         to: selectedDate,
         status: "draft",
       })
-      for (const run of runs) {
+      // Send only sheets whose route day already has vehicle, driver, and helper.
+      const sendableRunIds = new Set(
+        readyToSend.map((row) => row.runId).filter((id): id is string => Boolean(id)),
+      )
+      const sendable = runs.filter((run) => sendableRunIds.has(run.id))
+      for (const run of sendable) {
         await sendDeliveryRun({
           runId: run.id,
           expectedVersion: run.version,
           idempotencyKey: scheduleIdempotencyKey("dr-send-all"),
         })
       }
-      return runs.length
+      return sendable.length
     },
     onSuccess: async (count) => {
       setSendAllOpen(false)

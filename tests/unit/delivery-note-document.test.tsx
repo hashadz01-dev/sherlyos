@@ -77,6 +77,21 @@ describe("delivery note document", () => {
     expect(screen.getByText("1,360.00")).toBeInTheDocument()
   })
 
+  it("prints the route-day date before the note is scheduled", () => {
+    render(
+      <DeliveryNoteDocument
+        detail={detail}
+        deliveryDate="2026-12-26"
+        deliveryPersonName="Ambady P Ajith"
+        vehicleLabel="Veero · KL-43-S-7528"
+      />,
+    )
+
+    expect(screen.getByText("26-Dec-26")).toBeInTheDocument()
+    expect(screen.getByText("Ambady P Ajith")).toBeInTheDocument()
+    expect(screen.getByText("Veero · KL-43-S-7528")).toBeInTheDocument()
+  })
+
   it("leaves GST and amounts blank when the catalog has no rate", () => {
     render(
       <DeliveryNoteDocument

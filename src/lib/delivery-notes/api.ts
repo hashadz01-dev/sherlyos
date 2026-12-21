@@ -57,6 +57,17 @@ export type DeliveryNoteLine = {
   sku: string
   product_name: string
   created_at: string
+  billing_unit?: string | null
+  billed_units_per_case?: number | string | null
+  /** Catalog price per billed unit, when a shop or default price is active. */
+  unit_amount?: number | string | null
+  /** Case rate = billed units per case × unit price. */
+  case_rate?: number | string | null
+  /** Requested cases × case rate. Null when the product has no price. */
+  line_amount?: number | string | null
+  hsn_sac_code?: string | null
+  /** Combined GST percent from a verified schedule. Null when none is approved. */
+  gst_rate?: number | string | null
 }
 
 export type DeliveryNoteEvent = {
@@ -93,6 +104,8 @@ export type DeliveryNoteDetail = {
     name: string
   }
   lines: DeliveryNoteLine[]
+  /** Sum of line amounts. Null when any line has no catalog price. */
+  total_amount?: number | string | null
   events: DeliveryNoteEvent[]
 }
 
@@ -112,6 +125,7 @@ export type DeliveryNotePrintPayload = {
   godown: DeliveryNoteDetail["godown"]
   lines: DeliveryNoteLine[]
   total_cases: number
+  total_amount?: number | string | null
   created_by_name: string | null
   generated_by_name: string | null
 }

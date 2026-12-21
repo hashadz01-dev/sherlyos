@@ -1,6 +1,7 @@
 /**
  * Invoice-style DELIVERY NOTE layout (same chrome as InvoiceTaxDocument).
- * Quantities only — no rates, GST, or amounts invented on this paperwork.
+ * Case rates and amounts come from the catalog price. GST rate is shown only
+ * when a verified schedule exists. Missing values stay blank.
  */
 import type {
   CompanyPrintIdentity,
@@ -12,6 +13,23 @@ import type { ShopTaxIdentity, StatutorySellerIdentity } from "@/lib/statutory/a
 function dash(value: string | null | undefined) {
   const trimmed = value?.trim()
   return trimmed ? trimmed : "—"
+}
+
+/** Indian amount without a currency symbol, matching the invoice note cells. */
+function formatAmount(amount: number | string | null | undefined) {
+  const value = typeof amount === "number" ? amount : Number(amount ?? Number.NaN)
+  if (!Number.isFinite(value)) return "—"
+  return new Intl.NumberFormat("en-IN", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(value)
+}
+
+function formatGstRate(rate: number | string | null | undefined) {
+  const value = typeof rate === "number" ? rate : Number(rate ?? Number.NaN)
+  if (!Number.isFinite(value)) return "—"
+  const text = Number.isInteger(value) ? String(value) : value.toFixed(2)
+  return `${text} %`
 }
 
 /** Print date as DD-MMM-YY (e.g. 11-Nov-26). */
@@ -51,6 +69,11 @@ export function DeliveryNoteDocument({
     "total_cases" in detail
       ? detail.total_cases
       : lines.reduce((sum, line) => sum + line.requested_cases, 0)
+  const pricedTotal =
+    detail.total_amount ??
+    (lines.every((line) => line.line_amount != null && line.line_amount !== "")
+      ? lines.reduce((sum, line) => sum + Number(line.line_amount), 0)
+      : null)
 
   const sellerName =
     seller?.legal_name ||
@@ -169,17 +192,21 @@ export function DeliveryNoteDocument({
                 <span className="font-medium">{line.product_name}</span>
                 <span className="mt-0.5 block text-neutral-600">{line.sku}</span>
               </td>
-              <td className="border-r border-black px-1.5 py-1">—</td>
-              <td className="border-r border-black px-1.5 py-1">—</td>
+              <td className="border-r border-black px-1.5 py-1">{dash(line.hsn_sac_code)}</td>
+              <td className="border-r border-black px-1.5 py-1">{formatGstRate(line.gst_rate)}</td>
               <td className="border-r border-black px-1.5 py-1">
                 {line.requested_cases} cases
               </td>
               <td className="border-r border-black px-1.5 py-1">
                 {line.requested_cases} cases
               </td>
-              <td className="border-r border-black px-1.5 py-1">—</td>
+              <td className="border-r border-black px-1.5 py-1 tabular-nums">
+                {formatAmount(line.case_rate)}
+              </td>
               <td className="border-r border-black px-1.5 py-1">cases</td>
-              <td className="px-1.5 py-1 text-right">—</td>
+              <td className="px-1.5 py-1 text-right tabular-nums">
+                {formatAmount(line.line_amount)}
+              </td>
             </tr>
           ))}
           <tr className="border-b border-black font-semibold">
@@ -187,6 +214,14 @@ export function DeliveryNoteDocument({
               Total cases
             </td>
             <td className="px-1.5 py-1 text-right tabular-nums">{totalCases}</td>
+          </tr>
+          <tr className="border-b border-black font-semibold">
+            <td className="border-r border-black px-1.5 py-1" colSpan={8}>
+              Total amount
+            </td>
+            <td className="px-1.5 py-1 text-right tabular-nums">
+              {formatAmount(pricedTotal)}
+            </td>
           </tr>
         </tbody>
       </table>

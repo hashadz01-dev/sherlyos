@@ -1,4 +1,4 @@
-import { useRef, useState, type Dispatch, type SetStateAction } from "react"
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react"
 import { Link, useParams } from "react-router"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { AppModal } from "@/components/shared/AppModal"
@@ -11,6 +11,8 @@ import { Input } from "@/components/ui/input"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { useUnsavedWorkGuard } from "@/hooks/use-unsaved-work-guard"
 import { useAccess } from "@/lib/access/use-access"
+import { getProduct } from "@/lib/masters/product-search"
+import { parseUnitsPerCase } from "@/lib/orders/line-quantity"
 import { notify } from "@/lib/utilities/notify"
 import { formatGodownLabel } from "@/lib/warehouse/labels"
 import {
@@ -36,7 +38,7 @@ import {
   countStatus,
   evidenceSatisfiesClosure,
   finalConfirmedCases,
-  parseCaseCount,
+  parsePhysicalCount,
   photoUploadTransition,
   recountRequired,
   sameIdSet,
@@ -72,6 +74,80 @@ function formatWhen(value: string) {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return value
   return date.toLocaleString()
+}
+
+/** Pack size for a selected SKU. Verification still posts whole carton cases. */
+function useProductPack(productId: string) {
+  const product = useQuery({
+    queryKey: ["product-by-id", productId],
+    queryFn: () => getProduct(productId),
+    enabled: productId !== "",
+  })
+  return {
+    unitsPerCase: parseUnitsPerCase(product.data?.billed_units_per_case),
+    billingUnit: product.data?.billing_unit || "pieces",
+    loading: product.isLoading,
+  }
+}
+
+/**
+ * Cases and pieces sit together so a keeper can record a carton count plus loose units.
+ * Pieces stay blank until a product is chosen.
+ */
+function PhysicalQuantityFields({
+  sku,
+  cases,
+  pieces,
+  onCasesChange,
+  onPiecesChange,
+  unitsPerCase,
+  billingUnit,
+  disabled = false,
+}: {
+  sku: string
+  cases: string
+  pieces: string
+  onCasesChange: (value: string) => void
+  onPiecesChange: (value: string) => void
+  unitsPerCase: number | null
+  billingUnit: string
+  disabled?: boolean
+}) {
+  return (
+    <div className="grid min-w-0 gap-2">
+      <div className="grid min-w-0 gap-2 sm:grid-cols-2">
+        <label className="grid min-w-0 gap-1">
+          Cases
+          <Input
+            aria-label={`Count ${sku}`}
+            inputMode="numeric"
+            value={cases}
+            disabled={disabled}
+            onChange={(event) => onCasesChange(event.target.value)}
+          />
+        </label>
+        <label className="grid min-w-0 gap-1">
+          Pieces
+          <Input
+            aria-label={`Pieces ${sku}`}
+            inputMode="numeric"
+            value={pieces}
+            disabled={disabled}
+            onChange={(event) => onPiecesChange(event.target.value)}
+          />
+        </label>
+      </div>
+      {unitsPerCase ? (
+        <p className="text-xs text-muted-foreground">
+          {unitsPerCase} {billingUnit} per case. Extra pieces must fill whole cases.
+        </p>
+      ) : (
+        <p className="text-xs text-muted-foreground">
+          This product has no pack size. Count whole cases; leave pieces at 0.
+        </p>
+      )}
+    </div>
+  )
 }
 
 export function VerificationDetailPage() {
@@ -248,7 +324,10 @@ function LineCard({
   onSaved: () => Promise<void>
 }) {
   const [count, setCount] = useState("")
+  const [countPieces, setCountPieces] = useState("")
   const [recount, setRecount] = useState("")
+  const [recountPieces, setRecountPieces] = useState("")
+  const pack = useProductPack(line.product_id)
   const [reason, setReason] = useState(line.discrepancy_reason ?? "")
   const [reasonCode, setReasonCode] = useState<VarianceReasonCode | "">(
     (line.variance_reason_code as VarianceReasonCode | null) ?? "",
@@ -259,7 +338,9 @@ function LineCard({
   // In-progress physical counts must not be wiped by a PWA skipWaiting reload.
   const lineDraftDirty =
     count.trim() !== "" ||
+    countPieces.trim() !== "" ||
     recount.trim() !== "" ||
+    recountPieces.trim() !== "" ||
     inactiveReason.trim() !== "" ||
     reason !== (line.discrepancy_reason ?? "") ||
     reasonNote !== (line.variance_reason_note ?? "") ||
@@ -368,21 +449,25 @@ function LineCard({
         </p>
       ) : null}
       {actions.canSaveCount && line.counted_cases === null ? (
-        <div className="grid min-w-0 gap-2 sm:flex sm:flex-wrap sm:items-end">
-          <label className="grid min-w-0 flex-1 gap-1">
-            Physical cases
-            <Input
-              aria-label={`Count ${line.sku}`}
-              inputMode="numeric"
-              value={count}
-              onChange={(event) => setCount(event.target.value)}
-            />
-          </label>
+        <div className="grid min-w-0 gap-2">
+          <PhysicalQuantityFields
+            sku={line.sku}
+            cases={count}
+            pieces={countPieces}
+            onCasesChange={setCount}
+            onPiecesChange={setCountPieces}
+            unitsPerCase={pack.unitsPerCase}
+            billingUnit={pack.billingUnit}
+          />
           <Button
             type="button"
             className="w-full sm:w-auto"
             onClick={() => {
-              const parsed = parseCaseCount(count)
+              const parsed = parsePhysicalCount({
+                casesText: count,
+                piecesText: countPieces,
+                unitsPerCase: pack.unitsPerCase,
+              })
               if (!parsed.ok) {
                 setError(parsed.message)
                 return
@@ -449,21 +534,26 @@ function LineCard({
         </Button>
       ) : null}
       {allowPreSubmitRecount ? (
-        <div className="grid min-w-0 gap-2 sm:flex sm:flex-wrap sm:items-end">
-          <label className="grid min-w-0 flex-1 gap-1">
-            Recount cases
-            <Input
-              aria-label={`Recount ${line.sku}`}
-              inputMode="numeric"
-              value={recount}
-              onChange={(event) => setRecount(event.target.value)}
-            />
-          </label>
+        <div className="grid min-w-0 gap-2">
+          <p className="font-medium">Recount</p>
+          <PhysicalQuantityFields
+            sku={`recount ${line.sku}`}
+            cases={recount}
+            pieces={recountPieces}
+            onCasesChange={setRecount}
+            onPiecesChange={setRecountPieces}
+            unitsPerCase={pack.unitsPerCase}
+            billingUnit={pack.billingUnit}
+          />
           <Button
             type="button"
             className="w-full sm:w-auto"
             onClick={() => {
-              const parsed = parseCaseCount(recount)
+              const parsed = parsePhysicalCount({
+                casesText: recount,
+                piecesText: recountPieces,
+                unitsPerCase: pack.unitsPerCase,
+              })
               if (!parsed.ok) {
                 setError(parsed.message)
                 return
@@ -544,17 +634,44 @@ function FoundProduct({
 }) {
   const [crateId, setCrateId] = useState(detail.scopes[0]?.crate_id ?? "")
   const [productId, setProductId] = useState("")
+  const [cases, setCases] = useState("")
+  const [pieces, setPieces] = useState("")
   const [error, setError] = useState<string | null>(null)
+  const pack = useProductPack(productId)
+  const selectedProduct = detail.products.find((product) => product.id === productId)
+  // Snapshot lines already carry expected cases for this crate and SKU.
+  const existingLine = detail.lines.find(
+    (line) => line.crate_id === crateId && line.product_id === productId,
+  )
+  const countedCases = existingLine?.counted_cases ?? null
+  const alreadyCounted = countedCases !== null
+  const pieceTotal =
+    countedCases !== null && pack.unitsPerCase ? countedCases * pack.unitsPerCase : null
   const add = useMutation({
-    mutationFn: () =>
-      addVerificationFoundProduct({
+    mutationFn: async (countedCases: number) => {
+      if (existingLine) {
+        if (existingLine.counted_cases !== null) {
+          throw new Error("count was already recorded")
+        }
+        await saveVerificationCount(existingLine.id, countedCases, existingLine.line_version)
+        return
+      }
+      const lineId = await addVerificationFoundProduct({
         target_verification: detail.verification.id,
         target_crate: crateId,
         target_product: productId,
-      }),
+      })
+      // New found lines start at version 1 and still need the physical count.
+      await saveVerificationCount(lineId, countedCases, 1)
+    },
     onSuccess: async () => {
       setError(null)
-      notify.success("Found product added with zero expected cases.")
+      setProductId("")
+      setCases("")
+      setPieces("")
+      notify.success(
+        existingLine ? "Physical count saved." : "Found product added with the physical count.",
+      )
       await onSaved()
     },
     onError: (caught) => setError(verificationErrorMessage(caught)),
@@ -565,7 +682,20 @@ function FoundProduct({
       className="grid min-w-0 gap-3 rounded-2xl bg-white p-4 text-sm break-words ring-1 ring-slate-200"
       onSubmit={(event) => {
         event.preventDefault()
-        add.mutate()
+        if (alreadyCounted) {
+          setError("This product is already counted on the selected crate.")
+          return
+        }
+        const parsed = parsePhysicalCount({
+          casesText: cases,
+          piecesText: pieces,
+          unitsPerCase: pack.unitsPerCase,
+        })
+        if (!parsed.ok) {
+          setError(parsed.message)
+          return
+        }
+        add.mutate(parsed.cases)
       }}
     >
       <h2 className="font-medium">Physically found product</h2>
@@ -576,7 +706,18 @@ function FoundProduct({
             aria-label="Found product crate"
             className={selectClassName}
             value={crateId}
-            onChange={(event) => setCrateId(event.target.value)}
+            onChange={(event) => {
+              const nextCrateId = event.target.value
+              setCrateId(nextCrateId)
+              const nextLine = detail.lines.find(
+                (line) => line.crate_id === nextCrateId && line.product_id === productId,
+              )
+              setCases(
+                nextLine?.counted_cases == null ? "" : String(nextLine.counted_cases),
+              )
+              setPieces(nextLine?.counted_cases == null ? "" : "0")
+              setError(null)
+            }}
           >
             {detail.scopes.map((scope) => (
               <option key={scope.crate_id} value={scope.crate_id}>
@@ -591,7 +732,17 @@ function FoundProduct({
             aria-label="Found product"
             className={selectClassName}
             value={productId}
-            onChange={(event) => setProductId(event.target.value)}
+            onChange={(event) => {
+              const nextId = event.target.value
+              setProductId(nextId)
+              const nextLine = detail.lines.find(
+                (line) => line.crate_id === crateId && line.product_id === nextId,
+              )
+              // Prefill a saved count so selecting the product shows cases and pieces.
+              setCases(nextLine?.counted_cases === null || nextLine?.counted_cases === undefined ? "" : String(nextLine.counted_cases))
+              setPieces(nextLine?.counted_cases == null ? "" : "0")
+              setError(null)
+            }}
           >
             <option value="">Select a product</option>
             {detail.products.map((product) => (
@@ -602,13 +753,47 @@ function FoundProduct({
           </select>
         </label>
       </div>
+      {productId ? (
+        <div className="grid min-w-0 gap-2">
+          <p>
+            System cases {existingLine ? existingLine.expected_cases : 0}
+            {selectedProduct ? ` · ${selectedProduct.sku}` : ""}
+          </p>
+          {alreadyCounted ? (
+            <p>
+              Physical cases {existingLine?.counted_cases}
+              {pieceTotal !== null ? ` · ${pieceTotal} ${pack.billingUnit}` : ""}
+            </p>
+          ) : null}
+          {pack.loading ? (
+            <p className="text-muted-foreground">Loading pack size</p>
+          ) : (
+            <PhysicalQuantityFields
+              sku={selectedProduct?.sku ?? "found product"}
+              cases={cases}
+              pieces={pieces}
+              onCasesChange={setCases}
+              onPiecesChange={setPieces}
+              unitsPerCase={pack.unitsPerCase}
+              billingUnit={pack.billingUnit}
+              disabled={alreadyCounted}
+            />
+          )}
+        </div>
+      ) : null}
       {error ? (
         <p role="alert" className="break-words text-destructive">
           {error}
         </p>
       ) : null}
-      <Button type="submit" className="w-full sm:w-auto" disabled={!crateId || !productId || add.isPending}>
-        Add product
+      <Button
+        type="submit"
+        className="w-full sm:w-auto"
+        disabled={
+          !crateId || !productId || alreadyCounted || add.isPending || pack.loading
+        }
+      >
+        {existingLine ? "Save count" : "Add product"}
       </Button>
     </form>
   )
@@ -859,6 +1044,13 @@ function ClosurePanel({
     suggestedClosureResult(detail.closure.shortages + detail.closure.overages),
   )
   const [error, setError] = useState<string | null>(null)
+  const closed = detail.verification.status === "closed"
+  // A failed close on a stale tab leaves this message in state after the reload shows closed.
+  useEffect(() => {
+    if (!closed) return
+    setError(null)
+    setOpen(false)
+  }, [closed])
   const allowed = canCloseVerification({
     canVerify: actions.canClose,
     status: detail.verification.status,
@@ -866,13 +1058,17 @@ function ClosurePanel({
     recountLineCount,
   })
   const close = useMutation({
-    mutationFn: () => closeStockVerification(detail.verification.id, result, note),
+    mutationFn: () => closeStockVerification(detail.verification.id, result, note.trim()),
     onSuccess: async () => {
       setOpen(false)
       notify.success("Verification closed. Inventory balances were not changed.")
       await onSaved()
     },
-    onError: (caught) => setError(verificationErrorMessage(caught)),
+    onError: async (caught) => {
+      setError(verificationErrorMessage(caught))
+      // A stale tab can still show Close after the count is already closed.
+      await onSaved()
+    },
   })
   const inactiveScopes = detail.scopes.filter(
     (scope) => (!scope.crate_active || !scope.zone_active) && !scope.inactive_reviewed_at,
@@ -911,13 +1107,13 @@ function ClosurePanel({
           Close verification
         </Button>
       ) : null}
-      {error ? (
+      {error && !closed ? (
         <p role="alert" className="break-words text-destructive">
           {error}
         </p>
       ) : null}
       <AppModal
-        open={open}
+        open={open && !closed}
         onOpenChange={setOpen}
         title="Close verification"
         description={closeCopy}
@@ -926,7 +1122,7 @@ function ClosurePanel({
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>
               Keep open
             </Button>
-            <Button type="button" disabled={close.isPending || note.trim().length === 0} onClick={() => close.mutate()}>
+            <Button type="button" disabled={close.isPending} onClick={() => close.mutate()}>
               Close verification
             </Button>
           </>
@@ -947,7 +1143,7 @@ function ClosurePanel({
             </select>
           </label>
           <label className="grid min-w-0 gap-1 text-sm">
-            Closure note
+            Closure note (optional)
             <textarea
               aria-label="Closure note"
               className="min-h-24 w-full min-w-0 rounded-lg border border-input px-2.5 py-2"

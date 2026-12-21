@@ -360,7 +360,8 @@ export function closeStockVerification(
   return callRpc<null>("close_stock_verification", {
     target_verification: targetVerification,
     closure_result: closureResult,
-    closure_note: closureNote,
+    // Empty notes are stored as null by close_stock_verification.
+    closure_note: closureNote.trim() ? closureNote.trim() : null,
   })
 }
 

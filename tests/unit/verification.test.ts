@@ -6,6 +6,7 @@ import {
   evidenceSatisfiesClosure,
   finalVariance,
   parseCaseCount,
+  parsePhysicalCount,
   photoUploadTransition,
   reconciledExpected,
   recountRequired,
@@ -34,6 +35,27 @@ describe("verification rules", () => {
     expect(parseCaseCount("1.5").ok).toBe(false)
     expect(parseCaseCount("-1").ok).toBe(false)
     expect(parseCaseCount("12 ").ok).toBe(true)
+  })
+
+  it("posts cases plus pieces only when pieces fill whole cases", () => {
+    expect(
+      parsePhysicalCount({ casesText: "2", piecesText: "", unitsPerCase: 24 }),
+    ).toEqual({ ok: true, cases: 2 })
+    expect(
+      parsePhysicalCount({ casesText: "1", piecesText: "24", unitsPerCase: 24 }),
+    ).toEqual({ ok: true, cases: 2 })
+    expect(
+      parsePhysicalCount({ casesText: "", piecesText: "48", unitsPerCase: 24 }),
+    ).toEqual({ ok: true, cases: 2 })
+    expect(
+      parsePhysicalCount({ casesText: "2", piecesText: "5", unitsPerCase: 24 }).ok,
+    ).toBe(false)
+    expect(
+      parsePhysicalCount({ casesText: "1", piecesText: "2", unitsPerCase: null }).ok,
+    ).toBe(false)
+    expect(parsePhysicalCount({ casesText: "", piecesText: "", unitsPerCase: 24 }).ok).toBe(
+      false,
+    )
   })
 
   it("describes count status without treating a missing count as zero", () => {

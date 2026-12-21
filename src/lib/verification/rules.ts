@@ -65,6 +65,65 @@ export function parseCaseCount(value: string) {
   return { ok: true as const, cases: Number(trimmed) }
 }
 
+/**
+ * Physical counts are posted as whole carton cases.
+ * Extra pieces convert only when they fill complete cases from billed_units_per_case.
+ */
+export function parsePhysicalCount(input: {
+  casesText: string
+  piecesText: string
+  unitsPerCase: number | null
+}) {
+  const casesBlank = input.casesText.trim() === ""
+  const piecesBlank = input.piecesText.trim() === ""
+  if (casesBlank && piecesBlank) {
+    return {
+      ok: false as const,
+      message: "enter cases, pieces, or both",
+    }
+  }
+
+  const casesParsed = parseCaseCount(casesBlank ? "0" : input.casesText)
+  if (!casesParsed.ok) return casesParsed
+
+  const piecesParsed = parseCaseCount(piecesBlank ? "0" : input.piecesText)
+  if (!piecesParsed.ok) {
+    return {
+      ok: false as const,
+      message: "quantity must be a whole number of pieces",
+    }
+  }
+
+  if (piecesParsed.cases === 0) {
+    return { ok: true as const, cases: casesParsed.cases }
+  }
+
+  const units = input.unitsPerCase
+  if (units == null || !Number.isFinite(units) || units <= 0) {
+    return {
+      ok: false as const,
+      message: "this product has no pack size, so count whole cases only",
+    }
+  }
+
+  // Verification posts carton cases; leftover loose pieces cannot change the case count.
+  if (piecesParsed.cases % units !== 0) {
+    return {
+      ok: false as const,
+      message: `pieces must fill whole cases (${units} pieces per case)`,
+    }
+  }
+
+  const cases = casesParsed.cases + piecesParsed.cases / units
+  if (cases > maxCases) {
+    return {
+      ok: false as const,
+      message: "quantity must be a whole number of carton cases",
+    }
+  }
+  return { ok: true as const, cases }
+}
+
 export function countStatus(line: {
   countedCases: number | null
   recountCases: number | null

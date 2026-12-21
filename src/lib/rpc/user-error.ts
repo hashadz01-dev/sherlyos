@@ -24,6 +24,15 @@ export function toUserRpcMessage(error: RpcFailure | string) {
     return "Your session has ended. Sign in again."
   }
 
+  // Verification guards reuse 42501 for workflow refusals. Those are not
+  // missing-role failures, so keep the operator wording instead of a permission line.
+  if (/verification cannot change status/i.test(raw)) {
+    return "This verification cannot move to that status."
+  }
+  if (/closed verification cannot be changed/i.test(raw)) {
+    return "This verification is already closed."
+  }
+
   if (code === "42501" || code === "PGRST301" || /permission denied/i.test(raw)) {
     return "You do not have permission to do that."
   }

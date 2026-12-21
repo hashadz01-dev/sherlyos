@@ -6,6 +6,13 @@ describe("toUserRpcMessage", () => {
     expect(toUserRpcMessage({ code: "42501", message: "permission denied for function confirm_dispatch" })).toBe(
       "You do not have permission to do that.",
     )
+    // Status-guard refusals use 42501, but the caller is allowed to act.
+    expect(toUserRpcMessage({ code: "42501", message: "verification cannot change status" })).toBe(
+      "This verification cannot move to that status.",
+    )
+    expect(toUserRpcMessage({ code: "42501", message: "closed verification cannot be changed" })).toBe(
+      "This verification is already closed.",
+    )
     expect(toUserRpcMessage({ code: "PGRST303", message: "JWT expired" })).toBe(
       "Your session has ended. Sign in again.",
     )

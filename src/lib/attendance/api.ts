@@ -7,6 +7,7 @@
 import { FunctionsHttpError } from "@supabase/supabase-js"
 import { callRpc } from "@/lib/masters/api"
 import { fetchAllRows } from "@/lib/supabase/fetch-all"
+import { isPunchInDevice } from "@/lib/attendance/rules"
 import { getSupabaseBrowserClient } from "@/lib/supabase/client"
 
 export const attendanceKeys = {
@@ -124,7 +125,8 @@ function requireClient() {
 }
 
 /**
- * Lists the eTimeTrack devices, GODOWN and OFFICE, ordered by name.
+ * Lists the eTimeTrack punch-in devices, GODOWN and OFFICE, ordered by name.
+ * The MANUAL correction serial is omitted so it never appears as a device tab.
  * @returns Device rows
  */
 export async function listAttendanceDevices(): Promise<AttendanceDevice[]> {
@@ -135,7 +137,9 @@ export async function listAttendanceDevices(): Promise<AttendanceDevice[]> {
     )
     .order("device_name")
   if (error) throw new Error(error.message)
-  return (data ?? []) as AttendanceDevice[]
+  return ((data ?? []) as AttendanceDevice[]).filter((row) =>
+    isPunchInDevice(row.serial_number),
+  )
 }
 
 /**

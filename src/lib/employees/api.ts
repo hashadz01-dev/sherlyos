@@ -723,6 +723,64 @@ export async function provisionEmployeeLogins(input?: {
   return payload
 }
 
+function assertProfilePhoto(file: File) {
+  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+    throw new Error("Use a JPEG, PNG, or WebP image")
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    throw new Error("Photo must be 5 MB or smaller")
+  }
+}
+
+/**
+ * Upload the signed-in employee's own profile photo.
+ * Storage write is limited to their folder; the path is saved through alm_set_my_profile_photo.
+ */
+export async function uploadOwnProfilePhoto(
+  employeeId: string,
+  file: File,
+  previousPath?: string | null,
+): Promise<string> {
+  assertProfilePhoto(file)
+
+  const supabase = client()
+  const objectPath = `${employeeId}/${crypto.randomUUID()}.${photoExtension(file)}`
+  const uploaded = await supabase.storage
+    .from(EMPLOYEE_PHOTO_BUCKET)
+    .upload(objectPath, file, { contentType: file.type, upsert: false })
+  if (uploaded.error) {
+    throw new Error(toUserRpcMessage(uploaded.error))
+  }
+
+  try {
+    await callRpc<string | null>("alm_set_my_profile_photo", {
+      p_photo_path: objectPath,
+    })
+  } catch (error) {
+    await supabase.storage.from(EMPLOYEE_PHOTO_BUCKET).remove([objectPath])
+    throw error
+  }
+
+  if (
+    previousPath &&
+    previousPath !== objectPath &&
+    !/^https?:\/\//i.test(previousPath)
+  ) {
+    void supabase.storage.from(EMPLOYEE_PHOTO_BUCKET).remove([previousPath])
+  }
+
+  return objectPath
+}
+
+/** Clear the signed-in employee's own profile photo. */
+export async function clearOwnProfilePhoto(previousPath?: string | null): Promise<void> {
+  await callRpc<string | null>("alm_set_my_profile_photo", { p_photo_path: null })
+  if (previousPath && !/^https?:\/\//i.test(previousPath)) {
+    const supabase = client()
+    void supabase.storage.from(EMPLOYEE_PHOTO_BUCKET).remove([previousPath])
+  }
+}
+
 /** Clear photo_path and remove the private storage object when present. */
 export async function removeEmployeePhoto(
   employeeId: string,

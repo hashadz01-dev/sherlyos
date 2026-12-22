@@ -7,6 +7,22 @@
 export const ATTENDANCE_READ = "attendance.read"
 export const ATTENDANCE_MANAGE = "attendance.manage"
 
+/**
+ * Synthetic serial for daily-register punch corrections.
+ * It is stored on attendance_devices so correction punches have a home, and it is
+ * not a physical punch-in device.
+ */
+export const MANUAL_CORRECTION_SERIAL = "MANUAL"
+
+/**
+ * Physical Office and Godown devices only. MANUAL stays in the ledger for
+ * corrections and is left out of punch-in device tabs and filters.
+ * @param serialNumber - attendance_devices.serial_number
+ */
+export function isPunchInDevice(serialNumber: string): boolean {
+  return serialNumber !== MANUAL_CORRECTION_SERIAL
+}
+
 /** Deep sync window. Matches DEEP_SYNC_MAX_DAYS in the attendance-sync function. */
 export const DEEP_SYNC_DAYS = 60
 

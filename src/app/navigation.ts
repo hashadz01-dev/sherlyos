@@ -119,6 +119,8 @@ export const navigationItems: AppNavItem[] = [
     group: "ALM",
     icon: UserRound,
     anyPermissions: ["leave.read", "leave.apply", "leave.approve", "attendance.read"],
+    // Opened from the profile shortcut at the bottom of the sidebar.
+    hideInSidebar: true,
   },
   {
     to: "/alm/leave",

@@ -1,5 +1,6 @@
 /**
  * ALM Overview dashboard — punch-based KPIs, trends, and attention lists.
+ * Present is every mapped staff member who punched on Office or Godown.
  * Half LOP and LOP follow the configurable monthly mercy rules.
  *
  * When the holiday calendar marks the selected day, the godown is closed and
@@ -188,7 +189,6 @@ export function AlmHubPage() {
       punchesByEmployee.set(row.employee_id, month)
     }
 
-    let present = 0
     let halfLop = 0
     let lop = 0
     for (const person of staff) {
@@ -207,12 +207,13 @@ export function AlmHubPage() {
         rules: attendanceRules.data,
       })
       const view = views.get(workDate)
-      if (view?.kind === "present") present += 1
       if (view?.kind === "half_lop") halfLop += 1
       if (view?.kind === "lop") lop += 1
     }
 
-    return { ...base, present, halfLop, lop }
+    // Present stays the punch count: Office or Godown punch means the person is
+    // here. Half LOP and LOP stay separate outcome counts for the same day.
+    return { ...base, halfLop, lop }
   }, [
     staff,
     companyDayRows,
@@ -287,7 +288,7 @@ export function AlmHubPage() {
             {scopeLabel}
           </p>
           <p className="mt-2 text-xs text-slate-500">
-            Present, half LOP, and LOP follow punch times and the monthly mercy rules.
+            Present counts staff who punched on either device. Half LOP and LOP follow punch times and the monthly mercy rules.
           </p>
         </div>
         <div className="flex flex-wrap items-end gap-2">

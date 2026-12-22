@@ -6,6 +6,7 @@ import {
   dayOutPunchAt,
   dayStatus,
   formatIstTime,
+  isPunchInDevice,
   isValidShiftOutPunch,
   istDateKey,
   istWallClockToUtcMs,
@@ -180,5 +181,13 @@ describe("dayStatus / valid out window", () => {
 describe("DEEP_SYNC_DAYS", () => {
   it("matches the function's 60-day limit", () => {
     expect(DEEP_SYNC_DAYS).toBe(60)
+  })
+})
+
+describe("isPunchInDevice", () => {
+  it("keeps Office and Godown and drops the manual correction serial", () => {
+    expect(isPunchInDevice("PGG2241300249")).toBe(true)
+    expect(isPunchInDevice("PGG2241300252")).toBe(true)
+    expect(isPunchInDevice("MANUAL")).toBe(false)
   })
 })

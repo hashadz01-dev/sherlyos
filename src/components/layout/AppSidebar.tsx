@@ -4,6 +4,7 @@ import { ChevronsLeft, ChevronsRight, LogOut, Search } from "lucide-react"
 import { cn } from "cn"
 import { brandLogoSrc } from "@/components/layout/BrandMark"
 import { SidebarNav, SidebarSearchButton } from "@/components/layout/SidebarNav"
+import { SidebarProfileLink } from "@/components/layout/SidebarProfileLink"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useAuth } from "@/hooks/use-auth"
 import { useUiStore } from "@/stores/ui-store"
@@ -144,6 +145,7 @@ export function AppSidebar({
           expanded ? "px-3" : "items-center px-2",
         )}
       >
+        <SidebarProfileLink expanded={expanded} onNavigate={onNavigate} />
         {!expanded ? (
           <Tooltip>
             <TooltipTrigger asChild>

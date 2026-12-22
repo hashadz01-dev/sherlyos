@@ -141,10 +141,11 @@ describe("staff calendar navigation", () => {
 })
 
 describe("ALM profile navigation", () => {
-  it("lists Profile in ALM without using the employee’s personal name", () => {
+  it("keeps Profile routable and off the ALM sidebar", () => {
     const item = findNavigationItem("/alm/profile")
     expect(item?.label).toBe("Profile")
     expect(item?.group).toBe("ALM")
+    expect(item?.hideInSidebar).toBe(true)
     expect(item?.anyPermissions).toEqual(
       expect.arrayContaining(["leave.read", "leave.apply", "attendance.read"]),
     )

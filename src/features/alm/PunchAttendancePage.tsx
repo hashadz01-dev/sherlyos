@@ -204,7 +204,7 @@ export function PunchAttendancePage() {
     <section className="min-w-0">
       <PageHeader title="Attendance mapping" description={pageDescription} />
 
-      {/* Device tabs: GODOWN / OFFICE */}
+      {/* Device tabs: physical punch-in devices only (GODOWN / OFFICE). */}
       <div className="mb-4 flex flex-wrap gap-2">
         {(devices.data ?? []).map((row) => (
           <Button

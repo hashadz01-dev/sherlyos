@@ -30,6 +30,7 @@ const profile = vi.hoisted(() => {
     holidays: [],
     devices: [
       { serial_number: "GODOWN-1", device_name: "GODOWN", location: "Godown" },
+      { serial_number: "MANUAL", device_name: "Manual correction", location: "Office" },
       { serial_number: "OFFICE-1", device_name: "OFFICE", location: "Office" },
     ],
   }
@@ -93,11 +94,11 @@ describe("Profile punch-in device filter", () => {
     expect(screen.queryByLabelText("Punch-in device filter")).not.toBeInTheDocument()
   })
 
-  it("shows the device filter for Admin", async () => {
+  it("hides the device filter for Admin", async () => {
     access.roles = ["admin"]
     renderProfile()
-    expect(await screen.findByLabelText("Punch-in device filter")).toBeInTheDocument()
-    expect(screen.getByRole("option", { name: "Godown Punch-in device" })).toBeInTheDocument()
-    expect(screen.getByRole("option", { name: "Office Punch-in device" })).toBeInTheDocument()
+    expect(await screen.findByRole("heading", { name: "Test Storekeeper" })).toBeInTheDocument()
+    expect(screen.queryByLabelText("Punch-in device filter")).not.toBeInTheDocument()
+    expect(screen.queryByText("All punch-in devices")).not.toBeInTheDocument()
   })
 })

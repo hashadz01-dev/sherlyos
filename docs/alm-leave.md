@@ -17,9 +17,10 @@
 
 ## Profile
 
-- Sidebar item **Profile** (`/alm/profile`) sits in ALM above **Leave & Applications**. The menu shows the word Profile, not the employee’s personal name.
+- **Profile** (`/alm/profile`) opens from the shortcut at the bottom of the sidebar, with the person’s photo or initials. It is not listed again under ALM.
+- Own Profile uses a pencil on the photo. The menu offers **Change picture** or **Add picture**, and **Remove picture** when a photo is set. After a picture is chosen, it opens centered in a circle and can be dragged left, right, up, or down and zoomed before save. Photos are JPEG, PNG, or WebP, up to 5 MB, and show on Profile and the sidebar shortcut.
 - The page uses the same banner and card layout as the HR employee profile, and loads own data via `alm_get_my_profile`: photo, contact/work details, shift, today’s In/Out, casual leave, month punch-in calendar, and punch-in record. Today’s punch box and the attendance calendar sit at the top of the page, under the profile banner. Statutory, bank, and salary stay on the admin employee page.
-- Employees see today’s punch, the month calendar, and the punch-in record across every punch-in device. **Admin** Profile keeps the **Punch-in device** filter; when a serial is chosen, the same RPC filters those punch figures.
+- Profile shows today’s punch, the month calendar, and the punch-in record across every punch-in device.
 - Own profile details sit in one **Profile** card (contact, personal, work, shift, and address). Shift hours appear there as **8:30 AM – 5:30 PM** unless HR recorded a different shift. The Employment, Shift & schedule, and Address cards are not shown. Date of exit, Work location, and Notes stay off this page.
 - **Edit profile** on the banner lets the signed-in employee update name, phone, email, date of birth, gender, emergency contact, and address via `alm_update_my_profile`. Designation, department, shift, and leave stay HR-controlled.
 - Unlinked logins still showcase the sign-in name. Punch and leave figures appear after Admin links the login to an HR employee.

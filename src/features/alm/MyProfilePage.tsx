@@ -3,7 +3,7 @@
  * plus today’s punch and month calendar at the top, then HR cards and the
  * punch-in record. Statutory/bank data stays on the admin employee page.
  */
-import { useMemo, useState, type ReactNode } from "react"
+import { useMemo, useRef, useState, type ReactNode } from "react"
 import { Link } from "react-router"
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { CalendarDays, ChevronLeft, ChevronRight, Link2Off, Pencil } from "lucide-react"
@@ -11,6 +11,12 @@ import { EmptyState } from "@/components/shared/EmptyState"
 import { LoadingBlock } from "@/components/shared/LoadingState"
 import { StatusBadge } from "@/components/shared/StatusBadge"
 import { Button } from "@/components/ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import {
   Table,
@@ -20,8 +26,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { ProfilePhotoCropDialog } from "@/features/alm/ProfilePhotoCropDialog"
 import { useDocumentTitle } from "@/hooks/use-document-title"
-import { useAccess } from "@/lib/access/use-access"
 import {
   getMyProfile,
   myProfileKeys,
@@ -45,8 +51,11 @@ import {
   formatIstTime,
   istDateKey,
 } from "@/lib/attendance/rules"
-import { punchDeviceLabel } from "@/lib/attendance/overview"
-import { resolveEmployeePhotoUrl } from "@/lib/employees/api"
+import {
+  clearOwnProfilePhoto,
+  resolveEmployeePhotoUrl,
+  uploadOwnProfilePhoto,
+} from "@/lib/employees/api"
 import {
   WEEKDAY_LABELS,
   departmentForEmployee,
@@ -241,28 +250,25 @@ function dayCellClass(kind: StaffDayKind, selected: boolean): string {
 export function MyProfilePage() {
   useDocumentTitle("Profile")
   const queryClient = useQueryClient()
-  const access = useAccess()
-  // Device filtering is an Admin attendance control. Staff keep the merged punch record.
-  const isAdmin = access.roles.includes("admin")
   const todayKey = istDateKey()
   const todayParts = parseDateKey(todayKey)
   const [year, setYear] = useState(todayParts.year)
   const [month, setMonth] = useState(todayParts.month)
   const [selectedDate, setSelectedDate] = useState(todayKey)
-  const [deviceSerial, setDeviceSerial] = useState<string | "all">("all")
   const [editing, setEditing] = useState(false)
   const [form, setForm] = useState<ProfileEditForm>(emptyEditForm)
+  const photoInputRef = useRef<HTMLInputElement>(null)
+  const [pendingPhoto, setPendingPhoto] = useState<File | null>(null)
 
   const fromDate = toDateKey(year, month, 1)
   const toDate = toDateKey(year, month, daysInMonth(year, month))
-  // Employees always read every device; only Admin can narrow the serial.
-  const activeDeviceSerial = isAdmin ? deviceSerial : "all"
 
   const profile = useQuery({
-    queryKey: myProfileKeys.month(fromDate, toDate, activeDeviceSerial),
-    queryFn: () => getMyProfile(fromDate, toDate, activeDeviceSerial),
+    queryKey: myProfileKeys.month(fromDate, toDate, "all"),
+    // Profile always shows the merged punch record across every device.
+    queryFn: () => getMyProfile(fromDate, toDate, "all"),
     staleTime: 60_000,
-    // Keep the punch-in device dropdown mounted while the filtered month reloads.
+    // Keep the current month on screen while the next month loads.
     placeholderData: keepPreviousData,
   })
 
@@ -431,8 +437,53 @@ export function MyProfilePage() {
     onError: (error: Error) => notify.error(error.message),
   })
 
-  // Wait for roles so Admin does not flash the employee Profile without the device filter.
-  if (profile.isPending || access.loading || attendanceRules.isPending) {
+  const savePhoto = useMutation({
+    mutationFn: (file: File) => {
+      if (!employee) throw new Error("HR profile is not linked.")
+      return uploadOwnProfilePhoto(employee.id, file, employee.photo_path)
+    },
+    onSuccess: async () => {
+      setPendingPhoto(null)
+      notify.success("Profile photo updated")
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: myProfileKeys.all }),
+        queryClient.invalidateQueries({ queryKey: sidebarProfileKeys.all }),
+        queryClient.invalidateQueries({ queryKey: ["employee-photo"] }),
+      ])
+    },
+    onError: (error: Error) => notify.error(error.message),
+  })
+
+  function onPickPhoto(file: File | null) {
+    if (!file || savePhoto.isPending) return
+    // Allow picking the same file again after cancel or a failed upload.
+    if (photoInputRef.current) photoInputRef.current.value = ""
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      notify.error("Use a JPEG, PNG, or WebP image")
+      return
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      notify.error("Photo must be 5 MB or smaller")
+      return
+    }
+    // Open the position step so the face can be dragged into the circle before upload.
+    setPendingPhoto(file)
+  }
+
+  const removePhoto = useMutation({
+    mutationFn: () => clearOwnProfilePhoto(employee?.photo_path),
+    onSuccess: async () => {
+      notify.success("Profile photo removed")
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: myProfileKeys.all }),
+        queryClient.invalidateQueries({ queryKey: sidebarProfileKeys.all }),
+        queryClient.invalidateQueries({ queryKey: ["employee-photo"] }),
+      ])
+    },
+    onError: (error: Error) => notify.error(error.message),
+  })
+
+  if (profile.isPending || attendanceRules.isPending) {
     return <LoadingBlock label="Loading profile…" />
   }
 
@@ -466,29 +517,6 @@ export function MyProfilePage() {
 
   return (
     <section className="mx-auto max-w-6xl space-y-5">
-      {isAdmin ? (
-        <div className="flex justify-end">
-          <label className="grid gap-1.5 text-sm font-medium">
-            <span className="leading-none text-slate-600">Punch-in device</span>
-            <select
-              aria-label="Punch-in device filter"
-              value={deviceSerial}
-              onChange={(event) =>
-                setDeviceSerial(event.target.value === "all" ? "all" : event.target.value)
-              }
-              className="h-10 min-w-[14rem] rounded-lg border border-input bg-transparent px-2.5 text-sm"
-            >
-              <option value="all">All punch-in devices</option>
-              {(data?.devices ?? []).map((device) => (
-                <option key={device.serial_number} value={device.serial_number}>
-                  {punchDeviceLabel(device.device_name, device.location)}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-      ) : null}
-
       <article className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
         <div
           className="h-24 bg-gradient-to-r from-[var(--color-navy)] via-[var(--color-brand)] to-sky-400"
@@ -496,20 +524,63 @@ export function MyProfilePage() {
         />
         <div className="px-5 pb-6 sm:px-6">
           <div className="-mt-12 mb-4 w-fit">
-            {photoUrl.data ? (
-              <img
-                src={photoUrl.data}
-                alt=""
-                className="size-24 rounded-full object-cover shadow-sm ring-4 ring-white"
+            <div className="relative size-24">
+              {photoUrl.data ? (
+                <img
+                  src={photoUrl.data}
+                  alt=""
+                  className="size-24 rounded-full object-cover shadow-sm ring-4 ring-white"
+                />
+              ) : (
+                <span
+                  aria-hidden
+                  className="flex size-24 items-center justify-center rounded-full bg-slate-100 text-2xl font-semibold text-slate-700 shadow-sm ring-4 ring-white"
+                >
+                  {employeeInitials(displayName)}
+                </span>
+              )}
+              {employee ? (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      type="button"
+                      aria-label="Edit photo"
+                      disabled={savePhoto.isPending || removePhoto.isPending}
+                      className="absolute right-0 bottom-0 flex size-8 items-center justify-center rounded-full bg-white text-slate-700 shadow-sm ring-1 ring-slate-200 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand)] disabled:opacity-60"
+                    >
+                      <Pencil className="size-3.5" aria-hidden />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start" className="w-44">
+                    <DropdownMenuItem
+                      disabled={savePhoto.isPending || removePhoto.isPending}
+                      onSelect={() => photoInputRef.current?.click()}
+                    >
+                      {photoUrl.data ? "Change picture" : "Add picture"}
+                    </DropdownMenuItem>
+                    {photoUrl.data ? (
+                      <DropdownMenuItem
+                        variant="destructive"
+                        disabled={savePhoto.isPending || removePhoto.isPending}
+                        onSelect={() => removePhoto.mutate()}
+                      >
+                        Remove picture
+                      </DropdownMenuItem>
+                    ) : null}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              ) : null}
+            </div>
+            {employee ? (
+              <input
+                ref={photoInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="hidden"
+                aria-label="Profile photo"
+                onChange={(event) => onPickPhoto(event.target.files?.[0] ?? null)}
               />
-            ) : (
-              <span
-                aria-hidden
-                className="flex size-24 items-center justify-center rounded-full bg-slate-100 text-2xl font-semibold text-slate-700 shadow-sm ring-4 ring-white"
-              >
-                {employeeInitials(displayName)}
-              </span>
-            )}
+            ) : null}
           </div>
 
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -871,6 +942,16 @@ export function MyProfilePage() {
           </p>
         </>
       )}
+
+      <ProfilePhotoCropDialog
+        file={pendingPhoto}
+        open={Boolean(pendingPhoto)}
+        saving={savePhoto.isPending}
+        onOpenChange={(open) => {
+          if (!open && !savePhoto.isPending) setPendingPhoto(null)
+        }}
+        onConfirm={(file) => savePhoto.mutate(file)}
+      />
     </section>
   )
 }

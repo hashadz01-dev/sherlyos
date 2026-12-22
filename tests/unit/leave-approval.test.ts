@@ -29,7 +29,6 @@ describe("Leave approval routing", () => {
     expect(leavePage).not.toContain("Approval chain not configured yet")
     expect(employeeProfile).toContain("Leave approver")
     expect(myProfile).toContain("Leave approver")
-    expect(myProfile).toContain("Punch-in device filter")
-    expect(myProfile).toContain('access.roles.includes("admin")')
+    expect(myProfile).not.toContain("Punch-in device filter")
   })
 })

@@ -95,6 +95,12 @@ describe("navigation", () => {
     )
   })
 
+  it("shows Reports only to Accounts and Admin", () => {
+    expect(navigationItems.find((item) => item.to === "/reports")?.permission).toBe(
+      "reports.read",
+    )
+  })
+
   it("gates the Accounts verification queue on orders.verify", () => {
     expect(
       navigationItems.find((item) => item.to === "/orders/verification")?.permission,

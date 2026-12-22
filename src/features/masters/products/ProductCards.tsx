@@ -306,6 +306,10 @@ export function ProductCard({
           <img
             src={imageUrl}
             alt=""
+            width={320}
+            height={200}
+            loading="lazy"
+            decoding="async"
             // Pack shots sit on white; contain keeps the bag intact on the tint wash.
             // Tighter pad so catalogue thumbs read larger on the tile.
             className="h-full w-full object-contain p-2"

@@ -23,9 +23,13 @@ export type DamageReportSummary = {
   reporter_name: string | null
   created_at: string
   receipt_id?: string | null
+  receipt_number?: string | null
   picking_request_id?: string | null
+  picking_request_number?: string | null
   dispatch_id?: string | null
+  dispatch_number?: string | null
   order_id?: string | null
+  order_number?: string | null
   shop_id?: string | null
   shop_name?: string | null
   physical_custody_confirmed?: boolean
@@ -473,9 +477,10 @@ export async function damagePhotoPreview(evidenceId: string) {
   if (!supabase) {
     throw new Error("Supabase is not configured.")
   }
+  // One hour keeps the on-page preview visible while the report is open.
   const signed = await supabase.storage
     .from(located.bucket)
-    .createSignedUrl(located.path, 60)
+    .createSignedUrl(located.path, 3600)
   if (signed.error || !signed.data?.signedUrl) {
     throw new Error(signed.error?.message ?? "Photo preview is unavailable.")
   }

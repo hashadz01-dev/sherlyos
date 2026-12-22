@@ -304,6 +304,9 @@ export function EmployeeProfilePage() {
               <img
                 src={resolvedPhoto}
                 alt=""
+                width={96}
+                height={96}
+                decoding="async"
                 className="size-24 rounded-full object-cover shadow-sm ring-4 ring-white"
               />
             ) : (

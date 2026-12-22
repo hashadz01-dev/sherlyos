@@ -91,7 +91,7 @@ describe("settings page", () => {
     expect(screen.getByRole("heading", { name: "App updates" })).toBeTruthy()
     expect(screen.getByRole("heading", { name: "Profile" })).toBeTruthy()
     expect(await screen.findByText("Name: Admin")).toBeTruthy()
-    expect(screen.getByText("Operations workspace")).toBeTruthy()
+    expect(screen.queryByText("Operations workspace")).toBeNull()
     expect(screen.getByText("Role: Admin")).toBeTruthy()
     expect(screen.getByText("Not checked yet")).toBeTruthy()
   })

@@ -18,6 +18,9 @@ import { setProductBillingConversion } from "@/lib/pricing/api"
 import { getProduct, searchProducts } from "@/lib/masters/product-search"
 import { caseWeightGrams, formatGrams } from "@/lib/products/weight"
 import { notify } from "@/lib/utilities/notify"
+import { catalogQuery } from "@/lib/query/cache-policy"
+import { invalidateProductCatalogs } from "@/lib/query/invalidate-catalogs"
+import { optimisticPatchLists, rollbackPatchedLists } from "@/lib/query/optimistic"
 import {
   emptyToNull,
   productSchema,
@@ -104,16 +107,19 @@ export function ProductsPage() {
         // RPC caps at 200 so the full development catalogue still browses.
         limit: 200,
       }),
+    ...catalogQuery,
   })
   const categories = useQuery({
     queryKey: ["product-categories"],
     queryFn: () =>
       loadRows<Named>("product_categories", "id, name, is_active", "name"),
+    ...catalogQuery,
   })
   const suppliers = useQuery({
     queryKey: ["suppliers"],
     enabled: can("suppliers.read"),
     queryFn: () => loadRows<Named>("suppliers", "id, name, is_active", "name"),
+    ...catalogQuery,
   })
 
   const save = useMutation({
@@ -131,12 +137,36 @@ export function ProductsPage() {
       if (!editing) return
       await callRpc("update_product", { target_product: editing.id, ...args })
     },
+    onMutate: async (values) => {
+      if (!editing || editing === "new") return
+      const previous = await optimisticPatchLists<Product>(
+        queryClient,
+        ["products-search"],
+        (rows) =>
+          rows.map((row) =>
+            row.id === editing.id
+              ? {
+                  ...row,
+                  sku: values.sku,
+                  name: values.name,
+                  supplier_id: values.supplierId || null,
+                  category_id: values.categoryId || null,
+                }
+              : row,
+          ),
+      )
+      setEditing(null)
+      return { previous }
+    },
     onSuccess: async () => {
       setEditing(null)
       notify.success("Product saved")
-      await queryClient.invalidateQueries({ queryKey: ["products-search"] })
+      await invalidateProductCatalogs(queryClient)
     },
-    onError: (error: Error) => notify.error(error.message),
+    onError: (error: Error, _values, context) => {
+      rollbackPatchedLists(queryClient, context?.previous)
+      notify.error(error.message)
+    },
   })
 
   const toggle = useMutation({
@@ -146,12 +176,26 @@ export function ProductsPage() {
         active: !product.is_active,
       })
     },
-    onSuccess: async () => {
+    onMutate: async (product) => {
       setStatusTarget(null)
-      notify.success("Product status updated")
-      await queryClient.invalidateQueries({ queryKey: ["products-search"] })
+      const previous = await optimisticPatchLists<Product>(
+        queryClient,
+        ["products-search"],
+        (rows) =>
+          rows.map((row) =>
+            row.id === product.id ? { ...row, is_active: !product.is_active } : row,
+          ),
+      )
+      return { previous }
     },
-    onError: (error: Error) => notify.error(error.message),
+    onSuccess: async () => {
+      notify.success("Product status updated")
+      await invalidateProductCatalogs(queryClient)
+    },
+    onError: (error: Error, _product, context) => {
+      rollbackPatchedLists(queryClient, context?.previous)
+      notify.error(error.message)
+    },
   })
 
   const classify = useMutation({

@@ -3,7 +3,7 @@ import { ProductSearchField } from "@/components/forms/ProductSearchField"
 import { Button } from "@/components/ui/button"
 import { OrderVoiceNoteField } from "@/features/orders/components/OrderVoiceNoteField"
 import { useUnsavedWorkGuard } from "@/hooks/use-unsaved-work-guard"
-import { getProduct } from "@/lib/masters/product-search"
+import { getProducts } from "@/lib/masters/product-search"
 import type {
   OrderCatalogProduct,
   OrderCatalogRoute,
@@ -142,16 +142,16 @@ export function OrderForm({
     if (needing.length === 0) return
 
     void (async () => {
-      const updates = await Promise.all(
-        needing.map(async ({ line, index }) => {
-          const product = await getProduct(line.product_id)
-          return {
-            index,
-            supplierId: product?.supplier_id ?? "",
-            unitsPerCase: parseUnitsPerCase(product?.billed_units_per_case),
-          }
-        }),
-      )
+      const products = await getProducts(needing.map(({ line }) => line.product_id))
+      const byId = new Map(products.map((product) => [product.id, product]))
+      const updates = needing.map(({ line, index }) => {
+        const product = byId.get(line.product_id)
+        return {
+          index,
+          supplierId: product?.supplier_id ?? "",
+          unitsPerCase: parseUnitsPerCase(product?.billed_units_per_case),
+        }
+      })
       if (cancelled) return
       setLines((current) =>
         current.map((item, itemIndex) => {

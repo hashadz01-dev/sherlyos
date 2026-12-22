@@ -194,6 +194,21 @@ export function getDeliveryNote(noteId: string) {
   return callRpc<DeliveryNoteDetail>("get_delivery_note", { target_note: noteId })
 }
 
+/** Load several delivery notes in one RPC for route-day review. */
+export async function getDeliveryNotes(noteIds: string[]) {
+  const ids = [...new Set(noteIds.filter(Boolean))]
+  if (ids.length === 0) return [] as DeliveryNoteDetail[]
+  try {
+    const raw = await callDnRpc<unknown>("get_delivery_notes", { target_notes: ids })
+    return Array.isArray(raw) ? (raw as DeliveryNoteDetail[]) : []
+  } catch (error) {
+    if (error instanceof Error && /not available on the connected database/i.test(error.message)) {
+      return Promise.all(ids.map((id) => getDeliveryNote(id)))
+    }
+    throw error
+  }
+}
+
 export function listVerifiedOrdersWithoutDn() {
   return callRpc<VerifiedOrderWithoutDn[]>("list_verified_orders_without_dn", {})
 }
@@ -204,6 +219,24 @@ export async function checkPlanOrderAvailability(orderId: string) {
     target_order: orderId,
   })
   return parsePlanOrderAvailability(raw)
+}
+
+/** Packing ATP for many verified orders in one round trip. */
+export async function checkPlanOrdersAvailability(orderIds: string[]) {
+  const ids = [...new Set(orderIds.filter(Boolean))]
+  if (ids.length === 0) return [] as PlanOrderAvailability[]
+  try {
+    const raw = await callDnRpc<unknown>("check_plan_orders_availability", {
+      target_orders: ids,
+    })
+    const rows = Array.isArray(raw) ? raw : []
+    return rows.map((row) => parsePlanOrderAvailability(row))
+  } catch (error) {
+    if (error instanceof Error && /not available on the connected database/i.test(error.message)) {
+      return Promise.all(ids.map((id) => checkPlanOrderAvailability(id)))
+    }
+    throw error
+  }
 }
 
 export function getCompanyPrintIdentity() {

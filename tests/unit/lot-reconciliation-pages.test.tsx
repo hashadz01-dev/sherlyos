@@ -91,6 +91,21 @@ vi.mock("@/lib/masters/product-search", () => ({
         }
       : null,
   ),
+  getProducts: vi.fn(async (ids: string[]) =>
+    ids.includes("product-2")
+      ? [
+          {
+            id: "product-2",
+            sku: "SKU-2",
+            name: "Found tea",
+            is_active: true,
+            expiry_policy: "expiry_controlled",
+            category_id: null,
+            supplier_id: null,
+          },
+        ]
+      : [],
+  ),
 }))
 
 vi.mock("@/features/inventory/location-options", () => ({

@@ -1,6 +1,9 @@
 import type { AccessState } from "@/lib/access/use-access"
 import { refillReportPermissions } from "@/lib/refill/rules"
 
+/** Operational Reports are limited to Accounts and Admin. */
+export const reportsReadPermission = "reports.read"
+
 export const inventoryReportPermissions = ["stock.read", "operations.monitor"]
 
 export { refillReportPermissions }

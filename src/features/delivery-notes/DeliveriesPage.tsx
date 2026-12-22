@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react"
 import { Link } from "react-router"
-import { useQuery } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { EmptyState } from "@/components/shared/EmptyState"
 import { LoadingBlock } from "@/components/shared/LoadingState"
 import { PageHeader } from "@/components/shared/PageHeader"
@@ -11,6 +11,7 @@ import { useDocumentTitle } from "@/hooks/use-document-title"
 import { useAccess } from "@/lib/access/use-access"
 import { hasCompanyWideGodownAccess, loadOwnAssignedBranchIds } from "@/lib/access/godown-scope"
 import {
+  checkPlanOrdersAvailability,
   listDeliveryNotes,
   listVerifiedOrdersWithoutDn,
   type DeliveryNoteStatus,
@@ -50,6 +51,7 @@ async function loadCatalogOrEmpty<T>(loader: () => Promise<T[]>) {
 
 export function DeliveriesPage() {
   useDocumentTitle("Delivery notes")
+  const queryClient = useQueryClient()
   const { can, roles } = useAccess()
   const canIssue = can("delivery_notes.issue")
   const companyWideGodownAccess = hasCompanyWideGodownAccess(can, roles)
@@ -93,6 +95,18 @@ export function DeliveriesPage() {
   const lineSummary = useQuery({
     queryKey: ["order-line-summary", queueIds.join(",")],
     queryFn: async () => summarizeOrderLines(await loadOrderLineRows(queueIds)),
+    enabled: canIssue && queueIds.length > 0,
+  })
+  // One packing RPC for the whole queue; each Create button then reads its cached row.
+  useQuery({
+    queryKey: ["plan-order-availability-batch", queueIds.join(",")],
+    queryFn: async () => {
+      const rows = await checkPlanOrdersAvailability(queueIds)
+      for (const row of rows) {
+        queryClient.setQueryData(["plan-order-availability", row.order_id], row)
+      }
+      return rows
+    },
     enabled: canIssue && queueIds.length > 0,
   })
 

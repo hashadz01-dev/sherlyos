@@ -13,6 +13,7 @@ import { LoadingBlock } from "@/components/shared/LoadingState"
 import { PageHeader } from "@/components/shared/PageHeader"
 import { Button } from "@/components/ui/button"
 import { StaffAvatar } from "@/features/alm/StaffAvatar"
+import { useStaffPhotoMap } from "@/features/alm/use-staff-photos"
 import { inputClass, tableShellClass, thClass } from "@/features/purchasing/components/styles"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import {
@@ -34,10 +35,12 @@ export function CommissionBattaPage() {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const empParam = searchParams.get("emp")
+  const activeTab = searchParams.get("tab") === "batta" ? "batta" : "commission"
   const [yearMonth, setYearMonth] = useState(istYearMonth)
   const [search, setSearch] = useState("")
   const [popupHead, setPopupHead] = useState<DetailHead | null>(null)
   const [popupPage, setPopupPage] = useState(1)
+  const [battaPage, setBattaPage] = useState(1)
 
   const month = useQuery({
     queryKey: commissionBattaKeys.month(yearMonth),
@@ -62,6 +65,7 @@ export function CommissionBattaPage() {
       ),
     [staff, search],
   )
+  const staffPhotos = useStaffPhotoMap(filteredStaff.map((row) => row.photo_path))
   const selectedId = useMemo(() => {
     if (empParam && staff.some((row) => row.id === empParam)) return empParam
     return filteredStaff[0]?.id ?? staff[0]?.id ?? null
@@ -71,8 +75,8 @@ export function CommissionBattaPage() {
   useEffect(() => {
     if (!selectedId) return
     if (empParam === selectedId) return
-    setSearchParams({ emp: selectedId }, { replace: true })
-  }, [selectedId, empParam, setSearchParams])
+    setSearchParams({ emp: selectedId, tab: activeTab }, { replace: true })
+  }, [selectedId, empParam, activeTab, setSearchParams])
 
   const totals = month.data?.totals
   const payableTotal = useMemo(() => {
@@ -96,10 +100,20 @@ export function CommissionBattaPage() {
   const auditRows = selectedEmployee
     ? auditSummary(selectedTotals, selectedPayable)
     : []
+  const battaEntries = (month.data?.entries ?? []).filter(
+    (entry) => entry.employee_id === selectedId && entry.entry_type === "batta",
+  )
+  const battaPageCount = Math.max(1, Math.ceil(battaEntries.length / POPUP_PAGE_SIZE))
+  const currentBattaPage = Math.min(battaPage, battaPageCount)
+  const pagedBattaEntries = battaEntries.slice(
+    (currentBattaPage - 1) * POPUP_PAGE_SIZE,
+    currentBattaPage * POPUP_PAGE_SIZE,
+  )
 
   useEffect(() => {
     setPopupPage(1)
-  }, [selectedId, yearMonth, popupHead])
+    setBattaPage(1)
+  }, [selectedId, yearMonth, popupHead, activeTab])
 
   useEffect(() => {
     if (popupPage > popupPageCount) setPopupPage(popupPageCount)
@@ -107,7 +121,15 @@ export function CommissionBattaPage() {
 
   function selectEmployee(id: string) {
     setPopupHead(null)
-    setSearchParams({ emp: id })
+    setSearchParams({ emp: id, tab: activeTab })
+  }
+
+  function selectTab(tab: "commission" | "batta") {
+    setPopupHead(null)
+    const next = new URLSearchParams(searchParams)
+    next.set("tab", tab)
+    if (selectedId) next.set("emp", selectedId)
+    setSearchParams(next, { replace: true })
   }
 
   function openHead(head: DetailHead) {
@@ -124,7 +146,11 @@ export function CommissionBattaPage() {
     <section className="min-w-0 space-y-5">
       <PageHeader
         title="Commission & Batta"
-        description="Pick an employee to see their sales, collection, delivery and overtime for the month."
+        description={
+          activeTab === "batta"
+            ? "Pick an employee to see their route batta for the month."
+            : "Pick an employee to see their sales, collection, delivery and overtime for the month."
+        }
         action={
           <div className="flex flex-wrap gap-2">
             <Button type="button" variant="outline" asChild>
@@ -136,6 +162,28 @@ export function CommissionBattaPage() {
           </div>
         }
       />
+
+      <nav
+        className="flex max-w-full flex-wrap gap-1 border-b border-slate-200"
+        aria-label="Commission and batta"
+      >
+        {(["commission", "batta"] as const).map((tab) => (
+          <button
+            key={tab}
+            type="button"
+            className={cn(
+              "shrink-0 px-3 py-2 text-sm font-medium whitespace-nowrap",
+              activeTab === tab
+                ? "border-b-2 border-slate-900 text-slate-900"
+                : "text-muted-foreground",
+            )}
+            aria-current={activeTab === tab ? "page" : undefined}
+            onClick={() => selectTab(tab)}
+          >
+            {tab === "commission" ? "Commission" : "Batta"}
+          </button>
+        ))}
+      </nav>
 
       <div className="flex flex-wrap items-end gap-2 rounded-2xl bg-card p-4 ring-1 ring-border">
         <label className="space-y-1 text-sm">
@@ -154,6 +202,10 @@ export function CommissionBattaPage() {
         <LoadingBlock />
       ) : month.isError ? (
         <EmptyState title="Commission could not be loaded" description={month.error.message} />
+      ) : activeTab === "batta" ? (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <Kpi label="Batta" value={totals?.batta ?? 0} />
+        </div>
       ) : (
         <>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
@@ -223,7 +275,12 @@ export function CommissionBattaPage() {
                         active ? "bg-[#eef6fc]" : "hover:bg-slate-50",
                       )}
                     >
-                      <StaffAvatar name={row.full_name} photoPath={row.photo_path} active={active} />
+                      <StaffAvatar
+                        name={row.full_name}
+                        photoPath={row.photo_path}
+                        photoUrl={row.photo_path ? (staffPhotos.get(row.photo_path) ?? null) : null}
+                        active={active}
+                      />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-semibold text-navy">
                           {row.full_name}
@@ -233,7 +290,9 @@ export function CommissionBattaPage() {
                         </span>
                       </span>
                       <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-                        {formatInr(rowTotal?.payable ?? 0)}
+                        {formatInr(
+                          activeTab === "batta" ? (rowTotal?.batta ?? 0) : (rowTotal?.payable ?? 0),
+                        )}
                       </span>
                     </button>
                   </li>
@@ -248,8 +307,101 @@ export function CommissionBattaPage() {
             <EmptyState
               icon={Users}
               title="Pick a staff member"
-              description="Choose someone from the list to open their commission."
+              description={
+                activeTab === "batta"
+                  ? "Choose someone from the list to open their batta."
+                  : "Choose someone from the list to open their commission."
+              }
             />
+          ) : activeTab === "batta" ? (
+            <>
+              <div>
+                <h2 className="text-lg font-semibold text-navy">{selectedEmployee.full_name}</h2>
+                <p className="text-sm text-muted-foreground">
+                  {selectedEmployee.employee_code} · {selectedEmployee.designation} · {formatCommissionMonth(yearMonth)}
+                </p>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <Kpi label="Batta" value={selectedTotals?.batta ?? 0} />
+              </div>
+              <div className="min-w-0">
+                <h3 className="text-base font-semibold text-navy">Batta</h3>
+                <p className="text-sm text-muted-foreground">
+                  Route batta for {selectedEmployee.full_name} in {formatCommissionMonth(yearMonth)}.
+                </p>
+                <div className={`${tableShellClass} mt-3`}>
+                  <table className="w-full min-w-[28rem] text-left text-sm">
+                    <thead>
+                      <tr className="border-b border-border">
+                        <th className={thClass}>Date</th>
+                        <th className={thClass}>Shop</th>
+                        <th className={thClass}>Detail</th>
+                        <th className={`${thClass} text-right`}>Amount</th>
+                        <th className={`${thClass} text-right`}>Payable</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {pagedBattaEntries.length === 0 ? (
+                        <tr>
+                          <td className="px-4 py-6 text-muted-foreground" colSpan={5}>
+                            No batta for this employee this month.
+                          </td>
+                        </tr>
+                      ) : (
+                        pagedBattaEntries.map((entry) => (
+                          <tr
+                            key={entry.id}
+                            className={cn(
+                              "border-b border-border/70",
+                              entry.link_path && "cursor-pointer hover:bg-slate-50",
+                            )}
+                            onClick={() => openRecord(entry)}
+                          >
+                            <td className="px-4 py-2.5">{entry.occurred_on ?? "—"}</td>
+                            <td className="px-4 py-2.5">{entry.party_name ?? "—"}</td>
+                            <td className="px-4 py-2.5">{entry.detail ?? "Batta"}</td>
+                            <td className="px-4 py-2.5 text-right tabular-nums">{formatInr(entry.amount)}</td>
+                            <td className="px-4 py-2.5 text-right tabular-nums">
+                              {formatInr(entry.payable_amount)}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+                {battaEntries.length > 0 ? (
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    Showing {pagedBattaEntries.length} of {battaEntries.length} records.
+                  </p>
+                ) : null}
+                {battaPageCount > 1 ? (
+                  <div className="mt-3 flex items-center justify-end gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={currentBattaPage <= 1}
+                      onClick={() => setBattaPage(currentBattaPage - 1)}
+                    >
+                      Previous
+                    </Button>
+                    <span className="text-sm text-muted-foreground">
+                      Page {currentBattaPage} of {battaPageCount}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={currentBattaPage >= battaPageCount}
+                      onClick={() => setBattaPage(currentBattaPage + 1)}
+                    >
+                      Next
+                    </Button>
+                  </div>
+                ) : null}
+              </div>
+            </>
           ) : (
             <>
               <div>

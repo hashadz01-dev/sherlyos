@@ -42,6 +42,7 @@ import {
 } from "@/lib/leave/rules"
 import { cn } from "cn"
 import { notify } from "@/lib/utilities/notify"
+import { optimisticPatchLists, rollbackPatchedLists } from "@/lib/query/optimistic"
 
 type LeaveTab = "approvals" | "apply"
 
@@ -164,15 +165,27 @@ function LeaveApprovalsPanel() {
   const decide = useMutation({
     mutationFn: (input: { applicationId: string; decision: "approved" | "rejected"; note: string }) =>
       decideLeave(input),
+    onMutate: async (input) => {
+      const previous = await optimisticPatchLists<{ id: string }>(
+        queryClient,
+        leaveKeys.reviewQueue,
+        (rows) => rows.filter((row) => row.id !== input.applicationId),
+      )
+      return { previous }
+    },
     onSuccess: async (_row, input) => {
       notify.success(input.decision === "approved" ? "Leave approved" : "Leave rejected")
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: leaveKeys.reviewQueue }),
         queryClient.invalidateQueries({ queryKey: leaveKeys.all }),
         queryClient.invalidateQueries({ queryKey: myProfileKeys.all }),
+        queryClient.invalidateQueries({ queryKey: sidebarProfileKeys.all }),
       ])
     },
-    onError: (error: Error) => notify.error(error.message),
+    onError: (error: Error, _input, context) => {
+      rollbackPatchedLists(queryClient, context?.previous)
+      notify.error(error.message)
+    },
   })
 
   if (queue.isLoading) return <LoadingBlock />
@@ -315,6 +328,7 @@ function ApplyLeavePanel() {
       setReason("")
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: leaveKeys.myApplications }),
+        queryClient.invalidateQueries({ queryKey: leaveKeys.all }),
         // Keep profile leave/pending figures in sync after apply.
         queryClient.invalidateQueries({ queryKey: sidebarProfileKeys.me }),
         queryClient.invalidateQueries({ queryKey: myProfileKeys.all }),

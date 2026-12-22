@@ -8,7 +8,8 @@ import { parseSender } from "@/lib/emails/format"
 import { looksLikePurchaseOrderMail } from "@/lib/po-intake/classify"
 import {
   extractPoAttachment,
-  listPoDocumentsForMessage,
+  listPoDocumentsForMessages,
+  type PoMessageLink,
   type PoStatus,
 } from "@/lib/po-intake/api"
 import { canExtractAttachment } from "@/lib/po-intake/rules"
@@ -41,24 +42,33 @@ export async function syncPurchaseOrdersFromMail(
 ): Promise<PoSyncResult> {
   const result: PoSyncResult = { candidates: 0, extracted: 0, skipped: 0, errors: [] }
 
+  // Open Gmail once per candidate, then load every stored PO link in one RPC.
+  const opened: Array<{
+    item: (typeof messages)[number]
+    message: Awaited<ReturnType<typeof getGmailMessage>>
+  }> = []
   for (const item of messages) {
     const hinted = looksLikePurchaseOrderMail({
       subject: item.subject,
       snippet: item.snippet,
       hasAttachments: item.hasAttachments,
     })
-    // The list often cannot see attachments (Gmail wraps them in nested MIME). Open the message
-    // when the subject or snippet already looks like a PO, or when the list marked a file.
     if (!hinted && !item.hasAttachments) continue
-
-    let message
     try {
-      message = await getGmailMessage(item.id)
+      opened.push({ item, message: await getGmailMessage(item.id) })
     } catch (error) {
       result.errors.push(error instanceof Error ? error.message : "Could not open a purchase-order email.")
-      continue
     }
+  }
 
+  let linksByMessage: Record<string, PoMessageLink[]> = {}
+  try {
+    linksByMessage = await listPoDocumentsForMessages(opened.map((row) => row.item.id))
+  } catch (error) {
+    result.errors.push(error instanceof Error ? error.message : "Could not read stored purchase orders.")
+  }
+
+  for (const { item, message } of opened) {
     const attachmentNames = message.attachments.map((attachment) => attachment.filename)
     const isPo = looksLikePurchaseOrderMail({
       subject: message.subject,
@@ -70,13 +80,7 @@ export async function syncPurchaseOrdersFromMail(
     if (!isPo) continue
     result.candidates += 1
 
-    let links
-    try {
-      links = await listPoDocumentsForMessage(item.id)
-    } catch (error) {
-      result.errors.push(error instanceof Error ? error.message : "Could not read stored purchase orders.")
-      continue
-    }
+    const links = linksByMessage[item.id] ?? []
 
     const files = message.attachments.filter(
       (attachment) => !attachment.inline && canExtractAttachment(attachment.mimeType, attachment.filename),

@@ -6,7 +6,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Link } from "react-router"
-import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ChevronLeft, ChevronRight } from "lucide-react"
 import { cn } from "cn"
 import { AppModal } from "@/components/shared/AppModal"
@@ -28,6 +28,7 @@ import { useDocumentTitle } from "@/hooks/use-document-title"
 import { useAccess } from "@/lib/access/use-access"
 import {
   checkPlanOrderAvailability,
+  checkPlanOrdersAvailability,
   createAndSendDeliveryNote,
   createDeliveryNote,
   deliveryNoteIdempotencyKey,
@@ -93,7 +94,7 @@ import {
   writePlannedVehicle,
 } from "@/lib/delivery-schedule/vehicle-plan"
 import { listPlanVehicles } from "@/lib/dispatch/api"
-import { getOrderLoadWeight } from "@/lib/orders/api"
+import { getOrdersLoadWeight } from "@/lib/orders/api"
 import { sumLoadWeights, type LoadWeightSummary } from "@/lib/products/weight"
 import { loadRows, loadRowsIfPresent } from "@/lib/masters/api"
 import { ROUTE_LIST_ORDER } from "@/lib/masters/route-lists"
@@ -224,21 +225,19 @@ export function DeliverySchedulePage() {
   }, [pendingQueue.data])
 
   // Packing ATP for every verified order still waiting on a note, not only today.
-  const packQueries = useQueries({
-    queries: pendingOrders.map((order) => ({
-      queryKey: ["plan-order-availability", order.id] as const,
-      queryFn: () => checkPlanOrderAvailability(order.id),
-      enabled: canIssue,
-    })),
+  const pendingOrderIds = pendingOrders.map((order) => order.id)
+  const packBatch = useQuery({
+    queryKey: ["plan-order-availability-batch", pendingOrderIds.join(",")] as const,
+    queryFn: () => checkPlanOrdersAvailability(pendingOrderIds),
+    enabled: canIssue && pendingOrderIds.length > 0,
   })
   const packByOrderId = useMemo(() => {
     const map: Record<string, PlanOrderAvailability> = {}
-    pendingOrders.forEach((order, index) => {
-      const data = packQueries[index]?.data
-      if (data) map[order.id] = data
-    })
+    for (const row of packBatch.data ?? []) {
+      if (row.order_id) map[row.order_id] = row
+    }
     return map
-  }, [pendingOrders, packQueries])
+  }, [packBatch.data])
   const blockedPending = pendingOrders.filter((order) => {
     const pack = packByOrderId[order.id]
     return Boolean(pack && !pack.can_pack)
@@ -382,20 +381,17 @@ export function DeliverySchedulePage() {
     return [...ids]
   }, [planRows, generatedNotes.data])
 
-  const planWeightQueries = useQueries({
-    queries: planOrderIds.map((orderId) => ({
-      queryKey: ["order-load-weight", orderId] as const,
-      queryFn: () => getOrderLoadWeight(orderId),
-      enabled: showPlanning && Boolean(selectedDate),
-    })),
+  const planWeightBatch = useQuery({
+    queryKey: ["order-load-weight-batch", planOrderIds.join(",")] as const,
+    queryFn: () => getOrdersLoadWeight(planOrderIds),
+    enabled: showPlanning && Boolean(selectedDate) && planOrderIds.length > 0,
   })
 
   const loadByRouteKey = useMemo(() => {
     const byOrder = new Map<string, LoadWeightSummary>()
-    planOrderIds.forEach((orderId, index) => {
-      const data = planWeightQueries[index]?.data
-      if (data) byOrder.set(orderId, data)
-    })
+    for (const data of planWeightBatch.data ?? []) {
+      if (data.order_id) byOrder.set(data.order_id, data)
+    }
     const map: Record<string, LoadWeightSummary | undefined> = {}
     for (const row of planRows) {
       const ids = [
@@ -421,7 +417,7 @@ export function DeliverySchedulePage() {
         summaries.length === unique.length ? sumLoadWeights(summaries) : undefined
     }
     return map
-  }, [planOrderIds, planRows, planWeightQueries])
+  }, [planRows, planWeightBatch.data])
 
   // Keep an open route modal aligned with saved crew after refresh.
   useEffect(() => {
@@ -526,8 +522,12 @@ export function DeliverySchedulePage() {
   const createPool = useMutation({
     mutationFn: async (orderIds: string[]) => {
       const blockers: string[] = []
+      const missing = orderIds.filter((id) => !packByOrderId[id])
+      const fetched = missing.length > 0 ? await checkPlanOrdersAvailability(missing) : []
+      const packs = { ...packByOrderId }
+      for (const row of fetched) packs[row.order_id] = row
       for (const id of orderIds) {
-        const pack = packByOrderId[id] ?? (await checkPlanOrderAvailability(id))
+        const pack = packs[id] ?? (await checkPlanOrderAvailability(id))
         const summary = planOrderPackSummary(pack)
         if (summary) blockers.push(summary)
       }
@@ -560,8 +560,12 @@ export function DeliverySchedulePage() {
         throw new Error("There are no verified orders waiting for a delivery note.")
       }
       const blockers: string[] = []
+      const missing = row.pendingOrders.filter((order) => !packByOrderId[order.id]).map((order) => order.id)
+      const fetched = missing.length > 0 ? await checkPlanOrdersAvailability(missing) : []
+      const packs = { ...packByOrderId }
+      for (const item of fetched) packs[item.order_id] = item
       for (const order of row.pendingOrders) {
-        const pack = packByOrderId[order.id] ?? (await checkPlanOrderAvailability(order.id))
+        const pack = packs[order.id] ?? (await checkPlanOrderAvailability(order.id))
         const summary = planOrderPackSummary(pack)
         if (summary) blockers.push(summary)
       }

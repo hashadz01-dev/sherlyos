@@ -438,6 +438,59 @@ export function getDeliveryNoteLoadWeight(noteId: string) {
   }>("get_delivery_note_load_weight", { p_note_id: noteId })
 }
 
+type LoadWeightRow = {
+  order_id: string
+  line_count: number
+  total_weight_grams: number | string
+  total_weight_kg: number | string
+  complete: boolean
+  missing_product_weights: boolean
+  delivery_note_id?: string
+}
+
+async function batchOrFallback<T>(
+  runBatch: () => Promise<T[]>,
+  fallback: () => Promise<T[]>,
+) {
+  try {
+    return await runBatch()
+  } catch (error) {
+    if (error instanceof Error && /not available on the connected database/i.test(error.message)) {
+      return fallback()
+    }
+    throw error
+  }
+}
+
+/** Containment weights for many orders in one RPC. */
+export function getOrdersLoadWeight(orderIds: string[]) {
+  const ids = [...new Set(orderIds.filter(Boolean))]
+  if (ids.length === 0) return Promise.resolve([] as LoadWeightRow[])
+  return batchOrFallback(
+    async () => {
+      const raw = await callRpc<unknown>("get_orders_load_weight", { p_order_ids: ids })
+      return (Array.isArray(raw) ? raw : []) as LoadWeightRow[]
+    },
+    () => Promise.all(ids.map((id) => getOrderLoadWeight(id))),
+  )
+}
+
+/** Containment weights for many delivery notes in one RPC. */
+export function getDeliveryNotesLoadWeight(noteIds: string[]) {
+  const ids = [...new Set(noteIds.filter(Boolean))]
+  if (ids.length === 0) return Promise.resolve([] as LoadWeightRow[])
+  return batchOrFallback(
+    async () => {
+      const raw = await callRpc<unknown>("get_delivery_notes_load_weight", { p_note_ids: ids })
+      return (Array.isArray(raw) ? raw : []) as LoadWeightRow[]
+    },
+    async () => {
+      const rows = await Promise.all(ids.map((id) => getDeliveryNoteLoadWeight(id)))
+      return rows.map((row, index) => ({ ...row, delivery_note_id: ids[index] }))
+    },
+  )
+}
+
 export function cancelOrder(
   orderId: string,
   expectedVersion: number,

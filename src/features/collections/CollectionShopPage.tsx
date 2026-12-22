@@ -349,7 +349,7 @@ export function CollectionShopPage() {
       )}
 
       <h2 className="mb-2 mt-6 text-base font-medium">Ledger</h2>
-      <ShopLedgerTable shopId={shopId} />
+      <ShopLedgerTable shopId={shopId} showSummary={false} />
     </section>
   )
 }

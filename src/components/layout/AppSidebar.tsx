@@ -82,6 +82,9 @@ export function AppSidebar({
               <img
                 src={brandLogoSrc}
                 alt=""
+                width={48}
+                height={24}
+                decoding="async"
                 className="h-6 w-full object-contain"
               />
             </span>

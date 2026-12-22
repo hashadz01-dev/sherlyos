@@ -46,7 +46,7 @@ import {
 import { statutoryNavPermissions } from "@/lib/statutory/rules"
 import { damageNavPermissions } from "@/lib/damage/rules"
 import { collectionNavPermissions } from "@/lib/collections/rules"
-import { operationsReportPermissions } from "@/lib/reports/access"
+import { reportsReadPermission } from "@/lib/reports/access"
 import { salesIntelligencePermissions } from "@/lib/sales-intelligence/access"
 import { salesCommissionPermissions } from "@/lib/sales-commission/access"
 import { emailInboxNavPermissions } from "@/lib/emails/rules"
@@ -638,7 +638,7 @@ export const navigationItems: AppNavItem[] = [
       "Read-only operational dashboards, inventory, movements, orders, dispatch, refill, and exceptions.",
     group: "Reports",
     icon: ChartColumn,
-    anyPermissions: [...operationsReportPermissions, "refill.request", "refill.approve"],
+    permission: reportsReadPermission,
   },
   {
     to: "/sales-intelligence",

@@ -75,6 +75,7 @@ export function EmployeesPage() {
   const directory = useQuery({
     queryKey: employeeKeys.directory("all"),
     queryFn: listEmployeeDirectory,
+    staleTime: 5 * 60_000,
   })
 
   const rows = directory.data ?? []

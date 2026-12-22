@@ -72,7 +72,7 @@ export function RefillPage() {
         description="Accounts prepares supplier replenishment requests. Admin approval is not a stock receipt."
         action={
           <div className="flex flex-wrap gap-2">
-            {can("refill.request") || can("refill.approve") ? (
+            {can("reports.read") ? (
               <Button asChild variant="outline">
                 <Link to="/reports/refill">Refill report</Link>
               </Button>

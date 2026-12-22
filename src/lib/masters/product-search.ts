@@ -53,18 +53,30 @@ export async function searchProducts(options: {
   return (result.data ?? []) as ProductSearchRow[]
 }
 
+const PRODUCT_SEARCH_COLUMNS =
+  "id, sku, name, is_active, expiry_policy, category_id, supplier_id, billing_unit, billed_units_per_case, piece_weight_grams, image_url"
+
 /** Single-row fetch through products RLS for a selected id not on the current page. */
 export async function getProduct(productId: string): Promise<ProductSearchRow | null> {
   if (!productId) return null
   const result = await client()
     .from("products")
-    .select(
-      "id, sku, name, is_active, expiry_policy, category_id, supplier_id, billing_unit, billed_units_per_case, piece_weight_grams, image_url",
-    )
+    .select(PRODUCT_SEARCH_COLUMNS)
     .eq("id", productId)
     .maybeSingle()
   if (result.error) {
     throw new Error(toUserRpcMessage(result.error))
   }
   return (result.data as ProductSearchRow | null) ?? null
+}
+
+/** One products read for every selected id, used by order lines and pickers. */
+export async function getProducts(productIds: string[]): Promise<ProductSearchRow[]> {
+  const ids = [...new Set(productIds.filter(Boolean))]
+  if (ids.length === 0) return []
+  const result = await client().from("products").select(PRODUCT_SEARCH_COLUMNS).in("id", ids)
+  if (result.error) {
+    throw new Error(toUserRpcMessage(result.error))
+  }
+  return (result.data ?? []) as ProductSearchRow[]
 }

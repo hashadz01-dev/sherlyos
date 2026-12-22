@@ -180,7 +180,9 @@ export function DamageReportDetailPage() {
               {report.dispatch_id ? (
                 <div>
                   <dt className="text-muted-foreground">Dispatch</dt>
-                  <dd className="font-mono text-xs">{report.dispatch_id}</dd>
+                  <dd className="font-mono text-xs">
+                    {report.dispatch_number ?? report.dispatch_id}
+                  </dd>
                 </div>
               ) : null}
               {report.order_id ? (

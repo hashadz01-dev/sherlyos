@@ -26,6 +26,7 @@ export const ACCOUNTS_ROLE_PERMISSIONS = [
   "products.price.read",
   "products.read",
   "refill.request",
+  "reports.read",
   "shipments.approve",
   "shipments.view",
   "shops.read",

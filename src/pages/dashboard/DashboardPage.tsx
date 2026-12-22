@@ -21,10 +21,8 @@ import { useAccess } from "@/lib/access/use-access"
 import { getDamageDashboard } from "@/lib/damage/api"
 import {
   canAny,
-  dispatchReportPermissions,
-  inventoryReportPermissions,
   operationsReportPermissions,
-  orderReportPermissions,
+  reportsReadPermission,
 } from "@/lib/reports/access"
 import {
   getOperationsDashboard,
@@ -125,23 +123,17 @@ export function DashboardPage() {
 
       <DashboardQuickActions can={access.can} />
 
-      {canReport ? (
+      {access.can(reportsReadPermission) ? (
         <p className="mt-3 text-xs text-muted-foreground">
-          {canAny(access, inventoryReportPermissions) ? (
-            <Link className="mr-3 underline" to="/reports/inventory">
-              Inventory report
-            </Link>
-          ) : null}
-          {canAny(access, orderReportPermissions) ? (
-            <Link className="mr-3 underline" to="/reports/orders-picking">
-              Orders and packing
-            </Link>
-          ) : null}
-          {canAny(access, dispatchReportPermissions) ? (
-            <Link className="underline" to="/reports/dispatch">
-              Dispatch and delivery
-            </Link>
-          ) : null}
+          <Link className="mr-3 underline" to="/reports/inventory">
+            Inventory report
+          </Link>
+          <Link className="mr-3 underline" to="/reports/orders-picking">
+            Orders and packing
+          </Link>
+          <Link className="underline" to="/reports/dispatch">
+            Dispatch and delivery
+          </Link>
         </p>
       ) : null}
     </section>

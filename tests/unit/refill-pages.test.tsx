@@ -27,7 +27,9 @@ vi.mock("@/lib/access/use-access", () => ({
   useAccess: () => ({
     loading: false,
     can: (permission: string) =>
-      permission === "refill.request" || permission === "refill.approve",
+      permission === "refill.request" ||
+      permission === "refill.approve" ||
+      permission === "reports.read",
   }),
 }))
 

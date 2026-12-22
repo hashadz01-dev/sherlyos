@@ -10,7 +10,6 @@ import {
 } from "@/lib/pwa/updates"
 import {
   allTabsAllowReload,
-  confirmReloadDespiteUnsavedWork,
   hasUnsavedWork,
   notifyPeersShowUpdatePrompt,
   PWA_SHOW_UPDATE_EVENT,
@@ -33,6 +32,8 @@ export function PwaUpdateDialog() {
   const [applying, setApplying] = useState(false)
   // Browser quiet-apply is suppressed when a draft would be lost — show the dialog instead.
   const [forcePrompt, setForcePrompt] = useState(false)
+  // Second step of the same app dialog. A native confirm would sit outside the UI.
+  const [confirmDiscard, setConfirmDiscard] = useState(false)
 
   const {
     needRefresh: [needRefresh, setNeedRefresh],
@@ -145,18 +146,22 @@ export function PwaUpdateDialog() {
     setNeedRefresh(false)
     setForcePrompt(false)
     setApplying(false)
+    setConfirmDiscard(false)
   }
 
-  async function handleUpdate() {
+  async function handleUpdate(discardConfirmed = false) {
     if (applying) return
+
+    // Ask inside the app dialog before a reload that would drop this tab's draft.
+    if (hasUnsavedWork() && !discardConfirmed) {
+      console.info("[pwa] update would discard unsaved work; asking in the app dialog")
+      setConfirmDiscard(true)
+      return
+    }
+
     setApplying(true)
 
     try {
-      if (!confirmReloadDespiteUnsavedWork()) {
-        console.info("[pwa] update deferred; user kept unsaved work")
-        setApplying(false)
-        return
-      }
 
       // Other tabs also reload on skipWaiting — block if any peer still has drafts.
       const peersAllow = await allTabsAllowReload({ ignoreLocal: true })
@@ -166,6 +171,7 @@ export function PwaUpdateDialog() {
           "Another open SherlysOS tab has unsaved work. Save or close it, then try Update Now again.",
         )
         notifyPeersShowUpdatePrompt()
+        setConfirmDiscard(false)
         setApplying(false)
         return
       }
@@ -217,25 +223,54 @@ export function PwaUpdateDialog() {
       onOpenChange={(open) => {
         if (!open) handleLater()
       }}
-      title="SherlysOS Update Available"
-      description="A new version is ready with the latest features, improvements, and fixes. Update now for the best SherlysOS experience."
+      title={
+        confirmDiscard ? "Discard unsaved changes?" : "SherlysOS Update Available"
+      }
+      description={
+        confirmDiscard
+          ? "You have unsaved changes. Updating reloads SherlysOS and discards them."
+          : "A new version is ready with the latest features, improvements, and fixes. Update now for the best SherlysOS experience."
+      }
       contentClassName="sm:max-w-md"
       footer={
-        <>
-          <Button type="button" variant="outline" disabled={applying} onClick={handleLater}>
-            Later
-          </Button>
-          <Button
-            type="button"
-            disabled={applying}
-            onClick={() => {
-              void handleUpdate()
-            }}
-          >
-            <RefreshCw className={applying ? "animate-spin" : undefined} />
-            {applying ? "Updating…" : "Update Now"}
-          </Button>
-        </>
+        confirmDiscard ? (
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={applying}
+              onClick={() => setConfirmDiscard(false)}
+            >
+              Keep editing
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={applying}
+              onClick={() => {
+                void handleUpdate(true)
+              }}
+            >
+              {applying ? "Updating…" : "Update anyway"}
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button type="button" variant="outline" disabled={applying} onClick={handleLater}>
+              Later
+            </Button>
+            <Button
+              type="button"
+              disabled={applying}
+              onClick={() => {
+                void handleUpdate()
+              }}
+            >
+              <RefreshCw className={applying ? "animate-spin" : undefined} />
+              {applying ? "Updating…" : "Update Now"}
+            </Button>
+          </>
+        )
       }
     />
   )

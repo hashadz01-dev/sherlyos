@@ -15,24 +15,36 @@ function initials(name: string): string {
 type StaffAvatarProps = {
   name: string
   photoPath?: string | null
+  /** When the list already signed every path, skip the per-row Storage call. */
+  photoUrl?: string | null
   active?: boolean
   className?: string
 }
 
-export function StaffAvatar({ name, photoPath, active = false, className }: StaffAvatarProps) {
+export function StaffAvatar({
+  name,
+  photoPath,
+  photoUrl,
+  active = false,
+  className,
+}: StaffAvatarProps) {
   const photo = useQuery({
     queryKey: ["employee-photo", photoPath ?? "none"],
     queryFn: () => resolveEmployeePhotoUrl(photoPath),
-    enabled: Boolean(photoPath),
+    enabled: Boolean(photoPath) && photoUrl === undefined,
     staleTime: 50 * 60 * 1000,
   })
 
-  const url = photo.data
+  const url = photoUrl === undefined ? photo.data : photoUrl
   if (url) {
     return (
       <img
         src={url}
         alt=""
+        width={40}
+        height={40}
+        loading="lazy"
+        decoding="async"
         className={cn(
           "size-10 shrink-0 rounded-full object-cover ring-1 ring-black/5",
           active && "ring-2 ring-[#0e6fc4]",

@@ -9,7 +9,6 @@ import {
 import {
   allTabsAllowReload,
   clearUnsavedWorkForTests,
-  confirmReloadDespiteUnsavedWork,
   hasUnsavedWork,
   registerUnsavedWork,
 } from "@/lib/pwa/unsaved-work"
@@ -27,14 +26,13 @@ describe("pwa unsaved-work registry", () => {
     expect(hasUnsavedWork()).toBe(false)
   })
 
-  it("asks before reload only when unsaved work exists", () => {
-    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(false)
-    expect(confirmReloadDespiteUnsavedWork()).toBe(true)
-    expect(confirmSpy).not.toHaveBeenCalled()
+  it("reports unsaved work so the update dialog can ask in the app UI", () => {
+    const confirmSpy = vi.spyOn(window, "confirm")
+    expect(hasUnsavedWork()).toBe(false)
 
     registerUnsavedWork("draft-b")
-    expect(confirmReloadDespiteUnsavedWork()).toBe(false)
-    expect(confirmSpy).toHaveBeenCalledOnce()
+    expect(hasUnsavedWork()).toBe(true)
+    expect(confirmSpy).not.toHaveBeenCalled()
     confirmSpy.mockRestore()
   })
 

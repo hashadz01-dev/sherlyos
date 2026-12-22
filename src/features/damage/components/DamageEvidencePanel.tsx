@@ -31,11 +31,18 @@ export function DamageEvidencePanel({
 }) {
   const finalized = evidence.filter((row) => row.finalized)
   const pending = evidence.filter((row) => !row.finalized)
+  // Keep the just-captured object URL so the preview stays up while the report reloads.
+  const sessionByEvidence = new Map(
+    sessionPhotos
+      .filter((row) => row.evidenceId)
+      .map((row) => [row.evidenceId as string, row]),
+  )
   const photos =
     finalized.length > 0
       ? finalized.map((row, index) => ({
           id: row.id,
           evidenceId: row.id,
+          src: sessionByEvidence.get(row.id)?.url,
           finalized: true,
           uploadedAt: row.uploaded_at,
           // Stable alt for browser UAT and screen readers after trusted finalize.

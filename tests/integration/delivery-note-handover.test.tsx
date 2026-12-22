@@ -51,6 +51,17 @@ vi.mock("@/lib/delivery-notes/api", () => ({
       picking_operational: true,
       lines: [],
     }),
+  checkPlanOrdersAvailability: () =>
+    Promise.resolve([
+      {
+        order_id: "ord-1",
+        order_number: "SO-1",
+        can_pack: true,
+        blocker_message: null,
+        picking_operational: true,
+        lines: [],
+      },
+    ]),
   // The one-click create button builds its idempotency key while rendering.
   deliveryNoteIdempotencyKey: (prefix: string) => `${prefix}-test-key`,
 }))

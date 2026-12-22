@@ -26,6 +26,8 @@ export function createScopedQueryClient() {
         retry: false,
         refetchOnWindowFocus: false,
         queryKeyHashFn: scopedQueryKeyHash,
+        // Short default so remounts reuse recent data; catalogs opt into a longer TTL.
+        staleTime: 30_000,
       },
     },
   })

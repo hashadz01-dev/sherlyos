@@ -3,7 +3,7 @@
  */
 import { useEffect, useState } from "react"
 import { Link } from "react-router"
-import { useQuery } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/dialog"
 import { DeliveryNoteDocument } from "@/features/delivery-notes/DeliveryNoteDocument"
 import type { DeliveryNoteRow } from "@/lib/delivery-notes/api"
-import { getCompanyPrintIdentity, getDeliveryNote } from "@/lib/delivery-notes/api"
+import { getCompanyPrintIdentity, getDeliveryNote, getDeliveryNotes } from "@/lib/delivery-notes/api"
 import {
   planOrderPackSummary,
   type PlanOrderAvailability,
@@ -107,6 +107,21 @@ export function RouteDayDrawer({
   const chosenHelpers = helperSlots.filter(Boolean)
   const busy = pending || sending || creating
   const reviewNotes = row ? reviewNotesForRoute(row, generatedNotes, scheduleNotes) : []
+  const queryClient = useQueryClient()
+  const reviewNoteIds = reviewNotes.map((note) => note.id)
+  // Prefetch every note on this route-day in one RPC so each preview hits cache.
+  useQuery({
+    queryKey: ["delivery-notes-batch", reviewNoteIds.join(",")],
+    queryFn: async () => {
+      const details = await getDeliveryNotes(reviewNoteIds)
+      for (const detail of details) {
+        const id = detail.delivery_note?.id
+        if (id) queryClient.setQueryData(["delivery-note", id], detail)
+      }
+      return details
+    },
+    enabled: open && reviewNoteIds.length > 0,
+  })
   const canCreateNotes = Boolean(row && canIssue && row.pendingCount > 0)
   const packBlocked = Boolean(
     row?.pendingOrders.some((order) => {

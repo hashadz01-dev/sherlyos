@@ -18,6 +18,9 @@ import { useDocumentTitle } from "@/hooks/use-document-title"
 import { useAccess } from "@/lib/access/use-access"
 import { callRpc, loadRows } from "@/lib/masters/api"
 import { notify } from "@/lib/utilities/notify"
+import { catalogQuery } from "@/lib/query/cache-policy"
+import { invalidateCategoryCatalogs } from "@/lib/query/invalidate-catalogs"
+import { optimisticPatchLists, rollbackPatchedLists } from "@/lib/query/optimistic"
 import {
   categorySchema,
   emptyToNull,
@@ -47,6 +50,7 @@ export function CategoriesPage() {
         "id, name, description, is_active",
         "name",
       ),
+    ...catalogQuery,
   })
 
   const save = useMutation({
@@ -66,12 +70,30 @@ export function CategoriesPage() {
         category_description: description,
       })
     },
+    onMutate: async (values) => {
+      if (!editing || editing === "new") return
+      const previous = await optimisticPatchLists<Category>(
+        queryClient,
+        ["product-categories"],
+        (rows) =>
+          rows.map((row) =>
+            row.id === editing.id
+              ? { ...row, name: values.name, description: values.description || null }
+              : row,
+          ),
+      )
+      setEditing(null)
+      return { previous }
+    },
     onSuccess: async () => {
       setEditing(null)
       notify.success("Category saved")
-      await queryClient.invalidateQueries({ queryKey: ["product-categories"] })
+      await invalidateCategoryCatalogs(queryClient)
     },
-    onError: (error: Error) => notify.error(error.message),
+    onError: (error: Error, _values, context) => {
+      rollbackPatchedLists(queryClient, context?.previous)
+      notify.error(error.message)
+    },
   })
 
   const toggle = useMutation({
@@ -80,12 +102,26 @@ export function CategoriesPage() {
         target_category: category.id,
         active: !category.is_active,
       }),
-    onSuccess: async () => {
+    onMutate: async (category) => {
       setStatusTarget(null)
-      notify.success("Category status updated")
-      await queryClient.invalidateQueries({ queryKey: ["product-categories"] })
+      const previous = await optimisticPatchLists<Category>(
+        queryClient,
+        ["product-categories"],
+        (rows) =>
+          rows.map((row) =>
+            row.id === category.id ? { ...row, is_active: !category.is_active } : row,
+          ),
+      )
+      return { previous }
     },
-    onError: (error: Error) => notify.error(error.message),
+    onSuccess: async () => {
+      notify.success("Category status updated")
+      await invalidateCategoryCatalogs(queryClient)
+    },
+    onError: (error: Error, _category, context) => {
+      rollbackPatchedLists(queryClient, context?.previous)
+      notify.error(error.message)
+    },
   })
 
   const visible = (categories.data ?? []).filter(

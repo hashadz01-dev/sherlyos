@@ -182,6 +182,25 @@ export function listPoDocumentsForMessage(messageId: string) {
   return callRpc<PoMessageLink[]>("list_po_documents_for_message", { p_message_id: messageId })
 }
 
+/** Stored PO links for many inbox messages in one RPC. */
+export async function listPoDocumentsForMessages(messageIds: string[]) {
+  const ids = [...new Set(messageIds.filter(Boolean))]
+  if (ids.length === 0) return {} as Record<string, PoMessageLink[]>
+  try {
+    return await callRpc<Record<string, PoMessageLink[]>>("list_po_documents_for_messages", {
+      p_message_ids: ids,
+    })
+  } catch (error) {
+    if (error instanceof Error && /not available on the connected database/i.test(error.message)) {
+      const entries = await Promise.all(
+        ids.map(async (id) => [id, await listPoDocumentsForMessage(id)] as const),
+      )
+      return Object.fromEntries(entries)
+    }
+    throw error
+  }
+}
+
 export function getPoDocument(documentId: string) {
   return callRpc<PoDetail>("get_po_document", { p_document_id: documentId })
 }

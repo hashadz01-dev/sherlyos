@@ -31,6 +31,10 @@ const rateFields: { key: keyof CommissionSettings; label: string }[] = [
   { key: "ot_grace_minutes", label: "OT starts after shift end (minutes)" },
   { key: "ot_driver_hourly", label: "Driver OT per hour (₹)" },
   { key: "ot_helper_hourly", label: "Helper OT per hour (₹)" },
+  { key: "batta_short_driver", label: "Short route driver batta (₹)" },
+  { key: "batta_short_helper", label: "Short route helper batta (₹)" },
+  { key: "batta_long_driver", label: "Long route driver batta (₹)" },
+  { key: "batta_long_helper", label: "Long route helper batta (₹)" },
 ]
 
 export function CommissionBattaConfigPage() {
@@ -105,7 +109,7 @@ export function CommissionBattaConfigPage() {
     <section className="min-w-0 space-y-5">
       <PageHeader
         title="Commission config"
-        description="Change the rates used for monthly commission. Sales brand targets stay on Sales Commission."
+        description="Change the rates used for monthly commission and batta. Sales brand targets stay on Sales Commission."
         action={
           <Button type="button" variant="outline" asChild>
             <Link to="/commission-batta">Back to month</Link>
@@ -148,7 +152,7 @@ export function CommissionBattaConfigPage() {
       <div className="rounded-2xl bg-card p-4 ring-1 ring-border sm:p-5">
         <h2 className="text-base font-semibold text-navy">Shop rules</h2>
         <p className="text-sm text-muted-foreground">
-          Mark supported unloading for shops such as Lulu and More, and turn off OT for those shops.
+          Mark supported unloading for shops such as Lulu and More, set the route band used for batta, and turn off OT for those shops.
         </p>
         <input
           className={`${inputClass} mt-3 max-w-sm`}
@@ -174,6 +178,7 @@ export function CommissionBattaConfigPage() {
                 <tr className="border-b border-border">
                   <th className={thClass}>Shop</th>
                   <th className={thClass}>Unloading</th>
+                  <th className={thClass}>Route</th>
                   <th className={thClass}>OT</th>
                 </tr>
               </thead>
@@ -198,6 +203,25 @@ export function CommissionBattaConfigPage() {
                       >
                         <option value="full">Full unloading</option>
                         <option value="supported">Supported</option>
+                      </select>
+                    </td>
+                    <td className="px-4 py-2.5">
+                      <select
+                        className={inputClass}
+                        value={shop.route_band}
+                        disabled={!canManage || saveShop.isPending}
+                        aria-label={`${shop.name} route`}
+                        onChange={(event) =>
+                          saveShop.mutate({
+                            shop_id: shop.shop_id,
+                            unloading_mode: shop.unloading_mode,
+                            route_band: event.target.value,
+                            ot_exempt: shop.ot_exempt,
+                          })
+                        }
+                      >
+                        <option value="short">Short</option>
+                        <option value="long">Long</option>
                       </select>
                     </td>
                     <td className="px-4 py-2.5">

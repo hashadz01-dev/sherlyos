@@ -128,6 +128,13 @@ describe("damage display helpers", () => {
         shop_id: null,
       }),
     ).toBe("Dispatch aaaaaaaa")
+    expect(
+      sourceReferenceLabel({
+        scenario: "transit",
+        dispatch_id: "5649b31d-9451-4b08-b31e-bf3d1d65efb1",
+        dispatch_number: "DS-20261221-000011",
+      }),
+    ).toBe("DS-20261221-000011")
   })
 
   it("keeps activity notes free of internal tokens", () => {

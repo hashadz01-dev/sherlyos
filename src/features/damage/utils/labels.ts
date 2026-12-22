@@ -229,16 +229,27 @@ export function readinessMessage(stockHoldReady: boolean) {
 export function sourceReferenceLabel(summary: {
   scenario: string
   receipt_id?: string | null
+  receipt_number?: string | null
   picking_request_id?: string | null
+  picking_request_number?: string | null
   dispatch_id?: string | null
+  dispatch_number?: string | null
   order_id?: string | null
+  order_number?: string | null
   shop_id?: string | null
+  shop_name?: string | null
 }) {
+  // Prefer the document number operators already use. The short id is only a fallback.
+  if (summary.receipt_number) return summary.receipt_number
   if (summary.receipt_id) return `Receipt ${summary.receipt_id.slice(0, 8)}`
+  if (summary.picking_request_number) return summary.picking_request_number
   if (summary.picking_request_id)
     return `Packing ${summary.picking_request_id.slice(0, 8)}`
+  if (summary.dispatch_number) return summary.dispatch_number
   if (summary.dispatch_id) return `Dispatch ${summary.dispatch_id.slice(0, 8)}`
+  if (summary.order_number) return summary.order_number
   if (summary.order_id) return `Order ${summary.order_id.slice(0, 8)}`
+  if (summary.shop_name) return summary.shop_name
   if (summary.shop_id) return `Shop ${summary.shop_id.slice(0, 8)}`
   return "—"
 }

@@ -29,6 +29,9 @@ import { useDocumentTitle } from "@/hooks/use-document-title"
 import { useAccess } from "@/lib/access/use-access"
 import { callRpc, loadRows } from "@/lib/masters/api"
 import { notify } from "@/lib/utilities/notify"
+import { catalogQuery } from "@/lib/query/cache-policy"
+import { invalidateVehicleCatalogs } from "@/lib/query/invalidate-catalogs"
+import { optimisticPatchLists, rollbackPatchedLists } from "@/lib/query/optimistic"
 import {
   emptyToNull,
   vehicleSchema,
@@ -41,8 +44,6 @@ import {
   formatPayloadKg,
   normalizeCapacityStatus,
 } from "@/lib/vehicles/capacity"
-import { deliveryScheduleKeys } from "@/lib/delivery-schedule/api"
-
 type Vehicle = {
   id: string
   branch_id: string | null
@@ -126,6 +127,7 @@ export function VehiclesPage() {
   const vehicles = useQuery({
     queryKey: ["vehicles"],
     queryFn: loadVehicleMaster,
+    ...catalogQuery,
   })
 
   const save = useMutation({
@@ -188,14 +190,7 @@ export function VehiclesPage() {
       setEditing(null)
       setStartUnlocked(false)
       notify.success("Vehicle saved")
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["vehicles"] }),
-        queryClient.invalidateQueries({
-          queryKey: deliveryScheduleKeys.vehicles,
-        }),
-        queryClient.invalidateQueries({ queryKey: ["route-day-crew"] }),
-        queryClient.invalidateQueries({ queryKey: ["assignable-vehicles"] }),
-      ])
+      await invalidateVehicleCatalogs(queryClient)
     },
     onError: (error: Error) => notify.error(error.message),
   })
@@ -206,17 +201,26 @@ export function VehiclesPage() {
         target_vehicle: vehicle.id,
         active: !vehicle.is_active,
       }),
-    onSuccess: async () => {
+    onMutate: async (vehicle) => {
       setStatusTarget(null)
-      notify.success("Vehicle status updated")
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["vehicles"] }),
-        queryClient.invalidateQueries({
-          queryKey: deliveryScheduleKeys.vehicles,
-        }),
-      ])
+      const previous = await optimisticPatchLists<Vehicle>(
+        queryClient,
+        ["vehicles"],
+        (rows) =>
+          rows.map((row) =>
+            row.id === vehicle.id ? { ...row, is_active: !vehicle.is_active } : row,
+          ),
+      )
+      return { previous }
     },
-    onError: (error: Error) => notify.error(error.message),
+    onSuccess: async () => {
+      notify.success("Vehicle status updated")
+      await invalidateVehicleCatalogs(queryClient)
+    },
+    onError: (error: Error, _vehicle, context) => {
+      rollbackPatchedLists(queryClient, context?.previous)
+      notify.error(error.message)
+    },
   })
 
   const remove = useMutation({
@@ -227,14 +231,7 @@ export function VehiclesPage() {
       setEditing(null)
       setStartUnlocked(false)
       notify.success("Vehicle deleted")
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["vehicles"] }),
-        queryClient.invalidateQueries({
-          queryKey: deliveryScheduleKeys.vehicles,
-        }),
-        queryClient.invalidateQueries({ queryKey: ["route-day-crew"] }),
-        queryClient.invalidateQueries({ queryKey: ["assignable-vehicles"] }),
-      ])
+      await invalidateVehicleCatalogs(queryClient)
     },
     onError: (error: Error) => notify.error(error.message),
   })

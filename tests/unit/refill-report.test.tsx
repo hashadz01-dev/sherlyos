@@ -9,8 +9,8 @@ vi.mock("@/lib/access/use-access", () => ({
   useAccess: () => ({
     loading: false,
     roles: ["accounts"],
-    permissions: ["refill.request"],
-    can: (permission: string) => permission === "refill.request",
+    permissions: ["reports.read", "refill.request"],
+    can: (permission: string) => permission === "reports.read" || permission === "refill.request",
   }),
 }))
 
@@ -31,7 +31,7 @@ describe("refill report access", () => {
     expect(canAny(allowed, refillReportPermissions)).toBe(true)
   })
 
-  it("shows the refill report card to Accounts without operations report grants", () => {
+  it("shows the refill report card to Accounts", () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     render(
       <QueryClientProvider client={client}>
@@ -44,6 +44,6 @@ describe("refill report access", () => {
       "href",
       "/reports/refill",
     )
-    expect(screen.queryByRole("link", { name: /^Inventory$/ })).not.toBeInTheDocument()
+    expect(screen.getByRole("link", { name: /^Inventory$/ })).toBeInTheDocument()
   })
 })

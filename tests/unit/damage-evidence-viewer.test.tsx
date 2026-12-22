@@ -3,6 +3,7 @@ import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 import { DamageEvidencePanel } from "@/features/damage/components/DamageEvidencePanel"
+import { damagePhotoPreview } from "@/lib/damage/api"
 
 vi.mock("@/lib/damage/api", () => ({
   damagePhotoPreview: vi.fn(async (id: string) => `https://example.test/${id}`),
@@ -16,7 +17,12 @@ function renderPanel(
     uploaded_at: string
     note?: string | null
   }> = [],
-  sessionPhotos: Array<{ id: string; url: string; name: string }> = [],
+  sessionPhotos: Array<{
+    id: string
+    url: string
+    name: string
+    evidenceId?: string
+  }> = [],
 ) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -36,24 +42,70 @@ describe("damage evidence viewer", () => {
     ).toBeInTheDocument()
   })
 
-  it("opens a gallery and a single photo view for attached images", async () => {
-    const user = userEvent.setup()
-    renderPanel([], [
-      { id: "a", url: "blob:photo-a", name: "carton-a.jpg" },
-      { id: "b", url: "blob:photo-b", name: "carton-b.jpg" },
-    ])
+  it("shows each attached image as an on-page preview", () => {
+    renderPanel(
+      [],
+      [
+        { id: "a", url: "blob:photo-a", name: "carton-a.jpg" },
+        { id: "b", url: "blob:photo-b", name: "carton-b.jpg" },
+      ],
+    )
 
-    const previews = screen.getAllByRole("button", { name: "Preview" })
-    expect(previews).toHaveLength(2)
-    expect(screen.getByText(/carton-a.jpg/)).toBeInTheDocument()
-    expect(screen.getByText(/carton-b.jpg/)).toBeInTheDocument()
-    await user.click(previews[0])
     expect(screen.getByRole("img", { name: "Photo 1" })).toHaveAttribute(
       "src",
       "blob:photo-a",
     )
-    await user.click(previews[0])
-    expect(screen.queryByRole("img", { name: "Photo 1" })).not.toBeInTheDocument()
+    expect(screen.getByRole("img", { name: "Photo 2" })).toHaveAttribute(
+      "src",
+      "blob:photo-b",
+    )
+    expect(screen.queryByRole("button", { name: "Preview" })).not.toBeInTheDocument()
+  })
+
+  it("loads a finalized photo preview without a separate Preview click", async () => {
+    renderPanel([
+      {
+        id: "e65e1ff5-dfb1-40ce-8d94-ba892d0e6b60",
+        finalized: true,
+        mime_type: "image/jpeg",
+        uploaded_at: "2026-12-22T11:16:15.959Z",
+      },
+    ])
+
+    expect(
+      await screen.findByRole("img", { name: "Finalized damage evidence" }),
+    ).toHaveAttribute(
+      "src",
+      "https://example.test/e65e1ff5-dfb1-40ce-8d94-ba892d0e6b60",
+    )
+    expect(damagePhotoPreview).toHaveBeenCalledWith(
+      "e65e1ff5-dfb1-40ce-8d94-ba892d0e6b60",
+    )
+  })
+
+  it("keeps the local capture visible after the report lists the finalized row", () => {
+    renderPanel(
+      [
+        {
+          id: "ev-1",
+          finalized: true,
+          mime_type: "image/jpeg",
+          uploaded_at: "2026-12-22T11:16:15.959Z",
+        },
+      ],
+      [
+        {
+          id: "ev-1",
+          evidenceId: "ev-1",
+          url: "blob:just-captured",
+          name: "damage-proof.jpg",
+        },
+      ],
+    )
+
+    expect(
+      screen.getByRole("img", { name: "Finalized damage evidence" }),
+    ).toHaveAttribute("src", "blob:just-captured")
   })
 
   it("exposes a delete control next to a single attached image", async () => {
@@ -74,6 +126,7 @@ describe("damage evidence viewer", () => {
       </QueryClientProvider>,
     )
 
+    expect(screen.getByRole("img", { name: "Photo 1" })).toBeInTheDocument()
     expect(
       screen.getByRole("button", { name: "Delete image" }),
     ).toBeInTheDocument()

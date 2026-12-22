@@ -30,6 +30,7 @@ import {
   type ShopRouteMembership,
 } from "@/lib/masters/shop-routes"
 import { listOrders, loadOrderBranches, type OrderStatus } from "@/lib/orders/api"
+import { invalidateShopCatalogs } from "@/lib/query/invalidate-catalogs"
 import {
   getShop,
   postShopPaymentReceipt,
@@ -170,9 +171,8 @@ export function ShopDetailPage() {
     onSuccess: async () => {
       setEditing(false)
       notify.success("Shop saved")
-      await queryClient.invalidateQueries({ queryKey: ["shops"] })
+      await invalidateShopCatalogs(queryClient)
       await queryClient.invalidateQueries({ queryKey: shopKeys.detail(shopId) })
-      await queryClient.invalidateQueries({ queryKey: ["shop-route-memberships"] })
     },
     onError: (error: Error) => notify.error(error.message),
   })
@@ -209,9 +209,8 @@ export function ShopDetailPage() {
     onSuccess: async () => {
       setDeleteOpen(false)
       notify.success("Shop deleted")
-      await queryClient.invalidateQueries({ queryKey: ["shops"] })
+      await invalidateShopCatalogs(queryClient)
       await queryClient.invalidateQueries({ queryKey: ["shop-assignments"] })
-      await queryClient.invalidateQueries({ queryKey: ["shop-route-memberships"] })
       navigate("/masters/shops")
     },
     onError: (error: Error) => notify.error(error.message),
@@ -253,7 +252,7 @@ export function ShopDetailPage() {
   const shopAssignments = (assignments.data ?? []).filter((item) => item.shop_id === row.id)
 
   return (
-    <section>
+    <section className="min-w-0">
       <div className="print:hidden">
         <Button variant="outline" asChild>
           <Link to="/masters/shops">Back to shops</Link>
@@ -278,7 +277,7 @@ export function ShopDetailPage() {
         }
       />
       <nav
-        className="print:hidden mb-4 flex flex-wrap gap-1 border-b border-slate-200"
+        className="print:hidden mb-4 flex max-w-full flex-wrap gap-1 overflow-x-auto border-b border-slate-200"
         aria-label="Shop sections"
       >
         {visibleTabs.map((item) => (
@@ -286,7 +285,7 @@ export function ShopDetailPage() {
             key={item}
             type="button"
             className={cn(
-              "px-3 py-2 text-sm font-medium",
+              "shrink-0 px-3 py-2 text-sm font-medium whitespace-nowrap",
               activeTab === item
                 ? "border-b-2 border-slate-900 text-slate-900"
                 : "text-muted-foreground",

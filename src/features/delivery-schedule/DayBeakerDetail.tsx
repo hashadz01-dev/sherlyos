@@ -5,7 +5,7 @@
  */
 import { useEffect, useMemo, useState, type ReactNode } from "react"
 import { Link } from "react-router"
-import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { AppModal } from "@/components/shared/AppModal"
 import { LoadingBlock } from "@/components/shared/LoadingState"
 import { StatusBadge } from "@/components/shared/StatusBadge"
@@ -28,7 +28,7 @@ import {
 } from "@/lib/delivery-schedule/rules"
 import { listAssignableVehicles, type AssignableVehicle } from "@/lib/dispatch/api"
 import { vehicleTypeLabel } from "@/lib/dispatch/rules"
-import { getDeliveryNoteLoadWeight } from "@/lib/orders/api"
+import { getDeliveryNotesLoadWeight } from "@/lib/orders/api"
 import {
   loadWeightLabel,
   suggestVehicleForLoad,
@@ -89,19 +89,16 @@ function DayBeakerBody({
   const sendDay = column.date ? sendDayFor(column.date) : null
   const branchId = column.rows[0]?.branch_id ?? ""
 
-  const weightQueries = useQueries({
-    queries: column.rows.map((row) => ({
-      queryKey: ["delivery-note-load-weight", row.delivery_note_id] as const,
-      queryFn: () => getDeliveryNoteLoadWeight(row.delivery_note_id),
-      enabled: !column.closed && Boolean(column.date) && column.rows.length > 0,
-    })),
+  const noteIds = column.rows.map((row) => row.delivery_note_id)
+  const weightBatch = useQuery({
+    queryKey: ["delivery-note-load-weight-batch", noteIds.join(",")] as const,
+    queryFn: () => getDeliveryNotesLoadWeight(noteIds),
+    enabled: !column.closed && Boolean(column.date) && noteIds.length > 0,
   })
 
-  const weightsReady = weightQueries.every((query) => !query.isLoading)
+  const weightsReady = !weightBatch.isLoading
   // RPC rows are LoadWeightSummary-compatible; avoid a type predicate that widens order_id.
-  const weightSummaries: LoadWeightSummary[] = weightQueries.flatMap((query) =>
-    query.data ? [query.data] : [],
-  )
+  const weightSummaries: LoadWeightSummary[] = weightBatch.data ?? []
   const routeLoad = sumLoadWeights(weightSummaries)
   const loadKg = routeLoad.total_weight_kg
 

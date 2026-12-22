@@ -64,6 +64,9 @@ export function SidebarProfileLink({
     <img
       src={photo.data}
       alt=""
+      width={36}
+      height={36}
+      decoding="async"
       className="size-9 shrink-0 rounded-full object-cover ring-2 ring-white/30"
     />
   ) : (

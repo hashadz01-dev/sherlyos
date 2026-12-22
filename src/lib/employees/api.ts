@@ -639,6 +639,37 @@ export async function resolveEmployeePhotoUrl(
 }
 
 /**
+ * Sign many private photo paths in one Storage call.
+ * Legacy http(s)/blob values pass through unchanged.
+ */
+export async function resolveEmployeePhotoUrls(
+  photoPaths: Array<string | null | undefined>,
+): Promise<Map<string, string>> {
+  const urls = new Map<string, string>()
+  const storagePaths: string[] = []
+  for (const photoPath of photoPaths) {
+    if (!photoPath) continue
+    if (/^https?:\/\//i.test(photoPath) || photoPath.startsWith("blob:")) {
+      urls.set(photoPath, photoPath)
+      continue
+    }
+    storagePaths.push(photoPath)
+  }
+  if (storagePaths.length === 0) return urls
+  const supabase = getSupabaseBrowserClient()
+  if (!supabase) return urls
+  const unique = [...new Set(storagePaths)]
+  const { data, error } = await supabase.storage
+    .from(EMPLOYEE_PHOTO_BUCKET)
+    .createSignedUrls(unique, 60 * 60)
+  if (error || !data) return urls
+  for (const row of data) {
+    if (row.path && row.signedUrl) urls.set(row.path, row.signedUrl)
+  }
+  return urls
+}
+
+/**
  * Upload a profile photo for an employee and persist the storage path.
  * Replaces any previous object when a prior storage path is known.
  */

@@ -108,11 +108,13 @@ export function AlmHubPage() {
   const employees = useQuery({
     queryKey: employeeKeys.directory("all"),
     queryFn: listEmployeeDirectory,
+    staleTime: 5 * 60_000,
   })
   // Shift end clocks drive Waiting / Missing / Complete on attention + recent punches.
   const shifts = useQuery({
     queryKey: employeeKeys.currentShifts,
     queryFn: listCurrentEmployeeShifts,
+    staleTime: 5 * 60_000,
   })
   const devices = useQuery({
     queryKey: attendanceKeys.devices,
@@ -131,6 +133,7 @@ export function AlmHubPage() {
     queryKey: leaveKeys.holidays(holidayYear),
     queryFn: () => listHolidays(holidayYear),
     enabled: canReadHolidays,
+    staleTime: 5 * 60_000,
   })
   const attendanceRules = useQuery({
     queryKey: attendanceRuleKeys.all,

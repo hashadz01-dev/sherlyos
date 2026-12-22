@@ -21,6 +21,9 @@ import { useAccess } from "@/lib/access/use-access"
 import { callRpc, loadRows } from "@/lib/masters/api"
 import { searchProducts } from "@/lib/masters/product-search"
 import { notify } from "@/lib/utilities/notify"
+import { catalogQuery } from "@/lib/query/cache-policy"
+import { invalidateSupplierCatalogs } from "@/lib/query/invalidate-catalogs"
+import { optimisticPatchLists, rollbackPatchedLists } from "@/lib/query/optimistic"
 import {
   emptyToNull,
   supplierSchema,
@@ -47,6 +50,7 @@ export function SuppliersPage() {
     queryKey: ["suppliers"],
     queryFn: () =>
       loadRows<Supplier>("suppliers", "id, name, phone, email, is_active", "name"),
+    ...catalogQuery,
   })
 
   const save = useMutation({
@@ -63,12 +67,35 @@ export function SuppliersPage() {
       if (!editing) return
       await callRpc("update_supplier", { target_supplier: editing.id, ...args })
     },
+    onMutate: async (values) => {
+      if (!editing || editing === "new") return
+      const previous = await optimisticPatchLists<Supplier>(
+        queryClient,
+        ["suppliers"],
+        (rows) =>
+          rows.map((row) =>
+            row.id === editing.id
+              ? {
+                  ...row,
+                  name: values.name,
+                  phone: values.phone || null,
+                  email: values.email || null,
+                }
+              : row,
+          ),
+      )
+      setEditing(null)
+      return { previous }
+    },
     onSuccess: async () => {
       setEditing(null)
       notify.success("Supplier saved")
-      await queryClient.invalidateQueries({ queryKey: ["suppliers"] })
+      await invalidateSupplierCatalogs(queryClient)
     },
-    onError: (error: Error) => notify.error(error.message),
+    onError: (error: Error, _values, context) => {
+      rollbackPatchedLists(queryClient, context?.previous)
+      notify.error(error.message)
+    },
   })
 
   const toggle = useMutation({
@@ -77,12 +104,26 @@ export function SuppliersPage() {
         target_supplier: supplier.id,
         active: !supplier.is_active,
       }),
-    onSuccess: async () => {
+    onMutate: async (supplier) => {
       setStatusTarget(null)
-      notify.success("Supplier status updated")
-      await queryClient.invalidateQueries({ queryKey: ["suppliers"] })
+      const previous = await optimisticPatchLists<Supplier>(
+        queryClient,
+        ["suppliers"],
+        (rows) =>
+          rows.map((row) =>
+            row.id === supplier.id ? { ...row, is_active: !supplier.is_active } : row,
+          ),
+      )
+      return { previous }
     },
-    onError: (error: Error) => notify.error(error.message),
+    onSuccess: async () => {
+      notify.success("Supplier status updated")
+      await invalidateSupplierCatalogs(queryClient)
+    },
+    onError: (error: Error, _supplier, context) => {
+      rollbackPatchedLists(queryClient, context?.previous)
+      notify.error(error.message)
+    },
   })
 
   const visible = (suppliers.data ?? []).filter(

@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query"
 import { useAuth } from "@/hooks/use-auth"
 import { getSupabaseBrowserClient } from "@/lib/supabase/client"
+import { referenceQuery } from "@/lib/query/cache-policy"
 
 export type AccessState = {
   loading: boolean
@@ -71,6 +72,7 @@ export function useAccess(): AccessState {
     queryKey: ["access", userId],
     enabled: Boolean(userId),
     queryFn: () => loadAccess(userId!),
+    ...referenceQuery,
   })
 
   const permissions = query.data?.permissions ?? []

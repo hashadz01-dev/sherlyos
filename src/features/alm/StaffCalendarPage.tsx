@@ -11,6 +11,7 @@ import { LoadingBlock } from "@/components/shared/LoadingState"
 import { PageHeader } from "@/components/shared/PageHeader"
 import { Button } from "@/components/ui/button"
 import { StaffAvatar } from "@/features/alm/StaffAvatar"
+import { useStaffPhotoMap } from "@/features/alm/use-staff-photos"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import {
   attendanceKeys,
@@ -103,14 +104,17 @@ export function StaffCalendarPage() {
   const employees = useQuery({
     queryKey: employeeKeys.directory("all"),
     queryFn: listEmployeeDirectory,
+    staleTime: 5 * 60_000,
   })
   const shifts = useQuery({
     queryKey: employeeKeys.currentShifts,
     queryFn: listCurrentEmployeeShifts,
+    staleTime: 5 * 60_000,
   })
   const holidays = useQuery({
     queryKey: leaveKeys.holidays(year),
     queryFn: () => listHolidays(year),
+    staleTime: 5 * 60_000,
   })
   const attendanceRules = useQuery({
     queryKey: attendanceRuleKeys.all,
@@ -136,6 +140,7 @@ export function StaffCalendarPage() {
       ),
     [activeStaff, search],
   )
+  const staffPhotos = useStaffPhotoMap(filteredStaff.map((row) => row.photo_path))
 
   const selectedId = useMemo(() => {
     if (empParam && activeStaff.some((row) => row.id === empParam)) return empParam
@@ -283,6 +288,7 @@ export function StaffCalendarPage() {
                       <StaffAvatar
                         name={row.full_name}
                         photoPath={row.photo_path}
+                        photoUrl={row.photo_path ? (staffPhotos.get(row.photo_path) ?? null) : null}
                         active={active}
                       />
                       <span className="min-w-0">

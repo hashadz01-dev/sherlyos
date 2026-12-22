@@ -4,6 +4,10 @@ import autoSync from "../../supabase/migrations/20261217190000_commission_batta_
 import otAlias from "../../supabase/migrations/20261217191000_commission_batta_ot_alias.sql?raw"
 import monthPage from "../../src/features/commission-batta/CommissionBattaPage.tsx?raw"
 import withoutBatta from "../../supabase/migrations/20261217200000_commission_without_batta.sql?raw"
+import battaTabs from "../../supabase/migrations/20261222183000_commission_batta_tabs.sql?raw"
+import battaShopRule from "../../supabase/migrations/20261222184000_commission_batta_shop_rule.sql?raw"
+import battaTargetShop from "../../supabase/migrations/20261222185000_commission_batta_target_shop.sql?raw"
+import battaRebuild from "../../supabase/migrations/20261222190000_commission_batta_rebuild.sql?raw"
 import detailNegative from "../../supabase/migrations/20261217210000_commission_detail_and_negative.sql?raw"
 import popupLinks from "../../supabase/migrations/20261217220000_commission_popup_links.sql?raw"
 import autoPayroll from "../../supabase/migrations/20261219174000_commission_auto_payroll.sql?raw"
@@ -68,14 +72,21 @@ describe("Commission and batta migration", () => {
     expect(autoPayroll).toContain("perform app_private.commission_batta_write_payroll(p_year_month)")
   })
 
-  it("keeps a constant audit table and leaves batta off the month screen", () => {
+  it("keeps a constant audit table and opens batta on its own tab", () => {
     expect(monthPage).toContain(">Audit<")
     expect(monthPage).toContain("Amounts for")
     expect(monthPage.indexOf(">Audit<")).toBeGreaterThan(monthPage.indexOf('label="Payable"'))
+    expect(monthPage).toContain('aria-label="Commission and batta"')
+    expect(monthPage).toContain('"Commission"')
+    expect(monthPage).toContain('"Batta"')
+    expect(monthPage).toContain('label="Batta"')
     expect(monthPage).not.toContain("Extra batta")
-    expect(monthPage).not.toContain('label="Batta"')
     expect(withoutBatta).toContain("entry_type <> 'batta'")
-    expect(withoutBatta).not.toContain("'batta', batta_amount")
+    expect(battaTabs).toContain("commission_batta_sync_batta")
+    expect(battaTabs).toContain("'batta'")
+    expect(battaShopRule).toContain("shop_rule_row")
+    expect(battaTargetShop).toContain("target_shop")
+    expect(battaRebuild).toContain("entry_type = 'batta'")
   })
 
   it("shows sale detail and clears cancelled commission before payroll", () => {

@@ -175,57 +175,17 @@ test("store keeper sees dashboard KPIs and inventory without available-to-pick",
     page.getByText(/Operational lot cutover is inactive/i),
   ).toBeVisible()
   await expect(page.getByText(/include inactive godown stock/i)).toBeVisible()
-
-  await page
-    .getByRole("navigation", { name: "Primary" })
-    .getByRole("link", { name: "Reports" })
-    .click()
-  await expect(page.getByRole("heading", { name: "Reports" })).toBeVisible()
-  const reportsNav = page.getByRole("navigation", { name: "Reports" })
-  await reportsNav.getByRole("link", { name: "Inventory" }).click()
   await expect(
-    page.getByRole("heading", { name: "Inventory report" }),
-  ).toBeVisible()
-  await expect(page.getByText("M4E2E soap")).toBeVisible()
-  await expect(page.getByText("7", { exact: true }).first()).toBeVisible()
-  await expect(page.getByText(/include inactive godown stock/i)).toBeVisible()
-
-  const downloadPromise = page.waitForEvent("download")
-  await page.getByRole("button", { name: "Export CSV" }).click()
-  const download = await downloadPromise
-  expect(download.suggestedFilename()).toMatch(/inventory/i)
-
-  await reportsNav.getByRole("link", { name: "Lots" }).click()
-  await expect(page.getByText("No lot balances")).toBeVisible()
-
-  await reportsNav.getByRole("link", { name: "Movements" }).click()
-  await expect(
-    page.getByRole("heading", { name: "Stock movement report" }),
-  ).toBeVisible()
-  await expect(page.getByText("OPENING_STOCK").first()).toBeVisible()
-
-  await reportsNav.getByRole("link", { name: "Orders & packing" }).click()
-  await expect(
-    page.getByRole("heading", { name: "Orders and packing report" }),
-  ).toBeVisible()
-  await expect(page.getByText("No orders")).toBeVisible()
-
-  await reportsNav.getByRole("link", { name: "Dispatch & delivery" }).click()
-  await expect(
-    page.getByRole("heading", { name: "Dispatch and delivery report" }),
-  ).toBeVisible()
-  await expect(page.getByText("No dispatch rows")).toBeVisible()
-
-  await reportsNav.getByRole("link", { name: "Exceptions" }).click()
-  await expect(
-    page.getByRole("heading", { name: "Operational exceptions" }),
-  ).toBeVisible()
+    page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Reports" }),
+  ).toHaveCount(0)
+  await page.goto("/reports")
+  await expect(page.getByText("You do not have access to this page")).toBeVisible()
   await signOut(page)
 })
 
 test("inventory report stays usable at tablet width", async ({ page }) => {
   await page.setViewportSize({ width: 768, height: 1024 })
-  await signIn(page, "godown.m4e2e@example.com")
+  await signIn(page, "admin.m4e2e@example.com")
   await page
     .getByRole("navigation", { name: "Primary" })
     .getByRole("link", { name: "Reports" })

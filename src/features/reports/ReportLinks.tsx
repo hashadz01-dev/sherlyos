@@ -1,62 +1,48 @@
 import { NavLink } from "react-router"
 import { cn } from "cn"
 import { useAccess } from "@/lib/access/use-access"
-import {
-  canAny,
-  dispatchReportPermissions,
-  inventoryReportPermissions,
-  operationsReportPermissions,
-  orderReportPermissions,
-  refillReportPermissions,
-} from "@/lib/reports/access"
+import { reportsReadPermission } from "@/lib/reports/access"
 
 const links = [
   {
     to: "/reports",
     label: "All reports",
-    permissions: [...operationsReportPermissions, ...refillReportPermissions],
     end: true,
   },
   {
     to: "/reports/inventory",
     label: "Inventory",
-    permissions: inventoryReportPermissions,
   },
   {
     to: "/reports/lots",
     label: "Lots",
-    permissions: inventoryReportPermissions,
   },
   {
     to: "/reports/movements",
     label: "Movements",
-    permissions: inventoryReportPermissions,
   },
   {
     to: "/reports/orders-picking",
     label: "Orders & packing",
-    permissions: orderReportPermissions,
   },
   {
     to: "/reports/dispatch",
     label: "Dispatch & delivery",
-    permissions: dispatchReportPermissions,
   },
   {
     to: "/reports/exceptions",
     label: "Exceptions",
-    permissions: operationsReportPermissions,
   },
   {
     to: "/reports/refill",
     label: "Refill",
-    permissions: refillReportPermissions,
   },
 ]
 
 export function ReportLinks() {
   const access = useAccess()
-  const visible = links.filter((link) => !access.loading && canAny(access, link.permissions))
+  // Accounts and Admin hold reports.read; other roles never reach these links.
+  const visible = links.filter(() => !access.loading && access.can(reportsReadPermission))
 
   return (
     <nav aria-label="Reports" className="mb-6 flex flex-wrap gap-2">

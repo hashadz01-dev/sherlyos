@@ -37,6 +37,7 @@ describe("Accounts verification navigation", () => {
     expect(paths).toContain("/orders/verification")
     expect(paths).toContain("/orders")
     expect(paths).toContain("/collections")
+    expect(paths).toContain("/reports")
     expect(paths).toContain("/deliveries")
     expect(paths).toContain("/invoices")
     expect(paths).toContain("/employees")

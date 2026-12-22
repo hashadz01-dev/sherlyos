@@ -63,6 +63,7 @@ export function HolidayCalendarPage() {
   const holidays = useQuery({
     queryKey: leaveKeys.holidays(year),
     queryFn: () => listHolidays(year),
+    staleTime: 5 * 60_000,
   })
 
   const grid = useMemo(() => buildMonthGrid(year, month), [year, month])

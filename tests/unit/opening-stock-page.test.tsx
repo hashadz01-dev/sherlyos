@@ -98,6 +98,8 @@ vi.mock("@/lib/masters/product-search", () => ({
   },
   getProduct: (productId: string) =>
     Promise.resolve(catalog.find((row) => row.id === productId) ?? null),
+  getProducts: (productIds: string[]) =>
+    Promise.resolve(catalog.filter((row) => productIds.includes(row.id))),
 }))
 
 function renderPage() {

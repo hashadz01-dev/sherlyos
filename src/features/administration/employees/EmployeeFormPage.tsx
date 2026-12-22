@@ -474,6 +474,9 @@ export function EmployeeFormPage({ mode }: { mode: "create" | "edit" }) {
                     <img
                       src={photoPreview}
                       alt=""
+                      width={112}
+                      height={112}
+                      decoding="async"
                       className="absolute inset-0 size-full object-cover"
                     />
                     <span className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-slate-950/55 opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100">

@@ -79,6 +79,7 @@ export function PunchAttendancePage() {
   const employees = useQuery({
     queryKey: employeeKeys.directory("all"),
     queryFn: listEmployeeDirectory,
+    staleTime: 5 * 60_000,
   })
 
   // Owner / leave-only profiles stay out of punch mapping (Jeffin admin test user).

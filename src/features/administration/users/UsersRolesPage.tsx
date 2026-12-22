@@ -207,6 +207,7 @@ export function UsersRolesPage() {
       setCreateOpen(false)
       setDraft(emptyDraft)
       await queryClient.invalidateQueries({ queryKey: ["users-roles"] })
+      await queryClient.invalidateQueries({ queryKey: ["access"] })
     },
     onError: (error) => {
       notify.error(
@@ -248,6 +249,8 @@ export function UsersRolesPage() {
         roles: [{ code: variables.roleCode, name: roleName }],
       })
       await queryClient.invalidateQueries({ queryKey: ["users-roles"] })
+      await queryClient.invalidateQueries({ queryKey: ["access"] })
+      await queryClient.invalidateQueries({ queryKey: ["salesperson-options"] })
     },
     onError: (error) => {
       notify.error(
@@ -279,6 +282,7 @@ export function UsersRolesPage() {
       setSelectedId(null)
       setPinned(null)
       await queryClient.invalidateQueries({ queryKey: ["users-roles"] })
+      await queryClient.invalidateQueries({ queryKey: ["access"] })
     },
     onError: (error) => {
       notify.error(

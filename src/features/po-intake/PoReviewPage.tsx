@@ -180,7 +180,15 @@ export function PoReviewPage() {
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="min-h-[28rem] overflow-hidden rounded-lg border border-border bg-muted/20">
           {file.data && doc.mime_type.startsWith("image/") ? (
-            <img src={file.data} alt={doc.filename} className="h-full w-full object-contain" />
+            <img
+              src={file.data}
+              alt={doc.filename}
+              width={960}
+              height={720}
+              loading="lazy"
+              decoding="async"
+              className="h-full w-full object-contain"
+            />
           ) : null}
           {file.data && doc.mime_type === "application/pdf" ? (
             <iframe title={doc.filename} src={file.data} className="h-[36rem] w-full" />

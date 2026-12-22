@@ -47,18 +47,6 @@ export function clearUnsavedWorkForTests(): void {
   unsavedKeys.clear()
 }
 
-/**
- * Ask the operator before a reload that would drop draft form state in this tab.
- * Returns true when it is safe to proceed (no unsaved work, or user confirmed).
- */
-export function confirmReloadDespiteUnsavedWork(): boolean {
-  if (!hasUnsavedWork()) return true
-  console.warn("[pwa] update would discard unsaved work; confirming with user")
-  return window.confirm(
-    "You have unsaved changes. Updating reloads SherlysOS and may discard them. Continue?",
-  )
-}
-
 /** Ask the UI layer to show the update dialog again. */
 export function requestShowUpdateDialog(): void {
   if (typeof window === "undefined") return

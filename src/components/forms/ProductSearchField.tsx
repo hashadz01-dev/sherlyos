@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState } from "react"
-import { useQuery } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   getProduct,
+  getProducts,
   productSearchLabel,
   searchProducts,
   type ProductSearchRow,
@@ -62,9 +63,25 @@ export function ProductSearchField({
     return () => document.removeEventListener("pointerdown", onPointerDown)
   }, [open])
 
+  const queryClient = useQueryClient()
   const selected = useQuery({
     queryKey: ["product-by-id", value],
-    queryFn: () => getProduct(value),
+    queryFn: async () => {
+      // Sibling pickers often mount together; reuse one IN query for every missing id.
+      const cached = queryClient.getQueryData<ProductSearchRow>(["product-by-id", value])
+      if (cached) return cached
+      const pending = queryClient
+        .getQueryCache()
+        .findAll({ queryKey: ["product-by-id"] })
+        .map((query) => String(query.queryKey[1] ?? ""))
+        .filter(Boolean)
+      const ids = [...new Set([value, ...pending])]
+      const rows = await getProducts(ids)
+      for (const row of rows) {
+        queryClient.setQueryData(["product-by-id", row.id], row)
+      }
+      return rows.find((row) => row.id === value) ?? (await getProduct(value))
+    },
     enabled: value !== "",
   })
 

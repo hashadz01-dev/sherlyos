@@ -156,7 +156,6 @@ import { statutoryNavPermissions } from "@/lib/statutory/rules"
 import {
   refillCreatePermissions,
   refillNavPermissions,
-  refillReportPermissions,
 } from "@/lib/refill/rules"
 import {
   damageCreatePermissions,
@@ -166,12 +165,7 @@ import {
   damageVerificationPermissions,
 } from "@/lib/damage/rules"
 import { collectionNavPermissions } from "@/lib/collections/rules"
-import {
-  dispatchReportPermissions,
-  inventoryReportPermissions,
-  operationsReportPermissions,
-  orderReportPermissions,
-} from "@/lib/reports/access"
+import { reportsReadPermission } from "@/lib/reports/access"
 import { salesIntelligencePermissions } from "@/lib/sales-intelligence/access"
 import { salesCommissionPermissions } from "@/lib/sales-commission/access"
 import { emailInboxNavPermissions } from "@/lib/emails/rules"
@@ -1108,70 +1102,65 @@ export const appRouteObjects: RouteObject[] = [
           {
             path: "reports",
             element: (
-              <RequireAnyPermission
-                permissions={[
-                  ...operationsReportPermissions,
-                  ...refillReportPermissions,
-                ]}
-              >
+              <RequirePermission permission={reportsReadPermission}>
                 <ReportsPage />
-              </RequireAnyPermission>
+              </RequirePermission>
             ),
           },
           {
             path: "reports/inventory",
             element: (
-              <RequireAnyPermission permissions={inventoryReportPermissions}>
+              <RequirePermission permission={reportsReadPermission}>
                 <InventoryReportPage />
-              </RequireAnyPermission>
+              </RequirePermission>
             ),
           },
           {
             path: "reports/lots",
             element: (
-              <RequireAnyPermission permissions={inventoryReportPermissions}>
+              <RequirePermission permission={reportsReadPermission}>
                 <LotStockReportPage />
-              </RequireAnyPermission>
+              </RequirePermission>
             ),
           },
           {
             path: "reports/movements",
             element: (
-              <RequireAnyPermission permissions={inventoryReportPermissions}>
+              <RequirePermission permission={reportsReadPermission}>
                 <MovementReportPage />
-              </RequireAnyPermission>
+              </RequirePermission>
             ),
           },
           {
             path: "reports/orders-picking",
             element: (
-              <RequireAnyPermission permissions={orderReportPermissions}>
+              <RequirePermission permission={reportsReadPermission}>
                 <OrderPickingReportPage />
-              </RequireAnyPermission>
+              </RequirePermission>
             ),
           },
           {
             path: "reports/dispatch",
             element: (
-              <RequireAnyPermission permissions={dispatchReportPermissions}>
+              <RequirePermission permission={reportsReadPermission}>
                 <DispatchReportPage />
-              </RequireAnyPermission>
+              </RequirePermission>
             ),
           },
           {
             path: "reports/exceptions",
             element: (
-              <RequireAnyPermission permissions={operationsReportPermissions}>
+              <RequirePermission permission={reportsReadPermission}>
                 <ExceptionsReportPage />
-              </RequireAnyPermission>
+              </RequirePermission>
             ),
           },
           {
             path: "reports/refill",
             element: (
-              <RequireAnyPermission permissions={[...refillReportPermissions]}>
+              <RequirePermission permission={reportsReadPermission}>
                 <RefillReportPage />
-              </RequireAnyPermission>
+              </RequirePermission>
             ),
           },
           {

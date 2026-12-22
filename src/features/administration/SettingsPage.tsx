@@ -153,7 +153,6 @@ export function SettingsPage() {
                   Email: <EmailLink value={email} />
                 </p>
               ) : null}
-              <p>Operations workspace</p>
               <p>Role: {roleLabel}</p>
             </>
           )}

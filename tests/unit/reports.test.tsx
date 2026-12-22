@@ -11,9 +11,9 @@ vi.mock("@/lib/access/use-access", () => ({
   useAccess: () => ({
     loading: false,
     roles: ["admin"],
-    permissions: ["stock.read", "operations.monitor", "dispatch.view"],
+    permissions: ["reports.read", "stock.read", "operations.monitor", "dispatch.view"],
     can: (permission: string) =>
-      ["stock.read", "operations.monitor", "dispatch.view"].includes(permission),
+      ["reports.read", "stock.read", "operations.monitor", "dispatch.view"].includes(permission),
   }),
 }))
 
@@ -67,6 +67,6 @@ describe("reports hub", () => {
     expect(screen.getAllByRole("link", { name: /Inventory/ }).length).toBeGreaterThan(0)
     expect(screen.getAllByRole("link", { name: /Dispatch and delivery/ }).length).toBeGreaterThan(0)
     expect(screen.queryByText("ORD-001")).not.toBeInTheDocument()
-    expect(screen.queryByRole("link", { name: /Stock refill/ })).not.toBeInTheDocument()
+    expect(screen.getByRole("link", { name: /Stock refill/ })).toBeInTheDocument()
   })
 })

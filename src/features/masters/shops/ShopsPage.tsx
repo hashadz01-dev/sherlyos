@@ -34,6 +34,9 @@ import {
   type ShopRouteMembership,
 } from "@/lib/masters/shop-routes"
 import { notify } from "@/lib/utilities/notify"
+import { catalogQuery } from "@/lib/query/cache-policy"
+import { invalidateShopCatalogs } from "@/lib/query/invalidate-catalogs"
+import { optimisticPatchLists, rollbackPatchedLists } from "@/lib/query/optimistic"
 import { emptyToNull, type ShopValues } from "@/lib/validations/masters"
 
 export function ShopsPage() {
@@ -59,6 +62,7 @@ export function ShopsPage() {
         "id, name, phone, address, email, preferred_channel, whatsapp_phone, is_active",
         "name",
       ),
+    ...catalogQuery,
   })
   const assignments = useQuery({
     queryKey: ["shop-assignments"],
@@ -129,24 +133,55 @@ export function ShopsPage() {
         })
       }
     },
+    onMutate: async (values) => {
+      if (!editing || editing === "new") return
+      const previous = await optimisticPatchLists<ShopListRow>(queryClient, ["shops"], (rows) =>
+        rows.map((row) =>
+          row.id === editing.id
+            ? {
+                ...row,
+                name: values.name,
+                phone: values.phone || null,
+                address: values.address || null,
+                email: values.email || null,
+                preferred_channel: values.preferredChannel,
+                whatsapp_phone: values.whatsappPhone || null,
+              }
+            : row,
+        ),
+      )
+      setEditing(null)
+      return { previous }
+    },
     onSuccess: async () => {
       setEditing(null)
       notify.success("Shop saved")
-      await queryClient.invalidateQueries({ queryKey: ["shops"] })
-      await queryClient.invalidateQueries({ queryKey: ["shop-route-memberships"] })
+      await invalidateShopCatalogs(queryClient)
     },
-    onError: (error: Error) => notify.error(error.message),
+    onError: (error: Error, _values, context) => {
+      rollbackPatchedLists(queryClient, context?.previous)
+      notify.error(error.message)
+    },
   })
 
   const toggle = useMutation({
     mutationFn: (shop: ShopListRow) =>
       callRpc("set_shop_active", { target_shop: shop.id, active: !shop.is_active }),
-    onSuccess: async () => {
+    onMutate: async (shop) => {
       setStatusTarget(null)
-      notify.success("Shop status updated")
-      await queryClient.invalidateQueries({ queryKey: ["shops"] })
+      const previous = await optimisticPatchLists<ShopListRow>(queryClient, ["shops"], (rows) =>
+        rows.map((row) => (row.id === shop.id ? { ...row, is_active: !shop.is_active } : row)),
+      )
+      return { previous }
     },
-    onError: (error: Error) => notify.error(error.message),
+    onSuccess: async () => {
+      notify.success("Shop status updated")
+      await invalidateShopCatalogs(queryClient)
+    },
+    onError: (error: Error, _shop, context) => {
+      rollbackPatchedLists(queryClient, context?.previous)
+      notify.error(error.message)
+    },
   })
 
   /** Hard delete only succeeds when the shop has no operational history. */
@@ -155,9 +190,8 @@ export function ShopsPage() {
     onSuccess: async () => {
       setDeleteTarget(null)
       notify.success("Shop deleted")
-      await queryClient.invalidateQueries({ queryKey: ["shops"] })
+      await invalidateShopCatalogs(queryClient)
       await queryClient.invalidateQueries({ queryKey: ["shop-assignments"] })
-      await queryClient.invalidateQueries({ queryKey: ["shop-route-memberships"] })
     },
     onError: (error: Error) => notify.error(error.message),
   })

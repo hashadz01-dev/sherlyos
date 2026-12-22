@@ -117,6 +117,29 @@ vi.mock("@/lib/orders/api", () => ({
       complete: true,
       missing_product_weights: false,
     }),
+  getOrdersLoadWeight: (orderIds: string[]) =>
+    Promise.resolve(
+      orderIds.map((orderId) => ({
+        order_id: orderId,
+        line_count: 1,
+        total_weight_grams: 1000,
+        total_weight_kg: 1,
+        complete: true,
+        missing_product_weights: false,
+      })),
+    ),
+  getDeliveryNotesLoadWeight: (noteIds: string[]) =>
+    Promise.resolve(
+      noteIds.map((noteId) => ({
+        delivery_note_id: noteId,
+        order_id: "ord-2",
+        line_count: 1,
+        total_weight_grams: 1000,
+        total_weight_kg: 1,
+        complete: true,
+        missing_product_weights: false,
+      })),
+    ),
 }))
 
 vi.mock("@/lib/delivery-notes/api", () => ({
@@ -124,6 +147,8 @@ vi.mock("@/lib/delivery-notes/api", () => ({
   createAndSendDeliveryNote: vi.fn(),
   createDeliveryNote: vi.fn(),
   checkPlanOrderAvailability: vi.fn(),
+  checkPlanOrdersAvailability: () => Promise.resolve([]),
+  getDeliveryNotes: () => Promise.resolve([]),
   deliveryNoteIdempotencyKey: (prefix: string) => `${prefix}-test-key-0001`,
 }))
 

@@ -62,12 +62,26 @@ import { isEditableDamageStatus, type DamageScenario } from "@/lib/damage/rules"
 import { registerUnsavedWork } from "@/lib/pwa/unsaved-work"
 import { notify } from "@/lib/utilities/notify"
 
-function sourceLabelOf(item: DamageSourceItem | null, refs: SourceRefs) {
+function sourceLabelOf(
+  item: DamageSourceItem | null,
+  refs: SourceRefs,
+  report?: {
+    receipt_number?: string | null
+    picking_request_number?: string | null
+    dispatch_number?: string | null
+    shop_name?: string | null
+  } | null,
+) {
   if (item?.label) return item.label
+  // A saved draft reloads without the picker row, so use the report's document number.
+  if (report?.receipt_number) return report.receipt_number
   if (refs.receiptId) return `Receipt ${refs.receiptId.slice(0, 8)}`
+  if (report?.picking_request_number) return report.picking_request_number
   if (refs.pickingRequestId)
     return `Packing ${refs.pickingRequestId.slice(0, 8)}`
+  if (report?.dispatch_number) return report.dispatch_number
   if (refs.dispatchId) return `Dispatch ${refs.dispatchId.slice(0, 8)}`
+  if (report?.shop_name) return report.shop_name
   if (refs.shopId) return `Shop ${refs.shopId.slice(0, 8)}`
   return ""
 }
@@ -670,7 +684,7 @@ function DamageReportEditor({
 
       <DamageSubmitReview
         scenario={scenario}
-        sourceLabel={sourceLabelOf(source, refs)}
+        sourceLabel={sourceLabelOf(source, refs, report)}
         lines={lines}
         notes={notes}
         evidenceCount={
@@ -730,7 +744,7 @@ function DamageReportEditor({
         }
       >
         <p className="text-sm">
-          {sourceLabelOf(source, refs)} · {lines.length} line
+          {sourceLabelOf(source, refs, report)} · {lines.length} line
           {lines.length === 1 ? "" : "s"}
         </p>
       </AppModal>

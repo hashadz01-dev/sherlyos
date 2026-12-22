@@ -17,6 +17,8 @@ import {
 import type { DamageScenario } from "@/lib/damage/rules"
 
 const SHOP_RETURN_PAGE_SIZE = 10
+/** Transit sources stay at ten dispatches so a long assigned-run list can be paged. */
+const TRANSIT_PAGE_SIZE = 10
 const DEFAULT_SOURCE_PAGE_SIZE = 20
 
 export function DamageSourcePicker({
@@ -46,7 +48,12 @@ export function DamageSourcePicker({
   selectedLabel?: string
 }) {
   const shopReturn = scenario === "shop_return"
-  const pageSize = shopReturn ? SHOP_RETURN_PAGE_SIZE : DEFAULT_SOURCE_PAGE_SIZE
+  const transit = scenario === "transit"
+  const pageSize = shopReturn
+    ? SHOP_RETURN_PAGE_SIZE
+    : transit
+      ? TRANSIT_PAGE_SIZE
+      : DEFAULT_SOURCE_PAGE_SIZE
   const [search, setSearch] = useState("")
   const [page, setPage] = useState(1)
   // Hold the last chosen shop so the selected section survives page changes.
@@ -92,6 +99,18 @@ export function DamageSourcePicker({
     : (sources.data?.catalogs ?? {})
   const total = sources.data?.total ?? 0
   const totalPages = Math.max(1, Math.ceil(total / pageSize))
+
+  // A godown or scenario change starts the source list on the first page.
+  useEffect(() => {
+    setPage(1)
+  }, [scenario, godownId])
+
+  // Keep the requested page inside the result set after a search shrinks it.
+  // Skip while the next page is loading so a missing total does not snap back to page 1.
+  useEffect(() => {
+    if (!sources.data) return
+    if (page > totalPages) setPage(totalPages)
+  }, [page, totalPages, sources.data])
 
   useEffect(() => {
     if (shopReturn) {
@@ -259,12 +278,14 @@ export function DamageSourcePicker({
           </li>
         ))}
       </ul>
-      {total > pageSize || (shopReturn && total > 0) ? (
+      {total > pageSize || ((shopReturn || transit) && total > 0) ? (
         <div className="flex items-center justify-between gap-2">
           <p className="text-xs text-muted-foreground">
             {shopReturn
               ? `${total.toLocaleString()} shops. Page ${page} of ${totalPages}.`
-              : `Page ${page} of ${totalPages}`}
+              : transit
+                ? `${total.toLocaleString()} transit${total === 1 ? "" : "s"}. Page ${page} of ${totalPages}. ${pageSize} per page.`
+                : `Page ${page} of ${totalPages}`}
           </p>
           <div className="flex gap-2">
             <Button

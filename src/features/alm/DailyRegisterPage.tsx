@@ -60,10 +60,12 @@ export function DailyRegisterPage() {
   const employees = useQuery({
     queryKey: employeeKeys.directory("all"),
     queryFn: listEmployeeDirectory,
+    staleTime: 5 * 60_000,
   })
   const shifts = useQuery({
     queryKey: employeeKeys.currentShifts,
     queryFn: listCurrentEmployeeShifts,
+    staleTime: 5 * 60_000,
   })
 
   const employeeById = useMemo(

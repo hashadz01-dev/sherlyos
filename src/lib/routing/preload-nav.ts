@@ -13,6 +13,7 @@ const navLoaders: Record<string, Loader> = {
   "/po-intake": () => import("@/features/po-intake/PoQueuePage"),
   "/orders": () => import("@/features/orders/OrdersPage"),
   "/orders/verification": () => import("@/features/orders/OrdersPage"),
+  "/collections": () => import("@/features/collections/CollectionsPage"),
   "/dispatch": () => import("@/features/dispatch/DispatchPage"),
   "/delivery-runs": () => import("@/features/dispatch/DeliveryRunsPage"),
   "/invoices": () => import("@/features/invoices/InvoicesPage"),

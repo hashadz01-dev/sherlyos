@@ -1,4 +1,4 @@
-import { Link, useParams } from "react-router"
+import { Link, Navigate, useParams } from "react-router"
 import { MapPinned } from "lucide-react"
 import { EmptyState } from "@/components/shared/EmptyState"
 import { PageHeader } from "@/components/shared/PageHeader"
@@ -6,13 +6,24 @@ import { StatusBadge } from "@/components/shared/StatusBadge"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { CASES_PER_CRATE, TARGET_CRATES_PER_ZONE } from "@/lib/warehouse/capacity"
 import {
+  floorBoardSlots,
+  matchesPlanZone,
+  resolvePlannedZone,
+} from "@/lib/warehouse/floor-map"
+import { floorPlanForGodown } from "@/lib/warehouse/floor-plan"
+import {
   plannedCrateCode,
   plannedZoneCratePath,
   plannedZonePath,
   TARGET_ZONES,
 } from "@/lib/warehouse/layout"
 import { formatGodownLabel } from "@/lib/warehouse/labels"
-import { godownZonesPath, locationSegment, matchLocation } from "@/lib/warehouse/paths"
+import {
+  godownZonesPath,
+  locationSegment,
+  matchLocation,
+  zoneCratesPath,
+} from "@/lib/warehouse/paths"
 import {
   WarehouseBackLink,
   WarehouseBreadcrumbs,
@@ -23,7 +34,7 @@ import { useWarehouseSnapshot } from "@/features/administration/godowns/use-ware
 
 /**
  * Read-only picture of a zone that has no database row.
- * The route key is A–F, never a branch, zone, or crate id.
+ * The route key is a planned layout key, never a branch, zone, or crate id.
  */
 export function PlannedZonePreviewPage() {
   useDocumentTitle("Planned zone preview")
@@ -32,10 +43,21 @@ export function PlannedZonePreviewPage() {
   const godowns = warehouse.ready?.godowns ?? []
   const godown = matchLocation(godowns, godownId)
   const godownKey = godown ? locationSegment(godown, godowns) : godownId
-  const target = TARGET_ZONES.find((zone) => zone.key === zoneKey.toUpperCase())
+  const plan = godown ? floorPlanForGodown(godown.code) : undefined
+  const target = resolvePlannedZone(zoneKey, plan, TARGET_ZONES)
+  const zonesHere = godown
+    ? (warehouse.ready?.zones ?? []).filter((zone) => zone.branch_id === godown.id)
+    : []
+  const existingZone = target
+    ? zonesHere.find((zone) => matchesPlanZone(zone.code, target.key))
+    : null
   const zonesPath = godown ? godownZonesPath(godown, godowns) : `/godowns/${godownId}/zones`
   const canonical = godown && target ? plannedZonePath(godownKey, target.key) : null
-  const slots = Array.from({ length: TARGET_CRATES_PER_ZONE }, (_, index) => index + 1)
+  const boardSlots = plan && target ? floorBoardSlots(plan, target.key) : null
+  const slots = Array.from(
+    { length: boardSlots?.slotCount ?? TARGET_CRATES_PER_ZONE },
+    (_, index) => index + 1,
+  )
 
   if (!target) {
     return (
@@ -43,9 +65,23 @@ export function PlannedZonePreviewPage() {
         <EmptyState
           icon={MapPinned}
           title="Planned zone not found"
-          description="Planned zones are A through F. This address is not one of them."
+          description={
+            plan
+              ? "Planned zones are A through G, plus the rack. This address is not one of them."
+              : "Planned zones are A through F. This address is not one of them."
+          }
         />
       </section>
+    )
+  }
+
+  // A real zone record is the operational screen; the preview is only for missing layout.
+  if (godown && existingZone) {
+    return (
+      <Navigate
+        to={zoneCratesPath(godown, godowns, existingZone, zonesHere)}
+        replace
+      />
     )
   }
 
@@ -66,7 +102,11 @@ export function PlannedZonePreviewPage() {
       />
       <PageHeader
         title={`${target.title} preview`}
-        description="This zone is not configured. The four crates below are a layout preview and are not operational storage."
+        description={
+          target.rack
+            ? `This rack is not configured. The ${slots.length} shelves below are a layout preview and are not operational storage.`
+            : `This zone is not configured. The ${slots.length} crates below are a layout preview and are not operational storage.`
+        }
         action={
           <WarehouseBackLink to={zonesPath} label="Back to zones" />
         }
@@ -80,7 +120,7 @@ export function PlannedZonePreviewPage() {
       </div>
       <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {slots.map((slot) => {
-          const code = plannedCrateCode(target.key, slot)
+          const code = boardSlots?.codes[slot - 1] ?? plannedCrateCode(target.key, slot)
           return (
             <li key={slot}>
               <Link
@@ -89,7 +129,9 @@ export function PlannedZonePreviewPage() {
                 aria-label={`Preview ${code}, not configured`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <h2 className="font-medium">Crate {String(slot).padStart(2, "0")}</h2>
+                  <h2 className="font-medium">
+                    {target.rack ? `Shelf ${code}` : `Crate ${String(slot).padStart(2, "0")}`}
+                  </h2>
                   <StatusBadge tone="neutral">Not configured</StatusBadge>
                 </div>
                 <p className="mt-2 text-sm">{code}</p>

@@ -39,6 +39,16 @@ export const OrdersPage = lazy(() =>
     default: m.OrdersPage,
   })),
 )
+export const CollectionsPage = lazy(() =>
+  import("@/features/collections/CollectionsPage").then((m) => ({
+    default: m.CollectionsPage,
+  })),
+)
+export const CollectionShopPage = lazy(() =>
+  import("@/features/collections/CollectionShopPage").then((m) => ({
+    default: m.CollectionShopPage,
+  })),
+)
 export const OrderVerificationPage = lazy(() =>
   import("@/features/orders/OrdersPage").then((m) => ({
     default: m.OrderVerificationPage,

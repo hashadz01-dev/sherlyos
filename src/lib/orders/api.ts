@@ -12,6 +12,7 @@ import {
   type PickingFulfilment,
   type PickingRequestStatus,
 } from "@/lib/picking/rules"
+import type { OrderDeliveryProgress } from "@/lib/orders/delivery-procedure"
 import {
   parseShipmentSummary,
   type ShipmentSummary,
@@ -164,6 +165,8 @@ export type OrderDetail = {
   open_delivery_note: OpenDeliveryNoteSummary | null
   open_picking_request: OpenPickingSummary | null
   open_shipment: ShipmentSummary | null
+  /** Null until a dispatch exists. Used by the delivery procedure on the order. */
+  delivery_progress: OrderDeliveryProgress | null
   linked_backorder: LinkedBackorderSummary | null
   picking_cutover: OrderPickingCutover | null
 }
@@ -274,6 +277,7 @@ export function getOrder(orderId: string) {
     open_delivery_note: detail.open_delivery_note ?? null,
     open_picking_request: parseOpenPicking(detail.open_picking_request),
     open_shipment: parseShipmentSummary(detail.open_shipment),
+    delivery_progress: detail.delivery_progress ?? null,
     linked_backorder: detail.linked_backorder ?? null,
     picking_cutover: parsePickingCutover(detail.picking_cutover),
   }))

@@ -79,7 +79,7 @@ function OrdersQueue({ mode }: { mode: OrderWorkflowMode }) {
         description={
           isVerification
             ? "Submitted orders awaiting Accounts review, plus previously verified and held records. Verify and hold call the authorized RPCs. Inventory does not change here."
-            : "Capture shop requests. Accounts verifies availability later. Inventory does not change here."
+            : "Capture shop requests and follow each order through verification, packing, and delivery. Inventory does not change here."
         }
         action={
           shouldShowNewOrderAction({

@@ -346,6 +346,57 @@ describe("warehouse boards", () => {
     expect(crates.extra.map((row) => row.crate.code)).toEqual(["QRN-01"])
   })
 
+  it("hides retired leftover zones after they are inactive", () => {
+    const data = snapshot({
+      zones: [
+        { ...storageZone, is_active: false },
+        { ...quarantineZone, is_active: false },
+      ],
+    })
+    const board = buildZoneBoard(data, "g1")
+    expect(board.existing).toEqual([])
+    expect(board.quarantineLocations).toEqual([])
+    const card = buildGodownCards(
+      snapshot({
+        zones: [
+          {
+            id: "za",
+            branch_id: "g1",
+            code: "A",
+            name: "Zone A",
+            location_role: "storage",
+            is_active: true,
+          },
+          {
+            id: "zf",
+            branch_id: "g1",
+            code: "F",
+            name: "Zone F",
+            location_role: "quarantine",
+            is_active: true,
+          },
+          { ...storageZone, is_active: false },
+          { ...quarantineZone, is_active: false },
+        ],
+        crates: [
+          {
+            id: "ca",
+            zone_id: "za",
+            code: "A-01",
+            name: "Crate 01",
+            location_role: "storage",
+            is_active: true,
+            capacity_cases: 50,
+          },
+          storageCrate,
+          quarantineCrate,
+        ],
+      }),
+    ).find((row) => row.code === "gd_1")
+    expect(card?.zoneCount).toBe(2)
+    expect(card?.crateCount).toBe(1)
+  })
+
   it("separates saleable over-capacity stock from quarantine stock", () => {
     const cards = buildGodownCards(snapshot())
     const first = cards.find((card) => card.code === "gd_1")

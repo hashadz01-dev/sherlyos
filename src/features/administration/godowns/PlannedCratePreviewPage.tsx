@@ -1,11 +1,17 @@
 import { useState } from "react"
-import { Link, useParams } from "react-router"
+import { Link, Navigate, useParams } from "react-router"
 import { Boxes } from "lucide-react"
 import { EmptyState } from "@/components/shared/EmptyState"
 import { PageHeader } from "@/components/shared/PageHeader"
 import { StatusBadge } from "@/components/shared/StatusBadge"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { CASES_PER_CRATE, visualizeCaseSlots } from "@/lib/warehouse/capacity"
+import {
+  floorBoardSlots,
+  matchesPlanZone,
+  resolvePlannedZone,
+} from "@/lib/warehouse/floor-map"
+import { floorPlanForGodown } from "@/lib/warehouse/floor-plan"
 import {
   plannedCrateCode,
   plannedZoneCratePath,
@@ -14,6 +20,7 @@ import {
 } from "@/lib/warehouse/layout"
 import { formatGodownLabel } from "@/lib/warehouse/labels"
 import {
+  crateCapacityPath,
   godownZonesPath,
   locationSegment,
   matchLocation,
@@ -53,11 +60,32 @@ export function PlannedCratePreviewPage() {
     ? (warehouse.ready?.zones ?? []).filter((zone) => zone.branch_id === godown.id)
     : []
   const slotNumber = Number(slot)
-  const validSlot = slotNumber === 1 || slotNumber === 2 || slotNumber === 3 || slotNumber === 4
-  const target = zoneKey
-    ? TARGET_ZONES.find((zone) => zone.key === zoneKey.toUpperCase())
+  const plan = godown ? floorPlanForGodown(godown.code) : undefined
+  const target = zoneKey ? resolvePlannedZone(zoneKey, plan, TARGET_ZONES) : null
+  const existingZone = zoneId
+    ? matchLocation(zonesHere, zoneId)
+    : target
+      ? (zonesHere.find((zone) => matchesPlanZone(zone.code, target.key)) ?? null)
+      : null
+  const boardSlots = plan
+    ? floorBoardSlots(plan, existingZone?.code ?? target?.key ?? "")
     : null
-  const existingZone = zoneId ? matchLocation(zonesHere, zoneId) : null
+  const maxSlot = boardSlots?.slotCount ?? 4
+  const validSlot =
+    Number.isInteger(slotNumber) && slotNumber >= 1 && slotNumber <= maxSlot
+  const cratesHere = existingZone
+    ? (warehouse.ready?.crates ?? []).filter((crate) => crate.zone_id === existingZone.id)
+    : []
+  const plannedCode =
+    boardSlots?.codes[slotNumber - 1] ??
+    (target ? plannedCrateCode(target.key, slotNumber) : null)
+  const existingCrate =
+    plannedCode
+      ? (cratesHere.find(
+          (crate) => crate.code.trim().toUpperCase().replace(/[\s_-]+/g, "") ===
+            plannedCode.trim().toUpperCase().replace(/[\s_-]+/g, ""),
+        ) ?? null)
+      : null
   const zonesPath = godown ? godownZonesPath(godown, godowns) : `/godowns/${godownId}/zones`
   const canonical =
     godown && validSlot && target
@@ -74,20 +102,35 @@ export function PlannedCratePreviewPage() {
         <EmptyState
           icon={Boxes}
           title="Planned crate not found"
-          description="Preview crates are positions 01 to 04 on a planned or existing zone. They are not stock locations."
+          description={`Preview crates are positions 01 to ${String(maxSlot).padStart(2, "0")} on a planned or existing zone. They are not stock locations.`}
         />
       </section>
     )
   }
 
-  const code = target
-    ? plannedCrateCode(target.key, slotNumber)
-    : `Position ${String(slotNumber).padStart(2, "0")}`
+  // A configured crate is a stock location; do not keep showing the empty preview.
+  if (godown && existingZone && existingCrate) {
+    return (
+      <Navigate
+        to={crateCapacityPath(
+          godown,
+          godowns,
+          existingZone,
+          zonesHere,
+          existingCrate,
+          cratesHere,
+        )}
+        replace
+      />
+    )
+  }
+
+  const code = plannedCode ?? `Position ${String(slotNumber).padStart(2, "0")}`
   const zoneLabel = target?.title ?? existingZone?.name ?? "Zone"
-  const backToCrates = target
-    ? plannedZonePath(godownKey, target.key)
-    : godown && existingZone
-      ? zoneCratesPath(godown, godowns, existingZone, zonesHere)
+  const backToCrates = existingZone && godown
+    ? zoneCratesPath(godown, godowns, existingZone, zonesHere)
+    : target
+      ? plannedZonePath(godownKey, target.key)
       : `/godowns/${godownId}/zones/${zoneId}/crates`
 
   return (

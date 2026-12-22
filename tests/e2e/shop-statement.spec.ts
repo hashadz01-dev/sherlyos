@@ -87,7 +87,7 @@ async function signIn(page: Page) {
   })
 }
 
-test("shop detail opens with an auditable sales ledger", async ({ page }) => {
+test("shop detail opens with the shop ledger", async ({ page }) => {
   await signIn(page)
   await page.goto("/masters/shops")
   await expect(page.getByRole("heading", { name: "Shops" })).toBeVisible({ timeout: 20_000 })
@@ -98,15 +98,24 @@ test("shop detail opens with an auditable sales ledger", async ({ page }) => {
 
   await expect(page.getByRole("navigation", { name: "Shop sections" })).toBeVisible()
   await expect(page.getByRole("button", { name: "Overview" })).toBeVisible()
-  await expect(page.getByRole("button", { name: "Sales Statement" })).toBeVisible()
+  await expect(page.getByRole("button", { name: "Ledger" })).toBeVisible()
 
-  await page.getByRole("button", { name: "Sales Statement" }).click()
-  await expect(
-    page.getByText(/SHOP SALES LEDGER — AUDIT COPY — NOT A TAX LEDGER/),
-  ).toBeVisible()
-  await expect(page.getByText("Cash received").first()).toBeVisible()
-  await expect(page.getByText("Outstanding", { exact: true })).toBeVisible()
-  await expect(page.getByRole("columnheader", { name: "Bill No." })).toBeVisible()
+  await page.getByRole("button", { name: "Ledger" }).click()
+  const ledger = page.getByRole("table", { name: "Shop ledger" })
+  const emptyLedger = page.getByText("No ledger rows yet")
+  // Shops with no delivered bills show the empty state; shops with rows use the app table.
+  await expect(ledger.or(emptyLedger)).toBeVisible()
+  if (await ledger.isVisible()) {
+    await expect(ledger.getByRole("columnheader", { name: "Delivered date" })).toBeVisible()
+    await expect(ledger.getByRole("columnheader", { name: "Delivery date" })).toHaveCount(0)
+    await expect(ledger.getByRole("columnheader", { name: "Particulars" })).toBeVisible()
+    await expect(ledger.getByRole("columnheader", { name: "Bill No." })).toBeVisible()
+    await expect(ledger.getByRole("columnheader", { name: "Bill amount" })).toBeVisible()
+    await expect(ledger.getByRole("columnheader", { name: "Amount collected" })).toBeVisible()
+    await expect(ledger.getByRole("columnheader", { name: "Amount pending" })).toBeVisible()
+  }
+  await expect(page.getByText(/SHOP SALES LEDGER — AUDIT COPY — NOT A TAX LEDGER/)).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "Download PDF" })).toHaveCount(0)
 
   await page.getByRole("button", { name: "Payments" }).click()
   await expect(page.getByRole("heading", { name: "Post cash received" })).toBeVisible()

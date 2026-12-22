@@ -1,4 +1,6 @@
 -- UNAPPLIED. Review only. Do not run supabase db push.
+-- Superseded by 20261222110000_retire_legacy_godown_zones.sql, which provisions
+-- Zone F and then moves leftover QRN / UAT stock off those locations.
 -- Cloud history already has 20261106070237 for storage zones A–E.
 -- This file does not repair or replay that history.
 --

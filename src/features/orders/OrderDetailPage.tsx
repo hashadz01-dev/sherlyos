@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/shared/PageHeader"
 import { loadWeightLabel } from "@/lib/products/weight"
 import { StatusBadge } from "@/components/shared/StatusBadge"
 import { HoldReasonCallout } from "@/features/orders/HoldReasonCallout"
+import { OrderDeliveryProcedure } from "@/features/orders/OrderDeliveryProcedure"
 import { Button } from "@/components/ui/button"
 import { OrderVoiceNoteField } from "@/features/orders/components/OrderVoiceNoteField"
 import { OrderVoiceNotePlayer } from "@/features/orders/components/OrderVoiceNotePlayer"
@@ -33,6 +34,10 @@ import {
   formatCasesAndPieces,
   isAcknowledgedDeliveryNote,
 } from "@/lib/orders/availability"
+import {
+  orderDeliveryProcedure,
+  orderDeliveryProcedureSummary,
+} from "@/lib/orders/delivery-procedure"
 import {
   describeOrderLoadFailure,
   describeVerificationBlock,
@@ -146,17 +151,45 @@ function OrderRecordPage({ mode }: { mode: OrderWorkflowMode }) {
   const cutoverMessage = pickingCutover ? cutoverBlocksPicking(pickingCutover) : null
   const openShipment = detail.data?.open_shipment ?? null
   const linkedBackorder = detail.data?.linked_backorder ?? null
-  const nextAction = order
-    ? nextOrderPickingAction({
+  const deliveryProgress = detail.data?.delivery_progress ?? null
+  const deliverySteps = order
+    ? orderDeliveryProcedure({
         orderStatus: order.status,
         dnStatus: openNote?.status ?? null,
+        dnNumber: openNote?.delivery_note_number ?? null,
         pickingStatus: openPicking?.status ?? null,
-        hasShortage: openPicking?.fulfilment.has_shortage === true,
-        cutoverBlocked: Boolean(cutoverMessage),
-        shipmentStatus: openShipment?.status ?? openPicking?.fulfilment.shipment_status ?? null,
-        fulfilmentStatus: order.fulfilment_status ?? null,
+        dispatchStatus: deliveryProgress?.status ?? null,
+        dispatchNumber: deliveryProgress?.request_number ?? null,
+        deliveredAt: deliveryProgress?.delivered_at ?? null,
+        recipientName: deliveryProgress?.recipient_name ?? null,
+        exceptionReason: deliveryProgress?.exception_reason ?? null,
       })
+    : []
+  // Salesperson has no warehouse action, so the header follows the delivery procedure.
+  const warehouseOperator =
+    can("orders.verify") ||
+    can("picking.allocate") ||
+    can("dispatch.confirm") ||
+    can("operations.monitor")
+  const nextAction = order
+    ? warehouseOperator
+      ? nextOrderPickingAction({
+          orderStatus: order.status,
+          dnStatus: openNote?.status ?? null,
+          pickingStatus: openPicking?.status ?? null,
+          hasShortage: openPicking?.fulfilment.has_shortage === true,
+          cutoverBlocked: Boolean(cutoverMessage),
+          shipmentStatus: openShipment?.status ?? openPicking?.fulfilment.shipment_status ?? null,
+          fulfilmentStatus: order.fulfilment_status ?? null,
+          dispatchStatus: deliveryProgress?.status ?? null,
+        })
+      : orderDeliveryProcedureSummary(deliverySteps)
     : null
+  const canOpenDeliveryNote =
+    can("delivery_notes.issue") ||
+    can("delivery_notes.schedule") ||
+    can("delivery_runs.receive") ||
+    can("operations.monitor")
   const hasActiveDeliveryNote = isActiveDeliveryNote(openNote)
   const canAllocatePicking =
     can("picking.allocate") &&
@@ -425,6 +458,8 @@ function OrderRecordPage({ mode }: { mode: OrderWorkflowMode }) {
             </div>
           </dl>
 
+          <OrderDeliveryProcedure steps={deliverySteps} progress={deliveryProgress} />
+
           {cutoverMessage && order.status === "verified" ? (
             <p role="status" className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
               {cutoverMessage}
@@ -641,7 +676,7 @@ function OrderRecordPage({ mode }: { mode: OrderWorkflowMode }) {
               </p>
             ) : null}
 
-            {openNote ? (
+            {openNote && canOpenDeliveryNote ? (
               <Button asChild variant="outline" className="w-full sm:w-auto">
                 <Link to={`/deliveries/${openNote.id}`}>Open delivery note</Link>
               </Button>

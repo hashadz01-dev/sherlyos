@@ -5,8 +5,10 @@ import { LoadingBlock } from "@/components/shared/LoadingState"
 import { PageHeader } from "@/components/shared/PageHeader"
 import { StatusBadge } from "@/components/shared/StatusBadge"
 import { useDocumentTitle } from "@/hooks/use-document-title"
-import { formatCases, formatPercent } from "@/lib/warehouse/capacity"
+import { crateCapacityCases, formatCases, formatPercent } from "@/lib/warehouse/capacity"
 import { formatGodownLabel } from "@/lib/warehouse/labels"
+import { floorBoardSlots } from "@/lib/warehouse/floor-map"
+import { floorPlanForGodown } from "@/lib/warehouse/floor-plan"
 import { matchTargetZone, plannedCrateCode, zonePreviewCratePath } from "@/lib/warehouse/layout"
 import { buildCrateBoard } from "@/lib/warehouse/model"
 import {
@@ -38,7 +40,13 @@ export function ZoneCratesPage() {
   const cratesHere = zone
     ? (warehouse.ready?.crates ?? []).filter((crate) => crate.zone_id === zone.id)
     : []
-  const board = warehouse.ready ? buildCrateBoard(warehouse.ready, zone?.id ?? "") : null
+  const plan = godown ? floorPlanForGodown(godown.code) : undefined
+  const boardSlots = plan && zone ? floorBoardSlots(plan, zone.code) : null
+  const slotCount = boardSlots?.slotCount ?? null
+  const rackZone = Boolean(plan && zone && boardSlots?.zoneKey === plan.rack.zoneCode)
+  const board = warehouse.ready
+    ? buildCrateBoard(warehouse.ready, zone?.id ?? "", boardSlots)
+    : null
   const canonical =
     godown && zone ? zoneCratesPath(godown, godowns, zone, zonesHere) : null
   const stockBlocked = Boolean(warehouse.balances.error || warehouse.lots.error)
@@ -66,12 +74,20 @@ export function ZoneCratesPage() {
       />
       <PageHeader
         title={board?.zone ? `${board.zone.name} crates` : "Zone crates"}
-        description="Four crate positions are the planned layout. Only an unambiguous code such as A-01 fills a numbered position. Every other crate stays in the existing list."
+        description={
+          rackZone
+            ? `This rack follows the floor plan: ${slotCount} shelves. A shelf with no crate record stays not set up. Every other crate stays in the existing list.`
+            : slotCount
+              ? `This zone follows the floor plan: ${slotCount} crate positions. A place with no crate record stays not set up. Every other crate stays in the existing list.`
+              : "Four crate positions are the planned layout. Only an unambiguous code such as A-01 fills a numbered position. Every other crate stays in the existing list."
+        }
         action={
           <WarehouseBackLink to={zonesPath} label="Back to zones" />
         }
       />
-      {warehouse.structureLoading ? <LoadingBlock label="Loading crates" /> : null}
+      {warehouse.structureLoading || warehouse.balances.isLoading || warehouse.lots.isLoading ? (
+        <LoadingBlock label="Loading crates" />
+      ) : null}
       {board && !board.zone ? (
         <EmptyState
           icon={Boxes}
@@ -156,7 +172,9 @@ export function ZoneCratesPage() {
               </ul>
             </section>
           ) : null}
-          <h2 className="mb-3 text-sm font-semibold">Planned crate positions</h2>
+          <h2 className="mb-3 text-sm font-semibold">
+            {rackZone ? "Planned rack shelves" : "Planned crate positions"}
+          </h2>
           <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {board.positions.map((position) => {
               const destination =
@@ -178,15 +196,22 @@ export function ZoneCratesPage() {
                   : position.crate
                     ? `/godowns/${godownId}/zones/${zoneId}/crates/${position.crate.id}`
                     : zonePreviewCratePath(godownId, zoneId, position.slot)
-              const zoneKey = board.zone
-                ? matchTargetZone({
-                    code: board.zone.code,
-                    locationRole: board.zone.location_role,
-                  })
-                : null
-              const plannedCode = zoneKey
-                ? plannedCrateCode(zoneKey, position.slot)
-                : `Planned ${String(position.slot).padStart(2, "0")}`
+              const zoneKey =
+                boardSlots?.zoneKey ??
+                (board.zone
+                  ? matchTargetZone({
+                      code: board.zone.code,
+                      locationRole: board.zone.location_role,
+                    })
+                  : null)
+              const plannedCode =
+                boardSlots?.codes[position.slot - 1] ??
+                (zoneKey
+                  ? plannedCrateCode(zoneKey, position.slot)
+                  : `Planned ${String(position.slot).padStart(2, "0")}`)
+              const placeLabel = rackZone
+                ? `Shelf ${plannedCode}`
+                : `Crate ${String(position.slot).padStart(2, "0")}`
               return (
                 <li key={position.slot}>
                   <Link
@@ -195,16 +220,17 @@ export function ZoneCratesPage() {
                     aria-label={
                       position.crate
                         ? `Open capacity for ${position.crate.code}`
-                        : `Preview crate ${String(position.slot).padStart(2, "0")}, not configured`
+                        : rackZone
+                          ? `Preview shelf ${plannedCode}, not configured`
+                          : `Preview crate ${String(position.slot).padStart(2, "0")}, not configured`
                     }
                   >
                     <div className="flex items-center justify-between">
-                      <h2 className="font-medium">
-                        Crate {String(position.slot).padStart(2, "0")}
-                      </h2>
-                      <StatusBadge tone={position.crate ? "success" : "neutral"}>
-                        {position.crate ? "Configured" : "Not configured"}
-                      </StatusBadge>
+                      <h2 className="font-medium">{placeLabel}</h2>
+                      {/* A real crate is already operational; only a missing slot needs a badge. */}
+                      {position.crate ? null : (
+                        <StatusBadge tone="neutral">Not configured</StatusBadge>
+                      )}
                     </div>
                     {position.crate && position.metrics ? (
                       <>
@@ -228,6 +254,14 @@ export function ZoneCratesPage() {
                           <Metric
                             label="Capacity"
                             value={formatCases(position.metrics.configuredCapacity)}
+                          />
+                          <Metric
+                            label="Occupied"
+                            value={
+                              stockReady && position.crate
+                                ? `${position.metrics.onHand}/${crateCapacityCases(position.crate)}`
+                                : "—"
+                            }
                           />
                           <Metric
                             label="Free capacity"

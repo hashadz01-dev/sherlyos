@@ -71,6 +71,8 @@ import {
   OrderDetailPage,
   OrderPickingReportPage,
   OrdersPage,
+  CollectionsPage,
+  CollectionShopPage,
   OrderVerificationDetailPage,
   OrderVerificationPage,
   PickingAllocatePage,
@@ -163,6 +165,7 @@ import {
   damageQuarantinePermissions,
   damageVerificationPermissions,
 } from "@/lib/damage/rules"
+import { collectionNavPermissions } from "@/lib/collections/rules"
 import {
   dispatchReportPermissions,
   inventoryReportPermissions,
@@ -271,6 +274,22 @@ export const appRouteObjects: RouteObject[] = [
               <RequirePermission permission="orders.capture">
                 <EditOrderPage />
               </RequirePermission>
+            ),
+          },
+          {
+            path: "collections",
+            element: (
+              <RequireAnyPermission permissions={[...collectionNavPermissions]}>
+                <CollectionsPage />
+              </RequireAnyPermission>
+            ),
+          },
+          {
+            path: "collections/:shopId",
+            element: (
+              <RequireAnyPermission permissions={[...collectionNavPermissions]}>
+                <CollectionShopPage />
+              </RequireAnyPermission>
             ),
           },
           {

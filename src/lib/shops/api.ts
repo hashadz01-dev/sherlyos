@@ -15,6 +15,7 @@ import {
   debitNoteParticulars,
   debitNoteStatusLabel,
   dedupeStatementEntries,
+  deliveredOrderParticulars,
   deliveryNoteParticulars,
   invoiceNoteParticulars,
   invoiceNoteStatusLabel,
@@ -108,6 +109,7 @@ function defaultParticulars(sourceType: StatementSourceType) {
   if (sourceType === "credit_adjustment") return creditAdjustmentParticulars()
   if (sourceType === "debit_note") return debitNoteParticulars()
   if (sourceType === "payment_receipt") return paymentParticulars()
+  if (sourceType === "delivered_order") return deliveredOrderParticulars()
   return deliveryNoteParticulars()
 }
 

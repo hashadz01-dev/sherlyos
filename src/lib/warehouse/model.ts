@@ -15,7 +15,17 @@ import {
   type CapacitySlice,
 } from "@/lib/warehouse/capacity"
 import {
+  floorBoardSlots,
+  floorPlanZoneKeys,
+  matchFloorCrateSlot,
+  matchFloorPlaceSlot,
+  matchesPlanZone,
+  type FloorBoardSlots,
+} from "@/lib/warehouse/floor-map"
+import { floorPlanForGodown, type FloorPlan } from "@/lib/warehouse/floor-plan"
+import {
   godownClassification,
+  listUnplannedZone,
   matchTargetCrate,
   matchTargetZone,
   TARGET_ZONES,
@@ -168,7 +178,22 @@ export function buildGodownCards(snapshot: WarehouseSnapshot): GodownCardModel[]
   return [...snapshot.godowns]
     .sort((left, right) => left.name.localeCompare(right.name))
     .map((godown) => {
-      const zones = snapshot.zones.filter((zone) => zone.branch_id === godown.id)
+      // Retired leftovers stay in history. The card counts the live layout only.
+      const plan = floorPlanForGodown(godown.code)
+      const zones = snapshot.zones.filter((zone) => {
+        if (zone.branch_id !== godown.id) return false
+        if (plan) {
+          const onPlan = floorPlanZoneKeys(plan).some((key) =>
+            matchesPlanZone(zone.code, key),
+          )
+          return onPlan || listUnplannedZone(zone)
+        }
+        const planned = matchTargetZone({
+          code: zone.code,
+          locationRole: zone.location_role,
+        })
+        return planned !== null || listUnplannedZone(zone)
+      })
       const zoneIds = new Set(zones.map((zone) => zone.id))
       const crates = snapshot.crates.filter((crate) => zoneIds.has(crate.zone_id))
       return {
@@ -200,22 +225,51 @@ export type ZoneCardModel = {
   metrics: LocationMetrics | null
 }
 
+function plannedCapacityForKey(plan: FloorPlan | undefined, key: string) {
+  if (!plan) return PLANNED_ZONE_CAPACITY
+  const slots = floorBoardSlots(plan, key)
+  return (slots?.slotCount ?? TARGET_CRATES_PER_ZONE) * CASES_PER_CRATE
+}
+
+function floorPlanTargets(plan: FloorPlan) {
+  return [
+    ...plan.zones.map((zone) => ({
+      key: zone.key,
+      title: `Zone ${zone.key}`,
+      classification: zone.key === "F" ? "Quarantine" : "Normal storage",
+    })),
+    {
+      key: plan.rack.zoneCode,
+      title: "Rack",
+      classification: "Normal storage",
+    },
+  ]
+}
+
 export function buildZoneBoard(snapshot: WarehouseSnapshot, godownId: string) {
   const godown = snapshot.godowns.find((row) => row.id === godownId) ?? null
+  const plan = godown ? floorPlanForGodown(godown.code) : undefined
   const zones = snapshot.zones.filter((zone) => zone.branch_id === godownId)
   const zonesById = new Map(snapshot.zones.map((zone) => [zone.id, zone]))
   const matched = new Map<string, WarehouseZone>()
   const other: WarehouseZone[] = []
   for (const zone of zones) {
-    const key = matchTargetZone({
-      code: zone.code,
-      locationRole: zone.location_role,
-    })
+    // Floor-plan godowns follow the map keys, including G and the rack.
+    const key = plan
+      ? (floorPlanZoneKeys(plan).find((candidate) =>
+          matchesPlanZone(zone.code, candidate),
+        ) ?? null)
+      : matchTargetZone({
+          code: zone.code,
+          locationRole: zone.location_role,
+        })
     if (key && !matched.has(key)) matched.set(key, zone)
-    else other.push(zone)
+    else if (listUnplannedZone(zone)) other.push(zone)
   }
-  const targets: ZoneCardModel[] = TARGET_ZONES.map((target) => {
+  const plannedTargets = plan ? floorPlanTargets(plan) : TARGET_ZONES
+  const targets: ZoneCardModel[] = plannedTargets.map((target) => {
     const zone = matched.get(target.key)
+    const plannedCapacity = plannedCapacityForKey(plan, target.key)
     if (!zone) {
       return {
         id: null,
@@ -235,9 +289,9 @@ export function buildZoneBoard(snapshot: WarehouseSnapshot, godownId: string) {
       title: `${target.title} · ${zone.name}`,
       classification: target.classification,
       configured: true,
-      quarantine: target.key === "F",
+      quarantine: target.key === "F" || isQuarantineRole(zone.location_role),
       crateCount: crates.length,
-      metrics: metricsForCrates(snapshot, crates, zonesById, PLANNED_ZONE_CAPACITY),
+      metrics: metricsForCrates(snapshot, crates, zonesById, plannedCapacity),
     }
   })
   const existing = other.map((zone) => {
@@ -269,7 +323,11 @@ export function buildZoneBoard(snapshot: WarehouseSnapshot, godownId: string) {
   }
 }
 
-export function buildCrateBoard(snapshot: WarehouseSnapshot, zoneId: string) {
+export function buildCrateBoard(
+  snapshot: WarehouseSnapshot,
+  zoneId: string,
+  floorSlots?: FloorBoardSlots | { zoneKey: string; slotCount: number; codes?: string[] } | null,
+) {
   const zone = snapshot.zones.find((row) => row.id === zoneId) ?? null
   const godown = zone
     ? (snapshot.godowns.find((row) => row.id === zone.branch_id) ?? null)
@@ -279,14 +337,20 @@ export function buildCrateBoard(snapshot: WarehouseSnapshot, zoneId: string) {
   const zoneKey = zone
     ? matchTargetZone({ code: zone.code, locationRole: zone.location_role })
     : null
+  const slotCount = floorSlots?.slotCount ?? TARGET_CRATES_PER_ZONE
   const bySlot = new Map<number, WarehouseCrate>()
   const extra: WarehouseCrate[] = []
   for (const crate of crates) {
-    const slot = matchTargetCrate({ zoneKey, crateCode: crate.code })
+    const slot = floorSlots
+      ? floorSlots.codes
+        ? matchFloorPlaceSlot(crate.code, floorSlots.codes)
+        : matchFloorCrateSlot(floorSlots.zoneKey, crate.code, floorSlots.slotCount)
+      : matchTargetCrate({ zoneKey, crateCode: crate.code })
     if (slot && !bySlot.has(slot)) bySlot.set(slot, crate)
     else extra.push(crate)
   }
-  const positions = [1, 2, 3, 4].map((slot) => {
+  const positions = Array.from({ length: slotCount }, (_, index) => {
+    const slot = index + 1
     const crate = bySlot.get(slot) ?? null
     return {
       slot,
@@ -307,7 +371,7 @@ export function buildCrateBoard(snapshot: WarehouseSnapshot, zoneId: string) {
       crate,
       metrics: metricsForCrates(snapshot, [crate], zonesById, CASES_PER_CRATE),
     })),
-    targetCount: TARGET_CRATES_PER_ZONE,
+    targetCount: slotCount,
   }
 }
 

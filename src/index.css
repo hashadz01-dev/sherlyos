@@ -172,6 +172,27 @@ main .overflow-x-auto {
   overflow-anchor: none;
 }
 
+/* Floor-map crate fill stays short, and stops when the user asks for less motion. */
+.floor-crate-fill {
+  transition: y 200ms var(--ease-out), height 200ms var(--ease-out);
+}
+
+.floor-map-hit:focus {
+  outline: none;
+}
+
+.floor-map-hit:focus-visible rect:first-of-type,
+.floor-map-hit:focus-visible {
+  outline: 3px solid var(--color-brand);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .floor-crate-fill {
+    transition: none;
+  }
+}
+
 /* Logo blues: light sky at the top, deep Sherly's blue at the sign-out edge. */
 .sidebar-shell,
 .brand-board {

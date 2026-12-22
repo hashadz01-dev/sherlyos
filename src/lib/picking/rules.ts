@@ -194,6 +194,8 @@ export type OrderPickingNextActionInput = {
   cutoverBlocked: boolean
   shipmentStatus?: string | null
   fulfilmentStatus?: string | null
+  /** Live dispatch status. Delivered orders must not keep a packing next step. */
+  dispatchStatus?: string | null
 }
 
 /** Operator-facing next step. Verified does not mean reserved. */
@@ -205,6 +207,17 @@ export function nextOrderPickingAction(input: OrderPickingNextActionInput) {
     return "Verify using packing-eligible ATP. Verification does not reserve stock."
   }
   if (input.orderStatus !== "verified") return "No packing action on this order."
+  if (input.dispatchStatus === "delivered") {
+    return input.fulfilmentStatus === "partially_fulfilled"
+      ? "Delivered. Outstanding cases are on the linked backorder."
+      : "Delivered to the shop."
+  }
+  if (input.dispatchStatus === "exception") {
+    return "Delivery did not complete. Stock is returning to the godown."
+  }
+  if (input.dispatchStatus === "in_transit" || input.dispatchStatus === "dispatched") {
+    return "Out for delivery."
+  }
   if (input.fulfilmentStatus === "partially_fulfilled") {
     return "Original order is partially fulfilled. Outstanding cases are on the linked backorder."
   }

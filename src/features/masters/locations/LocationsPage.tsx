@@ -26,6 +26,7 @@ import {
   type ZoneValues,
 } from "@/lib/validations/masters"
 import { formatGodownLabel } from "@/lib/warehouse/labels"
+import { listUnplannedZone } from "@/lib/warehouse/layout"
 
 type Branch = { id: string; code: string; name: string; is_active: boolean }
 type Zone = {
@@ -87,6 +88,7 @@ export function LocationsPage() {
   const zonesByBranch = useMemo(() => {
     const map = new Map<string, Zone[]>()
     for (const zone of zones.data ?? []) {
+      if (!listUnplannedZone(zone)) continue
       const list = map.get(zone.branch_id)
       if (list) list.push(zone)
       else map.set(zone.branch_id, [zone])
@@ -116,7 +118,10 @@ export function LocationsPage() {
   const selectedBranch = visibleGodowns.some((branch) => branch.id === branchId)
     ? branchId
     : (visibleGodowns[0]?.id ?? "")
-  const branchZones = zonesByBranch.get(selectedBranch) ?? []
+  // Retired leftovers stay out of the master list; planned A–F zones remain visible when inactive.
+  const branchZones = (zonesByBranch.get(selectedBranch) ?? []).filter((zone) =>
+    listUnplannedZone(zone),
+  )
   const visibleZones = branchZones.filter(
     (zone) =>
       matchesSearch(zoneSearch, [zone.code, zone.name, zone.description]) &&

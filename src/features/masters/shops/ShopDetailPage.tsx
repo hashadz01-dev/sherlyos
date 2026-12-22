@@ -8,13 +8,14 @@ import { LoadingBlock } from "@/components/shared/LoadingState"
 import { PageHeader } from "@/components/shared/PageHeader"
 import { StatusBadge, type StatusTone } from "@/components/shared/StatusBadge"
 import { Button } from "@/components/ui/button"
-import { ConfirmDeleteDialog, FilterToolbar, SearchField } from "@/features/masters/MasterControls"
+import { ConfirmDeleteDialog } from "@/features/masters/MasterControls"
 import {
   AssignForm,
   ShopDialog,
   loadSalespeople,
   type ShopAssignment,
 } from "@/features/masters/shops/shop-form"
+import { ShopLedgerTable } from "@/features/masters/shops/ShopLedgerTable"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { useAuth } from "@/hooks/use-auth"
 import { useAccess } from "@/lib/access/use-access"
@@ -31,22 +32,10 @@ import {
 import { listOrders, loadOrderBranches, type OrderStatus } from "@/lib/orders/api"
 import {
   getShop,
-  getShopSalesStatement,
   postShopPaymentReceipt,
   shopKeys,
   type ShopPaymentMethod,
-  type ShopStatementView,
 } from "@/lib/shops/api"
-import {
-  SHOP_DOCUMENT_SEND_PERMISSION,
-  canSendStatementDocument,
-  dispatchStatusLabel,
-  latestDispatchBySource,
-  listShopDocumentDispatches,
-  sendShopDocumentEmail,
-  type ShopDocumentDispatch,
-} from "@/lib/shops/document-send"
-import { buildShopDocumentSendPdf, shopDocumentSendFilename } from "@/lib/shops/document-send-pdf"
 import {
   PAYMENT_LEDGER_REASON,
   SHOP_PAYMENTS_POST_PERMISSION,
@@ -55,9 +44,7 @@ import {
   isShopDetailTab,
   shopDetailTabs,
   type ShopDetailTab,
-  type ShopStatementEntry,
 } from "@/lib/shops/rules"
-import { downloadShopStatementPdf } from "@/lib/shops/statement-pdf"
 import { toUserRpcMessage } from "@/lib/rpc/user-error"
 import { notify } from "@/lib/utilities/notify"
 import { emptyToNull, type ShopValues } from "@/lib/validations/masters"
@@ -82,7 +69,7 @@ const TAB_LABEL: Record<ShopDetailTab, string> = {
   overview: "Overview",
   orders: "Orders",
   deliveries: "Deliveries",
-  statement: "Sales Statement",
+  statement: "Ledger",
   payments: "Payments",
 }
 
@@ -97,7 +84,6 @@ export function ShopDetailPage() {
   const userId = session?.user.id
   const queryClient = useQueryClient()
   const canAssign = can("shops.assign")
-  const canSendDocuments = can(SHOP_DOCUMENT_SEND_PERMISSION)
   const canReadStatement = can(SHOP_STATEMENT_PERMISSION)
   const canReadOrders =
     can("orders.capture") || can("orders.verify") || can("operations.monitor")
@@ -234,7 +220,8 @@ export function ShopDetailPage() {
   const visibleTabs = shopDetailTabs.filter((item) => {
     if (item === "orders") return canReadOrders
     if (item === "deliveries") return canReadDeliveries
-    if (item === "statement" || item === "payments") return canReadStatement
+    if (item === "statement") return canReadStatement
+    if (item === "payments") return can(SHOP_PAYMENTS_POST_PERMISSION)
     return true
   })
   const activeTab: ShopDetailTab = visibleTabs.includes(tab) ? tab : "overview"
@@ -274,7 +261,7 @@ export function ShopDetailPage() {
       </div>
       <PageHeader
         title={row.name}
-        description="Shop record, visit route, and operational history. Sales statement amounts are invoice-note previews, not tax invoices."
+        description="Shop record, visit route, and the ledger of delivered bills and cash received."
         action={
           canEditShop || canAssign ? (
             <span className="print:hidden flex flex-wrap gap-2">
@@ -333,13 +320,9 @@ export function ShopDetailPage() {
       ) : null}
       {activeTab === "orders" && canReadOrders ? <OrdersPanel shopId={row.id} /> : null}
       {activeTab === "deliveries" && canReadDeliveries ? <DeliveriesPanel shopId={row.id} /> : null}
+      {/* Shop ledger: delivered date, bill amount, cash collected, and amount pending. */}
       {activeTab === "statement" && canReadStatement ? (
-        <StatementPanel
-          shopId={row.id}
-          shopName={row.name}
-          shopEmail={row.email ?? null}
-          canSendDocuments={canSendDocuments}
-        />
+        <ShopLedgerTable shopId={row.id} />
       ) : null}
       {activeTab === "payments" && canReadStatement ? (
         <PaymentsPanel shopId={row.id} canPost={can(SHOP_PAYMENTS_POST_PERMISSION)} />
@@ -567,242 +550,6 @@ function DeliveriesPanel({ shopId }: { shopId: string }) {
   )
 }
 
-function StatementPanel({
-  shopId,
-  shopName,
-  shopEmail,
-  canSendDocuments,
-}: {
-  shopId: string
-  shopName: string
-  shopEmail: string | null
-  canSendDocuments: boolean
-}) {
-  const queryClient = useQueryClient()
-  const [from, setFrom] = useState("")
-  const [to, setTo] = useState("")
-  const [search, setSearch] = useState("")
-  const [sendingId, setSendingId] = useState<string | null>(null)
-
-  const statement = useQuery({
-    queryKey: shopKeys.statement(shopId, from, to, search),
-    queryFn: () => getShopSalesStatement({ shopId, from, to, search }),
-  })
-
-  const dispatches = useQuery({
-    queryKey: ["shop-document-dispatches", shopId],
-    queryFn: () => listShopDocumentDispatches(shopId),
-    enabled: canSendDocuments,
-  })
-
-  const send = useMutation({
-    mutationFn: async (entry: ShopStatementEntry) => {
-      if (entry.sourceType !== "invoice_note" && entry.sourceType !== "debit_note") {
-        throw new Error("This document type cannot be emailed yet.")
-      }
-      const pdfBase64 = buildShopDocumentSendPdf({
-        shopName,
-        shopEmail,
-        entry,
-      })
-      return sendShopDocumentEmail({
-        shopId,
-        sourceType: entry.sourceType,
-        sourceId: entry.sourceId,
-        pdfBase64,
-        filename: shopDocumentSendFilename(entry.referenceNumber, entry.sourceType),
-      })
-    },
-    onMutate: (entry) => setSendingId(entry.id),
-    onSuccess: async () => {
-      notify.success("Document emailed to the shop.")
-      await queryClient.invalidateQueries({
-        queryKey: ["shop-document-dispatches", shopId],
-      })
-    },
-    onError: (caught) => {
-      notify.error(toUserRpcMessage(caught))
-    },
-    onSettled: () => setSendingId(null),
-  })
-
-  if (statement.isLoading) return <LoadingBlock label="Loading sales statement" />
-  if (statement.error) {
-    return <p role="alert" className="text-sm text-destructive">{statement.error.message}</p>
-  }
-  const view = statement.data
-  if (!view) return null
-
-  const latestBySource = latestDispatchBySource(
-    (dispatches.data ?? []) as ShopDocumentDispatch[],
-  )
-
-  return (
-    <div className="grid gap-4">
-      <p role="note" className="max-w-4xl text-sm leading-6 text-muted-foreground">
-        {view.watermark}. {view.paymentReason} Posted rows keep a running balance for audit,
-        matching the paper sales statement.
-        {canSendDocuments
-          ? " Accounts can email reviewed invoice notes and issued debit notes to the shopkeeper."
-          : ""}
-      </p>
-      {!shopEmail && canSendDocuments ? (
-        <p className="print:hidden rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-950 ring-1 ring-amber-200">
-          Add a shop email under Edit shop before using Send to shop.
-        </p>
-      ) : null}
-      <FilterToolbar>
-        <SearchField label="Search bill or reference" value={search} onChange={setSearch} />
-        <label className="grid gap-1.5 text-sm font-medium">
-          <span>From</span>
-          <input
-            type="date"
-            aria-label="From date"
-            value={from}
-            onChange={(event) => setFrom(event.target.value)}
-            className="h-10 rounded-lg border border-input bg-transparent px-2.5 text-sm"
-          />
-        </label>
-        <label className="grid gap-1.5 text-sm font-medium">
-          <span>To</span>
-          <input
-            type="date"
-            aria-label="To date"
-            value={to}
-            onChange={(event) => setTo(event.target.value)}
-            className="h-10 rounded-lg border border-input bg-transparent px-2.5 text-sm"
-          />
-        </label>
-      </FilterToolbar>
-      <div className="print:hidden flex flex-wrap gap-2">
-        <Button variant="outline" onClick={() => window.print()}>
-          Print
-        </Button>
-        <Button variant="outline" onClick={() => downloadShopStatementPdf(view)}>
-          Download PDF
-        </Button>
-      </div>
-      <StatementSummary view={view} />
-      {view.entries.length === 0 ? (
-        <EmptyState
-          title="No ledger rows yet"
-          description="Reviewed invoice notes, issued debit notes, approved credit adjustments, and posted receipts appear here for audit. Draft documents show as pending until posted."
-        />
-      ) : (
-        <div className="overflow-x-auto rounded-2xl bg-white ring-1 ring-slate-200/80">
-          <table className="min-w-full text-left text-sm">
-            <thead className="border-b border-slate-200 text-xs uppercase text-muted-foreground">
-              <tr>
-                <th className="px-3 py-2 font-medium">Date</th>
-                <th className="px-3 py-2 font-medium">Particulars</th>
-                <th className="px-3 py-2 font-medium">Bill No.</th>
-                <th className="px-3 py-2 font-medium">Bill amount</th>
-                <th className="px-3 py-2 font-medium">Cash received</th>
-                <th className="px-3 py-2 font-medium">Balance</th>
-                <th className="px-3 py-2 font-medium">Signature</th>
-                <th className="px-3 py-2 font-medium">Remarks</th>
-                <th className="px-3 py-2 font-medium">Status</th>
-                {canSendDocuments ? (
-                  <th className="px-3 py-2 font-medium print:hidden">Send</th>
-                ) : null}
-              </tr>
-            </thead>
-            <tbody>
-              {view.entries.map((row) => {
-                const latest = latestBySource.get(row.id)
-                const sendable = canSendStatementDocument(row.sourceType, row.status)
-                return (
-                  <tr key={row.id} className="border-b border-slate-100">
-                    <td className="px-3 py-2 whitespace-nowrap">{row.transactionDate}</td>
-                    <td className="px-3 py-2">{row.particulars}</td>
-                    <td className="px-3 py-2">
-                      {row.href ? (
-                        <Link className="underline" to={row.href}>
-                          {row.referenceNumber}
-                        </Link>
-                      ) : (
-                        row.referenceNumber
-                      )}
-                    </td>
-                    <td className="px-3 py-2 whitespace-nowrap">{row.billAmount.display}</td>
-                    <td className="px-3 py-2 whitespace-nowrap">{row.amountReceived.display}</td>
-                    <td className="px-3 py-2 whitespace-nowrap">{row.runningBalance.display}</td>
-                    <td className="px-3 py-2">{row.acknowledgement ?? "—"}</td>
-                    <td className="px-3 py-2">{row.remarks ?? "—"}</td>
-                    <td className="px-3 py-2">{row.statusLabel}</td>
-                    {canSendDocuments ? (
-                      <td className="px-3 py-2 print:hidden">
-                        {sendable ? (
-                          <div className="grid gap-1">
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              disabled={
-                                !shopEmail || send.isPending || sendingId === row.id
-                              }
-                              onClick={() => send.mutate(row)}
-                            >
-                              {sendingId === row.id ? "Sending…" : "Send to shop"}
-                            </Button>
-                            {latest ? (
-                              <span
-                                className={
-                                  latest.status === "failed"
-                                    ? "text-xs text-destructive"
-                                    : "text-xs text-muted-foreground"
-                                }
-                                title={latest.error_message ?? undefined}
-                              >
-                                {dispatchStatusLabel(latest.status)}
-                                {latest.status === "failed" && latest.error_message
-                                  ? `: ${latest.error_message}`
-                                  : ""}
-                              </span>
-                            ) : null}
-                          </div>
-                        ) : (
-                          <span className="text-xs text-muted-foreground">—</span>
-                        )}
-                      </td>
-                    ) : null}
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </div>
-  )
-}
-
-function StatementSummary({ view }: { view: ShopStatementView }) {
-  return (
-    <dl className="grid gap-3 sm:grid-cols-3">
-      <SummaryCard label="Posted bills" value={view.summary.reviewedNoteTotal.display} />
-      <SummaryCard label="Submitted (pending)" value={view.summary.submittedNoteTotal.display} />
-      <SummaryCard label="Draft (pending)" value={view.summary.draftNoteTotal.display} />
-      <SummaryCard
-        label="Credit adjustments"
-        value={view.summary.creditAdjustmentPreviewTotal.display}
-      />
-      <SummaryCard label="Debit notes" value={view.summary.debitNoteTotal.display} />
-      <SummaryCard label="Cash received" value={view.summary.amountReceived.display} />
-      <SummaryCard label="Outstanding" value={view.summary.outstanding.display} />
-    </dl>
-  )
-}
-
-function SummaryCard({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-xl bg-slate-50 px-3 py-2">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="text-sm font-medium">{value}</dd>
-    </div>
-  )
-}
-
 function PaymentsPanel({
   shopId,
   canPost,
@@ -838,6 +585,7 @@ function PaymentsPanel({
       setReferenceText("")
       setNotes("")
       await queryClient.invalidateQueries({ queryKey: ["shop-statement", shopId] })
+      await queryClient.invalidateQueries({ queryKey: ["shop-collection", shopId] })
     },
     onError: (caught) => {
       notify.error(toUserRpcMessage(caught))

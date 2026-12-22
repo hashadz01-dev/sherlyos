@@ -45,6 +45,7 @@ import {
 } from "@/lib/invoices/rules"
 import { statutoryNavPermissions } from "@/lib/statutory/rules"
 import { damageNavPermissions } from "@/lib/damage/rules"
+import { collectionNavPermissions } from "@/lib/collections/rules"
 import { operationsReportPermissions } from "@/lib/reports/access"
 import { salesIntelligencePermissions } from "@/lib/sales-intelligence/access"
 import { salesCommissionPermissions } from "@/lib/sales-commission/access"
@@ -204,7 +205,7 @@ export const navigationItems: AppNavItem[] = [
     label: "Orders",
     title: "Orders",
     description:
-      "Create, submit, and track shop orders. Approval happens in Order verification.",
+      "Create, submit, and track shop orders through delivery. Approval happens in Order verification.",
     group: "Operations",
     icon: ShoppingCart,
     anyPermissions: ["orders.capture", "orders.verify", "operations.monitor"],
@@ -218,6 +219,16 @@ export const navigationItems: AppNavItem[] = [
     group: "Operations",
     icon: ClipboardCheck,
     permission: "orders.verify",
+  },
+  {
+    to: "/collections",
+    label: "Collection",
+    title: "Collection",
+    description:
+      "Route shops, fully delivered order amounts, cash collected, and the outstanding shop tab.",
+    group: "Operations",
+    icon: Banknote,
+    anyPermissions: [...collectionNavPermissions],
   },
 
   // Packing queue removed from navigation. Godown pick/allocate still lives at /picking/*

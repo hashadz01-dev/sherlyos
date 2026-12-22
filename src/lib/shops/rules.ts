@@ -37,6 +37,7 @@ export type StatementSourceType =
   | "credit_adjustment"
   | "debit_note"
   | "payment_receipt"
+  | "delivered_order"
 
 export type StatementMoney = {
   available: boolean
@@ -216,6 +217,10 @@ export function debitNoteParticulars() {
 
 export function deliveryNoteParticulars() {
   return "Delivery note"
+}
+
+export function deliveredOrderParticulars() {
+  return "Delivered order"
 }
 
 export function paymentParticulars(method?: string | null) {

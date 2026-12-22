@@ -26,9 +26,25 @@ export const TARGET_ZONES: {
   { key: "F", title: "Zone F", classification: "Quarantine" },
 ]
 
+/** True when the stored code is one of the planned A–F zone codes. */
+export function isPlannedZoneCode(code: string) {
+  const compact = code.trim().toUpperCase().replace(/[\s_-]+/g, "")
+  return TARGET_ZONE_KEYS.some(
+    (candidate) => compact === candidate || compact === `ZONE${candidate}`,
+  )
+}
+
+/**
+ * Inactive zones outside A–F are retired leftovers.
+ * They stay in the database for stock history and leave the godown lists.
+ */
+export function listUnplannedZone(zone: { code: string; is_active: boolean }) {
+  return zone.is_active || isPlannedZoneCode(zone.code)
+}
+
 /**
  * Map a stored zone onto A–F only when the code and role agree.
- * Codes such as QRN or uat_z1 stay in the existing-zone list.
+ * Active codes such as QRN or uat_z1 stay in the existing-zone list until retired.
  */
 export function matchTargetZone(zone: {
   code: string

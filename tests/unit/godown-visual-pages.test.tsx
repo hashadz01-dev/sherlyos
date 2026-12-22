@@ -182,16 +182,15 @@ describe("godown visual navigation", () => {
     )
   })
 
-  it("opens a real zone from the whole card and keeps A–F as previews", async () => {
+  it("opens an off-plan zone from the floor map and keeps its crate stock", async () => {
     const user = userEvent.setup()
     renderAt("/godowns/g1/zones")
-    expect(screen.getAllByText("Not configured").length).toBe(6)
-    expect(screen.getByRole("link", { name: "Preview Zone A, not configured" })).toHaveAttribute(
+    await user.click(screen.getByRole("button", { name: "Zone A, Not set up" }))
+    expect(screen.getByRole("link", { name: "Preview layout" })).toHaveAttribute(
       "href",
       "/godowns/gd_1/zones/planned/A",
     )
-    expect(screen.getByRole("heading", { name: "Quarantine · QRN" })).toBeInTheDocument()
-    await user.click(screen.getByRole("link", { name: "Open crates for UAT Zone 1" }))
+    await user.click(screen.getByRole("link", { name: /UAT Zone 1 \(uat_z1\)/ }))
     expect(await screen.findByText("uat_c1 · UAT Crate 1")).toBeInTheDocument()
     expect(screen.getByText(/Over capacity by 3 cases/)).toBeInTheDocument()
     await user.click(screen.getByRole("link", { name: "Open capacity for uat_c1" }))
@@ -202,7 +201,7 @@ describe("godown visual navigation", () => {
   it("opens the quarantine crate without treating it as Zone F", async () => {
     const user = userEvent.setup()
     renderAt("/godowns/g1/zones")
-    await user.click(screen.getByRole("link", { name: "Open crates for Quarantine" }))
+    await user.click(screen.getByRole("link", { name: /Quarantine \(QRN\)/ }))
     expect(await screen.findByText(/QRN-01/)).toBeInTheDocument()
     await user.click(screen.getByRole("link", { name: "Open capacity for QRN-01" }))
     expect(await screen.findByText(/not available for normal picking/)).toBeInTheDocument()
@@ -211,9 +210,11 @@ describe("godown visual navigation", () => {
   it("previews a planned zone and an empty 50-position crate", async () => {
     const user = userEvent.setup()
     renderAt("/godowns/g1/zones")
-    await user.click(screen.getByRole("link", { name: "Preview Zone A, not configured" }))
+    await user.click(screen.getByRole("button", { name: "Zone A, Not set up" }))
+    await user.click(screen.getByRole("link", { name: "Preview layout" }))
     expect(await screen.findByRole("heading", { name: "Zone A preview" })).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "Preview A-01, not configured" })).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Preview A-08, not configured" })).toBeInTheDocument()
     await user.click(screen.getByRole("link", { name: "Preview A-01, not configured" }))
     expect(await screen.findByRole("grid")).toBeInTheDocument()
     expect(screen.getAllByRole("link", { name: "Back to crates" })[0]).toHaveAttribute(
@@ -240,5 +241,193 @@ describe("godown visual navigation", () => {
     expect(screen.getAllByText(/Alpha/).length).toBeGreaterThan(0)
     expect(screen.getAllByText(/LOT-A/).length).toBeGreaterThan(0)
     expect(screen.queryByRole("button", { name: /allocate|move stock/i })).not.toBeInTheDocument()
+  })
+
+  it("draws the Godown 1 floor map from live stock and keeps off-plan cases visible", () => {
+    renderAt("/godowns/g1/zones")
+    expect(
+      screen.getByText("Floor plan drawn to scale. Select a crate to see its stock."),
+    ).toBeInTheDocument()
+    expect(screen.getByRole("img", { name: "Godown floor plan drawn to scale" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Crate A-01, not set up" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Crate G-01, not set up" })).toBeInTheDocument()
+    expect(screen.getByText("Not on the floor plan")).toBeInTheDocument()
+    expect(
+      screen.getByRole("link", { name: /UAT Zone 1 \(uat_z1\).*53 cases/ }),
+    ).toBeInTheDocument()
+    expect(screen.getByText("Select a crate, zone or shelf to see what it holds.")).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "List" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("group", { name: "Floor view" })).not.toBeInTheDocument()
+  })
+
+  it("shows eight crate positions on a Godown 1 zone that the floor plan draws with eight", () => {
+    const current = warehouse.current as {
+      zones: { data: unknown[] }
+      crates: { data: unknown[] }
+      ready: { zones: unknown[]; crates: unknown[] }
+    }
+    const zoneB = {
+      id: "zb",
+      branch_id: "g1",
+      code: "B",
+      name: "Zone B",
+      location_role: "storage",
+      is_active: true,
+    }
+    const crateB = {
+      id: "cb1",
+      zone_id: "zb",
+      code: "B-01",
+      name: "B-01",
+      location_role: "storage",
+      is_active: true,
+      capacity_cases: 50,
+    }
+    const zonesBefore = current.ready.zones
+    const cratesBefore = current.ready.crates
+    current.zones.data = [...current.zones.data, zoneB]
+    current.crates.data = [...current.crates.data, crateB]
+    current.ready.zones = [...zonesBefore, zoneB]
+    current.ready.crates = [...cratesBefore, crateB]
+    try {
+      renderAt("/godowns/gd_1/zones/B/crates")
+      expect(screen.getByText(/This zone follows the floor plan: 8 crate positions/)).toBeInTheDocument()
+      expect(screen.getByRole("link", { name: "Open capacity for B-01" })).toBeInTheDocument()
+      expect(
+        screen.getByRole("link", { name: "Preview crate 05, not configured" }),
+      ).toHaveAttribute("href", "/godowns/gd_1/zones/B/crates/preview/5")
+      expect(screen.getByRole("heading", { name: "Crate 08" })).toBeInTheDocument()
+    } finally {
+      current.ready.zones = zonesBefore
+      current.ready.crates = cratesBefore
+    }
+  })
+
+  it("keeps the floor map when an old list address is opened", () => {
+    renderAt("/godowns/g1/zones?view=list")
+    expect(screen.getByRole("img", { name: "Godown floor plan drawn to scale" })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "List" })).not.toBeInTheDocument()
+    expect(screen.queryByText("Not configured")).not.toBeInTheDocument()
+  })
+
+  it("draws the same floor map for Godown 7", () => {
+    renderAt("/godowns/g7/zones")
+    expect(screen.getByRole("img", { name: "Godown floor plan drawn to scale" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Zone A, Not set up" })).toBeInTheDocument()
+    expect(screen.queryByText("Not configured")).not.toBeInTheDocument()
+  })
+
+  it("keeps Zone D on the four floor-plan crates and shows live stock", () => {
+    const current = warehouse.current as {
+      zones: { data: unknown[] }
+      crates: { data: unknown[] }
+      balances: { data: unknown[] }
+      lots: { data: unknown[] }
+      ready: {
+        zones: unknown[]
+        crates: unknown[]
+        balances: unknown[]
+        lots: unknown[]
+      }
+    }
+    const zoneD = {
+      id: "zd",
+      branch_id: "g1",
+      code: "D",
+      name: "Zone D",
+      location_role: "storage",
+      is_active: true,
+    }
+    const crateD = {
+      id: "cd1",
+      zone_id: "zd",
+      code: "D-01",
+      name: "Crate 01",
+      location_role: "storage",
+      is_active: true,
+      capacity_cases: 50,
+    }
+    const balanceD = {
+      godown_id: "g1",
+      godown_code: "gd_1",
+      godown_name: "Godown-1",
+      zone_id: "zd",
+      zone_code: "D",
+      zone_name: "Zone D",
+      crate_id: "cd1",
+      crate_code: "D-01",
+      crate_name: "Crate 01",
+      product_id: "p2",
+      product_sku: "TEA",
+      product_name: "Tea",
+      quantity: 19,
+    }
+    const lotD = {
+      lot_id: "l2",
+      product_id: "p2",
+      product_sku: "TEA",
+      product_name: "Tea",
+      expiry_policy: "non_expiring",
+      lot_status: "available",
+      lot_origin: "receipt",
+      manufacturer_lot_code: "LOT-D",
+      manufactured_on: null,
+      expiry_date: null,
+      received_on: null,
+      godown_id: "g1",
+      godown_code: "gd_1",
+      crate_id: "cd1",
+      crate_code: "D-01",
+      quantity: 19,
+    }
+    const zonesBefore = current.ready.zones
+    const cratesBefore = current.ready.crates
+    const balancesBefore = current.ready.balances
+    const lotsBefore = current.ready.lots
+    current.zones.data = [...current.zones.data, zoneD]
+    current.crates.data = [...current.crates.data, crateD]
+    current.balances.data = [...current.balances.data, balanceD]
+    current.lots.data = [...current.lots.data, lotD]
+    current.ready.zones = [...zonesBefore, zoneD]
+    current.ready.crates = [...cratesBefore, crateD]
+    current.ready.balances = [...balancesBefore, balanceD]
+    current.ready.lots = [...lotsBefore, lotD]
+    try {
+      renderAt("/godowns/gd_1/zones/D/crates")
+      expect(screen.getByText(/This zone follows the floor plan: 4 crate positions/)).toBeInTheDocument()
+      expect(screen.getByRole("heading", { name: "Crate 04" })).toBeInTheDocument()
+      expect(screen.queryByRole("heading", { name: "Crate 05" })).not.toBeInTheDocument()
+      expect(screen.getByText("19 cases")).toBeInTheDocument()
+      expect(screen.getByText("19/50")).toBeInTheDocument()
+    } finally {
+      current.ready.zones = zonesBefore
+      current.ready.crates = cratesBefore
+      current.ready.balances = balancesBefore
+      current.ready.lots = lotsBefore
+    }
+  })
+
+  it("previews Zone G with eight crates and the rack with sixteen shelves", async () => {
+    const user = userEvent.setup()
+    const zonePreview = renderAt("/godowns/gd_1/zones/planned/G")
+    expect(await screen.findByRole("heading", { name: "Zone G preview" })).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Preview G-08, not configured" })).toBeInTheDocument()
+    zonePreview.unmount()
+    const rackPreview = renderAt("/godowns/gd_1/zones/planned/R")
+    expect(await screen.findByRole("heading", { name: "Rack preview" })).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Preview R-A1, not configured" })).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Preview R-D4, not configured" })).toBeInTheDocument()
+    rackPreview.unmount()
+    renderAt("/godowns/g1/zones")
+    await user.click(screen.getByRole("button", { name: "Zone G, Not set up" }))
+    expect(screen.getByRole("link", { name: "Preview layout" })).toHaveAttribute(
+      "href",
+      "/godowns/gd_1/zones/planned/G",
+    )
+    await user.click(screen.getByRole("button", { name: "Rack" }))
+    expect(screen.getByRole("link", { name: "Preview rack" })).toHaveAttribute(
+      "href",
+      "/godowns/gd_1/zones/planned/R",
+    )
   })
 })

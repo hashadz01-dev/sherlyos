@@ -22,8 +22,9 @@ export function CountBadge({
     <span
       className={cn(
         "inline-flex h-[1.125rem] min-w-[1.125rem] shrink-0 items-center justify-center rounded-full px-1 text-[10px] font-semibold leading-none tabular-nums",
-        tone === "sidebar" && "bg-amber-400 text-[#0e1c33]",
-        tone === "onDark" && "bg-amber-400 text-[#0e1c33]",
+        // Sidebar uses the same sky accent as the active menu bar, so the pill sits in the blue shell.
+        tone === "sidebar" && "bg-[var(--sidebar-accent-bar,#9ad8ff)] text-[#04326c]",
+        tone === "onDark" && "bg-white text-[#0a5cb0]",
         tone === "tab" && "bg-brand text-white",
         className,
       )}

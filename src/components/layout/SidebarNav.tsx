@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { NavLink, useLocation } from "react-router"
 import {
   Building2,
@@ -16,12 +16,19 @@ import {
 } from "lucide-react"
 import { cn } from "cn"
 import { navigationGroups, navigationItems } from "@/app/navigation"
+import { CountBadge } from "@/components/shared/CountBadge"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import {
   canSeeNavigationItem,
   isNavigationPathActive,
 } from "@/lib/access/navigation-visibility"
 import { useAccess } from "@/lib/access/use-access"
+import { scrollNearestIn } from "@/lib/dom/scroll-nearest"
+import {
+  groupNotificationCount,
+  pendingAriaLabel,
+} from "@/lib/notifications/nav-counts"
+import { useNavNotificationCounts } from "@/lib/notifications/use-nav-notification-counts"
 import { preloadNavRoute, preloadNavRoutesIdle } from "@/lib/routing/preload-nav"
 import type { NavGroup } from "@/types/navigation"
 
@@ -56,6 +63,8 @@ export function SidebarNav({
 }) {
   const { pathname } = useLocation()
   const { can, loading } = useAccess()
+  const counts = useNavNotificationCounts()
+  const navRef = useRef<HTMLElement>(null)
   const activeRef = useRef<HTMLAnchorElement>(null)
   const visible = navigationItems.filter((item) => {
     // Items flagged hideInSidebar keep their page but are not listed in the menu.
@@ -66,12 +75,11 @@ export function SidebarNav({
     return canSeeNavigationItem(item, can)
   })
 
-  const activeGroup = navigationGroups.find((group) =>
-    visible.some(
-      (item) =>
-        item.group === group && isNavigationPathActive(item.to, pathname, item.end),
-    ),
+  const activeItem = visible.find((item) =>
+    isNavigationPathActive(item.to, pathname, item.end),
   )
+  const activeTo = activeItem?.to ?? null
+  const activeGroup = activeItem?.group
 
   const [openGroups, setOpenGroups] = useState<Set<NavGroup>>(() =>
     new Set(activeGroup ? [activeGroup] : ["Operations"]),
@@ -91,12 +99,15 @@ export function SidebarNav({
     }
   }
 
-  useEffect(() => {
+  // Keep the current module on screen inside the menu only. Nested screens such as
+  // /receiving/:id share one sidebar item, so a detail click must not move the menu.
+  useLayoutEffect(() => {
     if (collapsed) return
-    // jsdom does not implement this. The browser call keeps the current item in view.
-    if (typeof activeRef.current?.scrollIntoView !== "function") return
-    activeRef.current.scrollIntoView({ block: "nearest" })
-  }, [pathname, collapsed])
+    const nav = navRef.current
+    const active = activeRef.current
+    if (!nav || !active) return
+    scrollNearestIn(nav, active)
+  }, [activeTo, collapsed])
 
   // Stable string of open-section paths so this effect does not re-run every render
   const openPathKey = visible
@@ -125,6 +136,7 @@ export function SidebarNav({
   if (collapsed) {
     return (
       <nav
+        ref={navRef}
         aria-label="Primary"
         className="sidebar-scroll flex min-h-0 flex-1 flex-col items-center gap-1 overflow-y-auto overscroll-y-contain px-2 pt-1 pb-3"
       >
@@ -135,26 +147,37 @@ export function SidebarNav({
           const active = items.some((item) =>
             isNavigationPathActive(item.to, pathname, item.end),
           )
+          const groupCount = groupNotificationCount(
+            items.map((item) => item.to),
+            counts.byPath,
+          )
           return (
             <Tooltip key={group}>
               <TooltipTrigger asChild>
                 <button
                   type="button"
-                  aria-label={group}
+                  aria-label={pendingAriaLabel(group, groupCount) ?? group}
                   aria-current={active ? "true" : undefined}
                   onClick={() => {
                     setOpenGroups(new Set([group]))
                     onExpand?.()
                   }}
                   className={cn(
-                    "flex size-10 shrink-0 items-center justify-center rounded-xl text-white/80 hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/80",
+                    "relative flex size-10 shrink-0 items-center justify-center rounded-xl text-white/80 hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/80",
                     active && "bg-white/15 text-white shadow-[inset_3px_0_0_var(--sidebar-accent-bar)]",
                   )}
                 >
                   <Icon className="size-[18px]" aria-hidden="true" />
+                  <CountBadge
+                    count={groupCount}
+                    tone="onDark"
+                    className="absolute -top-0.5 -right-0.5"
+                  />
                 </button>
               </TooltipTrigger>
-              <TooltipContent side="right">{group}</TooltipContent>
+              <TooltipContent side="right">
+                {pendingAriaLabel(group, groupCount) ?? group}
+              </TooltipContent>
             </Tooltip>
           )
         })}
@@ -178,11 +201,16 @@ export function SidebarNav({
     )
     // Typing a search should reveal matches without changing which sections the user left open.
     const open = needle.length > 0 || openGroups.has(group)
-    return [{ group, items, containsActive, open }]
+    const groupCount = groupNotificationCount(
+      items.map((item) => item.to),
+      counts.byPath,
+    )
+    return [{ group, items, containsActive, open, groupCount }]
   })
 
   return (
     <nav
+      ref={navRef}
       aria-label="Primary"
       className="sidebar-scroll min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-3 pt-1 pb-4"
     >
@@ -190,16 +218,19 @@ export function SidebarNav({
         <p className="px-3 py-8 text-center text-sm text-white/60">No menu matches</p>
       ) : (
         <div className="flex flex-col gap-1">
-          {sections.map(({ group, items, containsActive, open }) => (
+          {sections.map(({ group, items, containsActive, open, groupCount }) => (
             <section key={group}>
               <button
                 type="button"
                 aria-expanded={open}
+                aria-label={pendingAriaLabel(group, groupCount)}
                 onClick={() => toggleGroup(group)}
                 className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-[11px] font-semibold tracking-[0.14em] text-white/60 uppercase hover:text-white/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/80"
               >
                 <span>{group}</span>
                 <span className="flex items-center gap-1.5 text-white/55">
+                  {/* Closed sections still show the summed pending count. */}
+                  {!open ? <CountBadge count={groupCount} tone="sidebar" /> : null}
                   {containsActive && !open ? (
                     <span className="size-1.5 rounded-full bg-[var(--sidebar-accent-bar)]" aria-hidden="true" />
                   ) : null}
@@ -223,6 +254,7 @@ export function SidebarNav({
                     {items.map((item) => {
                       const Icon = item.icon
                       const active = isNavigationPathActive(item.to, pathname, item.end)
+                      const count = counts.byPath[item.to] ?? 0
                       return (
                         <div key={item.to} className="contents">
                           <NavLink
@@ -236,6 +268,7 @@ export function SidebarNav({
                             onPointerDown={() => preloadNavRoute(item.to)}
                             onClick={onNavigate}
                             title={item.label}
+                            aria-label={pendingAriaLabel(item.label, count)}
                             aria-current={active ? "page" : undefined}
                             className={cn(
                               "relative flex items-center gap-3 rounded-xl px-3 py-2 text-[13.5px] font-medium text-white/90 hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/80",
@@ -244,7 +277,8 @@ export function SidebarNav({
                             )}
                           >
                             <Icon className="size-[18px] shrink-0" aria-hidden="true" />
-                            <span className="truncate">{item.label}</span>
+                            <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                            <CountBadge count={count} tone="sidebar" />
                           </NavLink>
                         </div>
                       )

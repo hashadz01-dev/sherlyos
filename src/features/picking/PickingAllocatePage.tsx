@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/shared/PageHeader"
 import { StatusBadge } from "@/components/shared/StatusBadge"
 import { Button } from "@/components/ui/button"
 import { useDocumentTitle } from "@/hooks/use-document-title"
+import { formatCasesAndPieces } from "@/lib/masters/pack-quantity"
 import { useAccess } from "@/lib/access/use-access"
 import {
   pickingKeys,
@@ -105,8 +106,10 @@ export function PickingAllocatePage() {
                   {line.sku} · {line.product_name}
                 </h2>
                 <StatusBadge tone={line.eligible ? "success" : "danger"}>
-                  Ordered {line.requested_cases} · Eligible {line.allocated_cases} · Shortfall{" "}
-                  {line.shortfall_cases}
+                  Ordered{" "}
+                  {formatCasesAndPieces(line.requested_cases)} · Eligible{" "}
+                  {formatCasesAndPieces(line.allocated_cases)} · Shortfall{" "}
+                  {formatCasesAndPieces(line.shortfall_cases)}
                 </StatusBadge>
               </div>
               {line.blockers.length > 0 ? (
@@ -140,8 +143,12 @@ export function PickingAllocatePage() {
                         </td>
                         <td className="py-2">{slice.manufacturer_lot_code ?? slice.lot_id.slice(0, 8)}</td>
                         <td className="py-2">{slice.expiry_date ?? "—"}</td>
-                        <td className="py-2">{slice.available_cases}</td>
-                        <td className="py-2">{slice.reserved_cases}</td>
+                        <td className="py-2">
+                          {formatCasesAndPieces(slice.available_cases)}
+                        </td>
+                        <td className="py-2">
+                          {formatCasesAndPieces(slice.reserved_cases)}
+                        </td>
                       </tr>
                     ))}
                   </tbody>

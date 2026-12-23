@@ -409,7 +409,7 @@ try {
   ok("inbound damaged goods can submit without stock mutation")
 
   try {
-    await rpc(godown, "verify_damage_report", {
+    await rpc(accounts, "verify_damage_report", {
       target_report: submitted.id,
       expected_version: submitted.version,
     })

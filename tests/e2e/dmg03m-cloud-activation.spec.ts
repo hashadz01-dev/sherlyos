@@ -149,7 +149,7 @@ test("store keeper submits lot-aware TEST storage damage", async ({ page }) => {
   await lotSelect.selectOption(lotValue)
 
   await page.getByLabel("Quantity (cases)").fill("1")
-  await page.getByLabel("Damage reason").fill("TEST packaging damage DMG-03M")
+  await expect(page.getByLabel("Damage reason")).toHaveCount(0)
 
   await page.getByRole("button", { name: "Save draft" }).click()
   await expect(page.getByRole("heading", { name: /Edit DMG-/ })).toBeVisible({
@@ -171,7 +171,7 @@ test("store keeper submits lot-aware TEST storage damage", async ({ page }) => {
     mimeType: "image/png",
     buffer: png,
   })
-  await expect(page.getByAltText("Finalized damage evidence")).toBeVisible({
+  await expect(page.getByAltText("Evidence photo")).toBeVisible({
     timeout: 45_000,
   })
 

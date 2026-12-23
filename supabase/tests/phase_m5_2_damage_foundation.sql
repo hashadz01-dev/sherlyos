@@ -623,6 +623,15 @@ select pg_temp.as_user('godown');
 do $$
 begin
   perform public.verify_damage_report(current_setting('sherlyos.dmg01')::uuid, 2);
+  raise exception 'godown must not verify receiving damage';
+exception
+  when insufficient_privilege then null;
+end $$;
+
+select pg_temp.as_user('accounts');
+do $$
+begin
+  perform public.verify_damage_report(current_setting('sherlyos.dmg01')::uuid, 2);
   raise exception 'verify without evidence must fail';
 exception
   when sqlstate '23514' then
@@ -947,7 +956,8 @@ exception
   when insufficient_privilege then null;
 end $$;
 
--- Duplicate open transit source.
+-- A second transit report may cover remaining reserved cases. Claiming more
+-- than the dispatch still has left must fail.
 select pg_temp.as_user('godown');
 do $$
 begin
@@ -955,13 +965,16 @@ begin
     'transit', current_setting('sherlyos.branch')::uuid,
     jsonb_build_array(jsonb_build_object(
       'product_id', current_setting('sherlyos.product')::uuid,
-      'quantity_cases', 1, 'damage_reason', 'road'
+      'quantity_cases', 3, 'damage_reason', 'road'
     )),
     'm52-dup-tr', null, null, null, current_setting('sherlyos.dispatch_live')::uuid
   );
-  raise exception 'duplicate transit source must fail';
+  raise exception 'transit quantity above remaining reserved cases must fail';
 exception
-  when unique_violation then null;
+  when check_violation then
+    if sqlerrm not like '%remaining cases on this dispatch%' then
+      raise;
+    end if;
 end $$;
 
 -- Stale version on the remaining inbound draft.
@@ -1202,12 +1215,12 @@ exception
 end $$;
 
 -- Return / reject / cancel paths and concurrent-verify setup row.
-select pg_temp.as_user('godown');
+select pg_temp.as_user('accounts');
 set local role authenticated;
 select public.return_damage_report(current_setting('sherlyos.dmg02')::uuid, 2, 'need more photos');
 select pg_temp.as_user('keeper');
 select public.submit_damage_report(current_setting('sherlyos.dmg02')::uuid, 3, 'm52-sub-02b');
-select pg_temp.as_user('godown');
+select pg_temp.as_user('accounts');
 select public.reject_damage_report(current_setting('sherlyos.dmg02')::uuid, 4, 'not damage');
 select public.cancel_damage_report(current_setting('sherlyos.dmg03')::uuid, 1, 'raised in error');
 

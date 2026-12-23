@@ -61,6 +61,7 @@ describe("transit source pagination", () => {
     const user = userEvent.setup()
     renderTransitPicker()
 
+    expect(await screen.findByRole("table", { name: "Sources" })).toBeInTheDocument()
     expect(await screen.findByText("DS-01")).toBeInTheDocument()
     expect(screen.getByText("DS-10")).toBeInTheDocument()
     expect(screen.queryByText("DS-11")).not.toBeInTheDocument()
@@ -84,5 +85,78 @@ describe("transit source pagination", () => {
     expect(await screen.findByText("DS-11")).toBeInTheDocument()
     expect(screen.queryByText("DS-01")).not.toBeInTheDocument()
     expect(screen.getByText("11 transits. Page 2 of 2. 10 per page.")).toBeInTheDocument()
+  })
+})
+
+/** Eleven posted receipts so the unloading table pages at ten. */
+function receiptRows(page: number) {
+  const all = Array.from({ length: 11 }, (_, index) => ({
+    id: `r${index + 1}`,
+    kind: "receipt" as const,
+    label: `RC-${String(index + 1).padStart(2, "0")}`,
+    godown_id: "g1",
+    receipt_id: `r${index + 1}`,
+    supplier_name: "AVT",
+    received_date: "2026-12-11",
+    status: "posted",
+    lines: [],
+  }))
+  const start = (page - 1) * 10
+  return all.slice(start, start + 10)
+}
+
+describe("unloading source table pagination", () => {
+  beforeEach(() => {
+    listSources.mockReset()
+    listSources.mockImplementation(async (input) => {
+      const page = input.page ?? 1
+      return {
+        total: 11,
+        page,
+        page_size: 10,
+        items: receiptRows(page),
+        catalogs: {},
+      }
+    })
+  })
+
+  it("shows ten receipt rows and moves the leftover receipt to the next page", async () => {
+    const user = userEvent.setup()
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    render(
+      <QueryClientProvider client={client}>
+        <DamageSourcePicker
+          scenario="unloading"
+          godownId="g1"
+          selectedId=""
+          onSelect={() => undefined}
+        />
+      </QueryClientProvider>,
+    )
+
+    expect(await screen.findByRole("table", { name: "Sources" })).toBeInTheDocument()
+    expect(screen.getByText("RC-01")).toBeInTheDocument()
+    expect(screen.getByText("RC-10")).toBeInTheDocument()
+    expect(screen.queryByText("RC-11")).not.toBeInTheDocument()
+    expect(
+      screen.getByText("11 sources. Page 1 of 2. 10 per page."),
+    ).toBeInTheDocument()
+    expect(listSources).toHaveBeenCalledWith(
+      expect.objectContaining({
+        scenario: "unloading",
+        page: 1,
+        pageSize: 10,
+      }),
+    )
+
+    await user.click(screen.getByRole("button", { name: "Next" }))
+
+    expect(await screen.findByText("RC-11")).toBeInTheDocument()
+    expect(screen.queryByText("RC-01")).not.toBeInTheDocument()
+    expect(
+      screen.getByText("11 sources. Page 2 of 2. 10 per page."),
+    ).toBeInTheDocument()
   })
 })

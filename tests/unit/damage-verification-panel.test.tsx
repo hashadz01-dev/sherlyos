@@ -1,13 +1,16 @@
 import { render, screen } from "@testing-library/react"
-import { describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 import { DamageVerificationPanel } from "@/features/damage/components/DamageVerificationPanel"
 import type { DamageReportDetail } from "@/lib/damage/api"
 
+const accessState = {
+  canVerify: false,
+  canVerifyInbound: true,
+  canMonitor: false,
+}
+
 vi.mock("@/features/damage/hooks/use-damage-access", () => ({
-  useDamageAccess: () => ({
-    canVerify: true,
-    canMonitor: false,
-  }),
+  useDamageAccess: () => accessState,
 }))
 
 vi.mock("@/hooks/use-auth", () => ({
@@ -67,6 +70,12 @@ function report(partial: Partial<DamageReportDetail>): DamageReportDetail {
 }
 
 describe("DamageVerificationPanel", () => {
+  beforeEach(() => {
+    accessState.canVerify = false
+    accessState.canVerifyInbound = true
+    accessState.canMonitor = false
+  })
+
   it("shows decision actions only while the report is submitted", () => {
     render(
       <DamageVerificationPanel report={report({ status: "submitted" })} onChanged={() => undefined} />,
@@ -101,8 +110,8 @@ describe("DamageVerificationPanel", () => {
     ).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Reject" })).not.toBeInTheDocument()
     expect(
-      screen.getByText(/Verification is complete/i),
-    ).toBeInTheDocument()
+      screen.queryByText(/Verification is complete/i),
+    ).not.toBeInTheDocument()
   })
 
   it("falls back to the verified event for report-keeping names", () => {
@@ -148,5 +157,23 @@ describe("DamageVerificationPanel", () => {
     expect(
       screen.getByText(/This report was rejected/i),
     ).toBeInTheDocument()
+  })
+
+  it("hides verify actions from a Store Keeper on warehouse damage", () => {
+    accessState.canVerify = true
+    accessState.canVerifyInbound = false
+    render(
+      <DamageVerificationPanel
+        report={report({ scenario: "storage", status: "submitted" })}
+        onChanged={() => undefined}
+      />,
+    )
+    expect(screen.getByText("Accounts verification")).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        /Accounts verifies submitted damage. Recorders and Store Keepers cannot verify it./i,
+      ),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Verify" })).not.toBeInTheDocument()
   })
 })

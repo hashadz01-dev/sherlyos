@@ -12,8 +12,8 @@ import {
 } from "@/lib/validations/masters"
 
 describe("master data navigation", () => {
-  it("keeps users and role last and gates each master screen", () => {
-    expect(navigationItems.at(-1)?.to).toBe("/users-roles")
+  it("keeps settings last and gates each master screen", () => {
+    expect(navigationItems.at(-1)?.to).toBe("/settings")
     expect(
       navigationItems.find((item) => item.to === "/masters/products")?.permission,
     ).toBe("products.read")

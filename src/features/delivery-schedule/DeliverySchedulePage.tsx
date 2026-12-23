@@ -10,6 +10,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ChevronLeft, ChevronRight } from "lucide-react"
 import { cn } from "cn"
 import { AppModal } from "@/components/shared/AppModal"
+import { CountBadge } from "@/components/shared/CountBadge"
 import { EmptyState } from "@/components/shared/EmptyState"
 import { LoadingBlock } from "@/components/shared/LoadingState"
 import { PageHeader } from "@/components/shared/PageHeader"
@@ -99,6 +100,8 @@ import { sumLoadWeights, type LoadWeightSummary } from "@/lib/products/weight"
 import { loadRows, loadRowsIfPresent } from "@/lib/masters/api"
 import { ROUTE_LIST_ORDER } from "@/lib/masters/route-lists"
 import type { SalesRouteRow, ShopRouteMembership } from "@/lib/masters/shop-routes"
+import { pendingAriaLabel } from "@/lib/notifications/nav-counts"
+import { useNavNotificationCounts } from "@/lib/notifications/use-nav-notification-counts"
 import { notify } from "@/lib/utilities/notify"
 
 type Tab = "plan" | "pool" | "godown" | "routes"
@@ -140,6 +143,13 @@ export function DeliverySchedulePage() {
   const [tab, setTab] = useState<Tab>(tabs[0])
   const activeTab = tabs.includes(tab) ? tab : tabs[0]
   const godownInbox = !showPlanning && canReceive
+  const counts = useNavNotificationCounts()
+  const tabCount: Record<Tab, number> = {
+    plan: counts.deliveryPlan.plan,
+    pool: counts.deliveryPlan.pool,
+    godown: counts.deliveryPlan.godown,
+    routes: 0,
+  }
 
   const [selectedDate, setSelectedDate] = useState(() => earliestDeliveryDay())
   const [resolveWaiting, setResolveWaiting] = useState(false)
@@ -770,15 +780,20 @@ export function DeliverySchedulePage() {
               type="button"
               role="tab"
               aria-selected={activeTab === name}
+              aria-label={pendingAriaLabel(TAB_LABEL[name], tabCount[name])}
               onClick={() => setTab(name)}
               className={cn(
-                "rounded-full px-4 py-1.5 text-sm font-medium ring-1 ring-border transition",
+                "inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium ring-1 ring-border transition",
                 activeTab === name
                   ? "bg-foreground text-background"
                   : "bg-card text-muted-foreground hover:text-foreground",
               )}
             >
               {TAB_LABEL[name]}
+              <CountBadge
+                count={tabCount[name]}
+                tone={activeTab === name ? "onDark" : "tab"}
+              />
             </button>
           ))}
         </div>

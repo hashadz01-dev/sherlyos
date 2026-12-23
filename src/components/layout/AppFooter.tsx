@@ -23,6 +23,9 @@ export function AppFooter() {
         <Link to="/settings" className="font-medium text-foreground hover:underline">
           Settings
         </Link>
+        <Link to="/guide" className="font-medium text-foreground hover:underline">
+          Help manual
+        </Link>
         <Link to="/terms" className="font-medium text-foreground hover:underline">
           Terms
         </Link>

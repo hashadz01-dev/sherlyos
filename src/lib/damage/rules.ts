@@ -76,6 +76,7 @@ export const damageNavPermissions = [
   "damage.record",
   "damage.shop_return.record",
   "damage.verify",
+  "damage.inbound.verify",
   "operations.monitor",
   "deliveries.execute",
 ] as const
@@ -199,11 +200,31 @@ export function canTransferVerifiedDamage(input: {
   )
 }
 
-/** GM verification queue and inspection. Monitor-only accounts may view. */
+/**
+ * Verification queue. Accounts decides every submitted report.
+ * Monitor-only accounts may view. Store Keeper damage.verify is custody, not verify.
+ */
 export const damageVerificationPermissions = [
-  "damage.verify",
+  "damage.inbound.verify",
   "operations.monitor",
 ] as const
+
+/** True for refill-supply and unloading reports that Accounts verifies. */
+export function scenarioIsInboundDamage(scenario: string) {
+  return (inboundDamageScenarios as readonly string[]).includes(scenario)
+}
+
+/**
+ * Decision permission for verify / return / reject.
+ * Every submitted damage report is Accounts. Store Keeper damage.verify does not decide.
+ */
+export function canDecideDamageScenario(
+  _scenario: string,
+  _canVerify: boolean,
+  canVerifyInbound: boolean,
+) {
+  return canVerifyInbound
+}
 
 /** Admin exceptional queue. GM uses report detail, not this route. */
 export const damageExceptionalQueuePermissions = [
@@ -254,7 +275,8 @@ export function collectVerificationBlockers(input: {
   if (!input.canVerify) {
     blockers.push({
       code: "permission",
-      message: "Godown verification requires damage.verify at this godown.",
+      message:
+        "Accounts verification requires damage.inbound.verify at this godown.",
     })
   }
   if (input.status !== "submitted") {
@@ -331,7 +353,7 @@ export function collectReturnBlockers(input: {
   if (!input.canVerify) {
     blockers.push({
       code: "permission",
-      message: "Returning a report requires damage.verify.",
+      message: "Returning a report requires Accounts verification.",
     })
   }
   if (input.status !== "submitted") {
@@ -365,6 +387,7 @@ export function canReturnDamageReport(
 /** Reject is submitted-only. Reporter cannot reject their own report. */
 export function collectRejectBlockers(input: {
   status: string
+  scenario?: string
   canVerify: boolean
   isReporter: boolean
   godownActive?: boolean | null
@@ -373,7 +396,7 @@ export function collectRejectBlockers(input: {
   if (!input.canVerify) {
     blockers.push({
       code: "permission",
-      message: "Rejecting a report requires damage.verify.",
+      message: "Rejecting a report requires Accounts verification.",
     })
   }
   if (input.status !== "submitted") {

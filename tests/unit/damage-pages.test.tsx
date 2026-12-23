@@ -57,6 +57,8 @@ vi.mock("@/features/damage/hooks/use-damage-access", () => ({
     canRead: true,
     canRecord: true,
     canVerify: true,
+    canVerifyInbound: false,
+    isInboundVerifierOnly: false,
     canDisposition: true,
     canDispose: false,
     canMonitor: false,
@@ -255,9 +257,75 @@ describe("damage pages", () => {
       expect(screen.getByText("DMG-1001")).toBeInTheDocument()
     })
     expect(screen.getByText("SKU-1 · Carton A")).toBeInTheDocument()
+    expect((await screen.findAllByText("2 cases and 0 pieces")).length).toBeGreaterThan(0)
     expect(screen.getByText("Stock isolation")).toBeInTheDocument()
     expect(
       screen.getByText("No finalized evidence is available for this report."),
     ).toBeInTheDocument()
+  })
+
+  it("shows the posted receipt number instead of the receipt uuid", async () => {
+    getDamageReport.mockResolvedValue({
+      id: "r2",
+      report_number: "DMG-20261223-000026",
+      scenario: "unloading",
+      godown_id: "g1",
+      godown_name: "Godown 1",
+      status: "submitted",
+      version: 1,
+      reporter_name: "Keeper",
+      created_at: "2026-12-23T06:40:00Z",
+      updated_at: "2026-12-23T06:48:00Z",
+      receipt_id: "447c0934-1ece-45ae-988e-9743609a3a4c",
+      receipt_number: "RC-20261110-000068",
+      picking_request_id: null,
+      dispatch_id: null,
+      order_id: null,
+      shop_id: null,
+      notes: "This product has been damaged in the time of transition",
+      physical_custody_confirmed: false,
+      lines: [
+        {
+          id: "l2",
+          product_id: "p1",
+          product_sku: "AVT-COFFEE-200G",
+          product_name: "AVT Coffee Powder 200g",
+          crate_id: "c1",
+          crate_code: "B-02",
+          lot_id: null,
+          quantity_cases: 2,
+          damage_reason: "Unloading damage",
+          notes: null,
+          receipt_line_id: "5e3d53f8-38aa-4fd9-b691-45abbe0e014d",
+        },
+      ],
+      holds: [],
+      exceptional_requests: [],
+      events: [],
+      evidence: [],
+    })
+
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={["/damage/r2"]}>
+          <Routes>
+            <Route
+              path="/damage/:reportId"
+              element={<DamageReportDetailPage />}
+            />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    expect(await screen.findAllByText("RC-20261110-000068")).toHaveLength(2)
+    expect(
+      screen.queryByText("447c0934-1ece-45ae-988e-9743609a3a4c"),
+    ).not.toBeInTheDocument()
+    expect(screen.queryByText("5e3d53f8")).not.toBeInTheDocument()
+    expect(screen.queryByText("Receipt line")).not.toBeInTheDocument()
   })
 })

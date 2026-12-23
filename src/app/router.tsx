@@ -41,6 +41,7 @@ import {
   EditEmployeePage,
   NewEmployeePage,
   ExceptionsReportPage,
+  HelpManualPage,
   HistoryPage,
   InventoryPage,
   InventoryReportPage,
@@ -1252,6 +1253,8 @@ export const appRouteObjects: RouteObject[] = [
             ),
           },
           { path: "settings", element: <SettingsPage /> },
+          { path: "guide", element: <HelpManualPage /> },
+          { path: "guide/:topicId", element: <HelpManualPage /> },
           {
             path: "statutory",
             element: (

@@ -44,6 +44,15 @@ vi.mock("@/lib/access/use-access", () => ({
   useAccess: () => ({ loading: false, can: (permission: string) => granted.has(permission) }),
 }))
 
+vi.mock("@/lib/notifications/use-nav-notification-counts", () => ({
+  useNavNotificationCounts: () => ({
+    byPath: {},
+    leave: { approvals: 0, apply: 0 },
+    deliveryPlan: { plan: 0, pool: 0, godown: 0 },
+    emailPo: 0,
+  }),
+}))
+
 vi.mock("@/hooks/use-document-title", () => ({ useDocumentTitle: () => undefined }))
 vi.mock("@/lib/utilities/notify", () => ({
   notify: { success: vi.fn(), error: vi.fn(), info: vi.fn() },

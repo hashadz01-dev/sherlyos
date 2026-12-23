@@ -155,7 +155,7 @@ test("store keeper submits storage damage and stock is isolated", async ({ page 
   await lotSelect.selectOption(lotValue)
 
   await page.getByLabel("Quantity (cases)").fill("1")
-  await page.getByLabel("Damage reason").fill("Packaging Damage")
+  await expect(page.getByLabel("Damage reason")).toHaveCount(0)
 
   await page.getByRole("button", { name: "Save draft" }).click()
   await expect(page.getByRole("heading", { name: /Edit DMG-/ })).toBeVisible({
@@ -171,7 +171,7 @@ test("store keeper submits storage damage and stock is isolated", async ({ page 
     buffer: png,
   })
   // Browser-only evidence finalize — no SQL stamp permitted for PASS.
-  await expect(page.getByAltText("Finalized damage evidence")).toBeVisible({
+  await expect(page.getByAltText("Evidence photo")).toBeVisible({
     timeout: 30_000,
   })
   const submitBtn = page.getByRole("button", { name: "Review and submit" })
@@ -273,7 +273,7 @@ test("store keeper cannot verify own report", async ({ page }) => {
   await expect(page.getByRole("button", { name: /^Verify$/i })).toHaveCount(0)
 })
 
-test("store keeper verifies without changing holds or physical stock", async ({ page }) => {
+test("accounts verifies without changing holds or physical stock", async ({ page }) => {
   test.setTimeout(90_000)
   if (!state.reportId) {
     // Allow focused re-runs against the latest submitted disposable report.
@@ -291,12 +291,12 @@ test("store keeper verifies without changing holds or physical stock", async ({ 
   }
   expect(state.reportId).toBeTruthy()
 
-  await signIn(page, M82C_USERS.godownManager)
+  await signIn(page, M82C_USERS.accounts)
   await page.goto(`/damage/${state.reportId}`)
   await expect(
     page.getByRole("heading", { name: state.reportNumber }),
   ).toBeVisible({ timeout: 20_000 })
-  await expect(page.getByText(/eligible for Store Keeper verification/i)).toBeVisible()
+  await expect(page.getByText(/eligible for Accounts verification/i)).toBeVisible()
   const verifyOpen = page.getByRole("button", { name: "Verify", exact: true })
   await expect(verifyOpen).toBeEnabled()
   await verifyOpen.click()

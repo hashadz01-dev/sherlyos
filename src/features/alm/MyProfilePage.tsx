@@ -17,7 +17,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { Input } from "@/components/ui/input"
 import {
   Table,
   TableBody,
@@ -26,15 +25,14 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { ProfileEditDialog } from "@/features/alm/ProfileEditDialog"
 import { ProfilePhotoCropDialog } from "@/features/alm/ProfilePhotoCropDialog"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import {
   getMyProfile,
   myProfileKeys,
   sidebarProfileKeys,
-  updateMyProfile,
   type MyProfilePunchDay,
-  type SidebarProfileEmployee,
 } from "@/lib/alm/sidebar-profile"
 import { attendanceRuleKeys, getAttendanceRules } from "@/lib/attendance/mercy-api"
 import {
@@ -78,49 +76,6 @@ import { formatLeaveBalance } from "@/lib/leave/rules"
 import { notify } from "@/lib/utilities/notify"
 import { cn } from "cn"
 
-const selectClass =
-  "h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-slate-300"
-
-type ProfileEditForm = {
-  full_name: string
-  phone: string
-  email: string
-  date_of_birth: string
-  gender: string
-  emergency_contact_name: string
-  emergency_contact_phone: string
-  address: string
-}
-
-function emptyEditForm(): ProfileEditForm {
-  return {
-    full_name: "",
-    phone: "",
-    email: "",
-    date_of_birth: "",
-    gender: "",
-    emergency_contact_name: "",
-    emergency_contact_phone: "",
-    address: "",
-  }
-}
-
-function formFromEmployee(
-  employee: SidebarProfileEmployee,
-  loginEmail: string | null | undefined,
-): ProfileEditForm {
-  return {
-    full_name: employee.full_name ?? "",
-    phone: employee.phone ?? "",
-    email: employee.email ?? loginEmail ?? "",
-    date_of_birth: employee.date_of_birth ?? "",
-    gender: employee.gender ?? "",
-    emergency_contact_name: employee.emergency_contact_name ?? "",
-    emergency_contact_phone: employee.emergency_contact_phone ?? "",
-    address: employee.address ?? "",
-  }
-}
-
 function genderLabel(raw: string | null | undefined): string | null {
   if (!raw) return null
   if (raw === "female") return "Female"
@@ -160,23 +115,6 @@ function Field({ label, value }: { label: string; value: ReactNode }) {
 
 function FieldGrid({ children }: { children: ReactNode }) {
   return <dl className="grid grid-cols-1 gap-x-10 gap-y-5 sm:grid-cols-2">{children}</dl>
-}
-
-function EditField({
-  label,
-  children,
-  className = "",
-}: {
-  label: string
-  children: ReactNode
-  className?: string
-}) {
-  return (
-    <label className={`grid min-w-0 gap-1.5 ${className}`}>
-      <span className="text-xs font-medium leading-4 text-slate-500">{label}</span>
-      {children}
-    </label>
-  )
 }
 
 function StatCell({ label, value }: { label: string; value: ReactNode }) {
@@ -255,8 +193,7 @@ export function MyProfilePage() {
   const [year, setYear] = useState(todayParts.year)
   const [month, setMonth] = useState(todayParts.month)
   const [selectedDate, setSelectedDate] = useState(todayKey)
-  const [editing, setEditing] = useState(false)
-  const [form, setForm] = useState<ProfileEditForm>(emptyEditForm)
+  const [editOpen, setEditOpen] = useState(false)
   const photoInputRef = useRef<HTMLInputElement>(null)
   const [pendingPhoto, setPendingPhoto] = useState<File | null>(null)
 
@@ -398,44 +335,6 @@ export function MyProfilePage() {
     setYear(next.year)
     setMonth(next.month)
   }
-
-  function patchForm<K extends keyof ProfileEditForm>(key: K, value: ProfileEditForm[K]) {
-    setForm((current) => ({ ...current, [key]: value }))
-  }
-
-  function startEdit() {
-    if (!employee) return
-    setForm(formFromEmployee(employee, data?.login?.email))
-    setEditing(true)
-  }
-
-  function cancelEdit() {
-    setEditing(false)
-    setForm(emptyEditForm())
-  }
-
-  const saveProfile = useMutation({
-    mutationFn: () =>
-      updateMyProfile({
-        full_name: form.full_name.trim(),
-        phone: form.phone.trim() || null,
-        email: form.email.trim() || null,
-        date_of_birth: form.date_of_birth || null,
-        gender: form.gender || null,
-        emergency_contact_name: form.emergency_contact_name.trim() || null,
-        emergency_contact_phone: form.emergency_contact_phone.trim() || null,
-        address: form.address.trim() || null,
-      }),
-    onSuccess: async () => {
-      notify.success("Profile updated")
-      setEditing(false)
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: myProfileKeys.all }),
-        queryClient.invalidateQueries({ queryKey: sidebarProfileKeys.all }),
-      ])
-    },
-    onError: (error: Error) => notify.error(error.message),
-  })
 
   const savePhoto = useMutation({
     mutationFn: (file: File) => {
@@ -588,18 +487,9 @@ export function MyProfilePage() {
 
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div className="min-w-0 space-y-2">
-              {editing ? (
-                <Input
-                  aria-label="Full name"
-                  value={form.full_name}
-                  onChange={(event) => patchForm("full_name", event.target.value)}
-                  className="h-10 max-w-md text-lg font-semibold"
-                />
-              ) : (
-                <h1 className="text-2xl font-semibold leading-tight tracking-tight text-slate-900">
-                  {displayName}
-                </h1>
-              )}
+              <h1 className="text-2xl font-semibold leading-tight tracking-tight text-slate-900">
+                {displayName}
+              </h1>
               <p className="text-sm leading-6 text-slate-600">
                 {employee ? (
                   <>
@@ -649,26 +539,10 @@ export function MyProfilePage() {
             </div>
             {employee ? (
               <div className="flex shrink-0 flex-wrap items-center gap-2">
-                {editing ? (
-                  <>
-                    <Button type="button" variant="outline" size="sm" onClick={cancelEdit}>
-                      Cancel
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      disabled={saveProfile.isPending}
-                      onClick={() => saveProfile.mutate()}
-                    >
-                      {saveProfile.isPending ? "Saving…" : "Save"}
-                    </Button>
-                  </>
-                ) : (
-                  <Button type="button" variant="outline" size="sm" onClick={startEdit}>
-                    <Pencil className="size-3.5" />
-                    Edit profile
-                  </Button>
-                )}
+                <Button type="button" variant="outline" size="sm" onClick={() => setEditOpen(true)}>
+                  <Pencil className="size-3.5" />
+                  Edit profile
+                </Button>
               </div>
             ) : null}
           </div>
@@ -808,93 +682,27 @@ export function MyProfilePage() {
               title="Profile"
               subtitle="Contact, personal and work details"
             >
-              {editing ? (
-                <div className="grid grid-cols-1 gap-x-10 gap-y-5 sm:grid-cols-2">
-                  <EditField label="Phone">
-                    <Input
-                      value={form.phone}
-                      onChange={(event) => patchForm("phone", event.target.value)}
-                    />
-                  </EditField>
-                  <EditField label="Email">
-                    <Input
-                      type="email"
-                      value={form.email}
-                      onChange={(event) => patchForm("email", event.target.value)}
-                    />
-                  </EditField>
-                  <Field label="Designation" value={employee.designation} />
-                  <Field label="Department" value={department} />
-                  <Field label="Employment type" value={employmentTypeLabel} />
-                  <Field label="Joined" value={formatDateLabel(employee.date_of_joining)} />
-                  <EditField label="Date of birth">
-                    <Input
-                      type="date"
-                      value={form.date_of_birth}
-                      onChange={(event) => patchForm("date_of_birth", event.target.value)}
-                    />
-                  </EditField>
-                  <EditField label="Gender">
-                    <select
-                      className={selectClass}
-                      value={form.gender}
-                      onChange={(event) => patchForm("gender", event.target.value)}
-                    >
-                      <option value="">Not set</option>
-                      <option value="female">Female</option>
-                      <option value="male">Male</option>
-                      <option value="other">Other</option>
-                      <option value="undisclosed">Prefer not to say</option>
-                    </select>
-                  </EditField>
-                  <EditField label="Emergency contact">
-                    <Input
-                      value={form.emergency_contact_name}
-                      onChange={(event) => patchForm("emergency_contact_name", event.target.value)}
-                    />
-                  </EditField>
-                  <EditField label="Emergency phone">
-                    <Input
-                      value={form.emergency_contact_phone}
-                      onChange={(event) => patchForm("emergency_contact_phone", event.target.value)}
-                    />
-                  </EditField>
-                  <Field label="Shift" value={shiftHours} />
-                  <Field label="Casual leave balance" value={formatLeaveBalance(leave?.entitled, leave?.used)} />
-                  <Field label="Leave approver" value={leaveApprover.data?.name} />
-                  <Field label="Non-phone user" value={employee.is_non_phone_user ? "Yes" : "No"} />
-                  <EditField label="Address" className="sm:col-span-2">
-                    <textarea
-                      aria-label="Address"
-                      className="min-h-24 w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-slate-300"
-                      value={form.address}
-                      onChange={(event) => patchForm("address", event.target.value)}
-                    />
-                  </EditField>
-                </div>
-              ) : (
-                <FieldGrid>
-                  <Field label="Phone" value={employee.phone} />
-                  <Field label="Email" value={employee.email ?? data?.login?.email} />
-                  <Field label="Designation" value={employee.designation} />
-                  <Field label="Department" value={department} />
-                  <Field label="Employment type" value={employmentTypeLabel} />
-                  <Field label="Joined" value={formatDateLabel(employee.date_of_joining)} />
-                  <Field label="Date of birth" value={formatDateLabel(employee.date_of_birth)} />
-                  <Field label="Gender" value={genderLabel(employee.gender)} />
-                  <Field
-                    label="Emergency contact"
-                    value={[employee.emergency_contact_name, employee.emergency_contact_phone]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  />
-                  <Field label="Shift" value={shiftHours} />
-                  <Field label="Casual leave balance" value={formatLeaveBalance(leave?.entitled, leave?.used)} />
-                  <Field label="Leave approver" value={leaveApprover.data?.name} />
-                  <Field label="Non-phone user" value={employee.is_non_phone_user ? "Yes" : "No"} />
-                  <Field label="Address" value={employee.address} />
-                </FieldGrid>
-              )}
+              <FieldGrid>
+                <Field label="Phone" value={employee.phone} />
+                <Field label="Email" value={employee.email ?? data?.login?.email} />
+                <Field label="Designation" value={employee.designation} />
+                <Field label="Department" value={department} />
+                <Field label="Employment type" value={employmentTypeLabel} />
+                <Field label="Joined" value={formatDateLabel(employee.date_of_joining)} />
+                <Field label="Date of birth" value={formatDateLabel(employee.date_of_birth)} />
+                <Field label="Gender" value={genderLabel(employee.gender)} />
+                <Field
+                  label="Emergency contact"
+                  value={[employee.emergency_contact_name, employee.emergency_contact_phone]
+                    .filter(Boolean)
+                    .join(" · ")}
+                />
+                <Field label="Shift" value={shiftHours} />
+                <Field label="Casual leave balance" value={formatLeaveBalance(leave?.entitled, leave?.used)} />
+                <Field label="Leave approver" value={leaveApprover.data?.name} />
+                <Field label="Non-phone user" value={employee.is_non_phone_user ? "Yes" : "No"} />
+                <Field label="Address" value={employee.address} />
+              </FieldGrid>
             </ProfileCard>
           </div>
 
@@ -926,7 +734,15 @@ export function MyProfilePage() {
                         <TableCell className="font-medium">{row.work_date}</TableCell>
                         <TableCell>{formatIstTime(row.first_punch_at)}</TableCell>
                         <TableCell>
-                          {row.punch_count > 1 ? formatIstTime(row.last_punch_at) : "—"}
+                          {formatIstTime(
+                            dayOutPunchAt({
+                              punchCount: row.punch_count,
+                              lastPunchAt: row.last_punch_at,
+                              workDate: row.work_date,
+                              shiftStart,
+                              shiftEnd,
+                            }),
+                          )}
                         </TableCell>
                         <TableCell>{row.punch_count}</TableCell>
                       </TableRow>
@@ -945,6 +761,13 @@ export function MyProfilePage() {
           </p>
         </>
       )}
+
+      <ProfileEditDialog
+        open={editOpen}
+        employee={employee}
+        loginEmail={data?.login?.email}
+        onOpenChange={setEditOpen}
+      />
 
       <ProfilePhotoCropDialog
         file={pendingPhoto}

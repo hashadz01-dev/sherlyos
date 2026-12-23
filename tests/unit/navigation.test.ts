@@ -16,6 +16,7 @@ const requiredPaths = [
   "/masters",
   "/reports",
   "/settings",
+  "/guide",
 ]
 
 describe("navigation", () => {
@@ -36,8 +37,8 @@ describe("navigation", () => {
     expect(
       navigationItems.find((item) => item.to === "/audit")?.permission,
     ).toBe("audit.read")
-    expect(navigationItems.at(-1)?.to).toBe("/users-roles")
-    expect(navigationItems.at(-1)?.label).toBe("Users & role")
+    expect(navigationItems.at(-1)?.to).toBe("/settings")
+    expect(navigationItems.at(-1)?.label).toBe("Settings")
   })
 
   it("matches the overview route only at the root", () => {
@@ -93,6 +94,12 @@ describe("navigation", () => {
     expect(navigationItems.find((item) => item.to === "/sales-commission")?.hideInSidebar).toBe(
       true,
     )
+  })
+
+  it("keeps Help manual routable and off the sidebar", () => {
+    expect(findNavigationItem("/guide")?.title).toBe("Help manual")
+    expect(findNavigationItem("/guide/receiving-record")?.to).toBe("/guide")
+    expect(navigationItems.find((item) => item.to === "/guide")?.hideInSidebar).toBe(true)
   })
 
   it("shows Reports only to Accounts and Admin", () => {

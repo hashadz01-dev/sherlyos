@@ -53,6 +53,7 @@ async function setup() {
     do $$
     declare
       admin_id uuid;
+      accounts_id uuid;
       keeper_id uuid;
       godown_id uuid;
       branch_id uuid;
@@ -85,18 +86,21 @@ async function setup() {
         ''
       from (values
         ('admin.${PREFIX}@example.com'),
+        ('accounts.${PREFIX}@example.com'),
         ('keeper.${PREFIX}@example.com'),
         ('godown.${PREFIX}@example.com')
       ) u(email)
       where not exists (select 1 from auth.users e where e.email = u.email);
 
       select id into admin_id from auth.users where email = 'admin.${PREFIX}@example.com';
+      select id into accounts_id from auth.users where email = 'accounts.${PREFIX}@example.com';
       select id into keeper_id from auth.users where email = 'keeper.${PREFIX}@example.com';
       select id into godown_id from auth.users where email = 'godown.${PREFIX}@example.com';
 
       insert into public.profiles (id, full_name, is_active)
       values
         (admin_id, 'M52C Admin', true),
+        (accounts_id, 'M52C Accounts', true),
         (keeper_id, 'M52C Keeper', true),
         (godown_id, 'M52C Godown', true)
       on conflict (id) do update set is_active = true;
@@ -111,6 +115,9 @@ async function setup() {
       end;
 
       insert into public.user_roles (user_id, role_id, assigned_by)
+      select accounts_id, roles.id, admin_id from public.roles where roles.code = 'accounts'
+      on conflict do nothing;
+      insert into public.user_roles (user_id, role_id, assigned_by)
       select keeper_id, roles.id, admin_id from public.roles where roles.code = 'store_keeper'
       on conflict do nothing;
       insert into public.user_roles (user_id, role_id, assigned_by)
@@ -124,6 +131,7 @@ async function setup() {
         true
       );
       branch_id := public.create_branch('${PREFIX}', 'M52C');
+      perform public.assign_user_branch(accounts_id, branch_id);
       perform public.assign_user_branch(keeper_id, branch_id);
       perform public.assign_user_branch(godown_id, branch_id);
       zone_id := public.create_zone(branch_id, 'z', 'Z', null);
@@ -201,9 +209,9 @@ async function setup() {
       where id = (created ->> 'id')::uuid;
     end $$;
   `)
-  ids.godown = lastLine(
+  ids.accounts = lastLine(
     await psql(
-      `select id from auth.users where email = 'godown.${PREFIX}@example.com'`,
+      `select id from auth.users where email = 'accounts.${PREFIX}@example.com'`,
     ),
   )
   ids.report = lastLine(
@@ -255,10 +263,10 @@ function verifySession(label) {
     child.stdin.end(`
       begin;
       set local role authenticated;
-      select set_config('request.jwt.claim.sub', '${ids.godown}', true);
+      select set_config('request.jwt.claim.sub', '${ids.accounts}', true);
       select set_config(
         'request.jwt.claims',
-        json_build_object('sub', '${ids.godown}'::uuid, 'role', 'authenticated')::text,
+        json_build_object('sub', '${ids.accounts}'::uuid, 'role', 'authenticated')::text,
         true
       );
       select pg_sleep(0.2);
@@ -270,7 +278,7 @@ function verifySession(label) {
 
 try {
   await setup()
-  if (!ids.godown || !ids.report)
+  if (!ids.accounts || !ids.report)
     throw new Error(`setup missing ids ${JSON.stringify(ids)}`)
 
   const [a, b] = await Promise.all([verifySession("a"), verifySession("b")])

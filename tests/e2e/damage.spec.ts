@@ -151,7 +151,7 @@ test.beforeAll(() => {
 
       insert into public.user_branch_assignments (user_id, branch_id, assigned_by)
       select x.uid, branch_id, admin_id
-      from (values (godown_id), (keeper_id), (driver_id), (admin_id)) as x(uid)
+      from (values (accounts_id), (godown_id), (keeper_id), (driver_id), (admin_id)) as x(uid)
       on conflict do nothing;
 
       insert into public.zones (branch_id, code, name, is_active)
@@ -381,9 +381,16 @@ test("assigned driver can see transit report but not general storage report", as
   await expect(page.getByRole("alert")).toBeVisible()
 })
 
-test("accounts is denied damage screens", async ({ page }) => {
+test("accounts can review receiving damage and cannot create reports", async ({
+  page,
+}) => {
   await login(page, "accounts.m54ae2e@example.com")
   await page.goto("/damage")
+  await expect(
+    page.getByRole("heading", { name: "Damage Management" }),
+  ).toBeVisible()
+  await expect(page.getByRole("link", { name: "New report" })).toHaveCount(0)
+  await page.goto("/damage/new")
   await expect(
     page.getByText(/You do not have access to this page/i),
   ).toBeVisible()

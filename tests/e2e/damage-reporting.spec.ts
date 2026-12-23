@@ -349,7 +349,7 @@ test("store keeper creates an authorized storage draft", async ({ page }) => {
   await page.getByLabel("Product").selectOption({ index: 1 })
   await page.getByLabel(/^Crate/).selectOption({ index: 1 })
   await page.getByLabel("Quantity (cases)").fill("1")
-  await page.getByLabel("Damage reason").fill("crushed corner")
+  await expect(page.getByLabel("Damage reason")).toHaveCount(0)
   await page.getByLabel("Report notes").fill(`${PREFIX} gm storage`)
   await page.getByRole("button", { name: "Save draft" }).click()
   await expect(page.getByRole("heading", { name: /Edit DMG-/ })).toBeVisible({
@@ -373,7 +373,7 @@ test("store keeper edits an authorized inbound draft", async ({ page }) => {
     .click()
   await page.getByRole("button", { name: "Add" }).click()
   await page.getByLabel("Quantity (cases)").fill("1")
-  await page.getByLabel("Damage reason").fill("wet carton")
+  await expect(page.getByLabel("Damage reason")).toHaveCount(0)
   await page.getByLabel("Report notes").fill(`${PREFIX} sk inbound`)
   await page.getByRole("button", { name: "Save draft" }).click()
   await expect(page.getByRole("heading", { name: /Edit DMG-/ })).toBeVisible({
@@ -404,7 +404,7 @@ test("assigned delivery person creates a transit draft and cannot create storage
     .getByRole("button", { name: new RegExp(fixture.dispatchNumber) })
     .click()
   await page.getByRole("button", { name: "Add" }).click()
-  await page.getByLabel("Damage reason").fill("transit crush")
+  await expect(page.getByLabel("Damage reason")).toHaveCount(0)
   await page.getByLabel("Report notes").fill(`${PREFIX} driver transit`)
   await page.getByRole("button", { name: "Save draft" }).click()
   await expect(page.getByRole("heading", { name: /Edit DMG-/ })).toBeVisible({
@@ -443,7 +443,7 @@ test("source picker stays on the authorized godown and invalid quantities are bl
     .click()
   await page.getByRole("button", { name: "Add" }).click()
   await page.getByLabel("Quantity (cases)").fill("0")
-  await page.getByLabel("Damage reason").fill("crushed")
+  await expect(page.getByLabel("Damage reason")).toHaveCount(0)
   await page.getByRole("button", { name: "Save draft" }).click()
   await expect(page.getByRole("alert")).toHaveText(
     /whole number of carton cases/i,
@@ -465,7 +465,7 @@ test("evidence upload finalizes through the trusted RPC and missing evidence blo
     .click()
   await page.getByRole("button", { name: "Add" }).click()
   await page.getByLabel("Quantity (cases)").fill("1")
-  await page.getByLabel("Damage reason").fill("torn wrap")
+  await expect(page.getByLabel("Damage reason")).toHaveCount(0)
   await page.getByLabel("Report notes").fill(`${PREFIX} evidence inbound`)
   await page.getByRole("button", { name: "Save draft" }).click()
   await expect(page.getByRole("heading", { name: /Edit DMG-/ })).toBeVisible({
@@ -479,7 +479,7 @@ test("evidence upload finalizes through the trusted RPC and missing evidence blo
     mimeType: "image/png",
     buffer: png,
   })
-  await expect(page.getByAltText("Finalized damage evidence")).toBeVisible({
+  await expect(page.getByAltText("Evidence photo")).toBeVisible({
     timeout: 20_000,
   })
   await expect(
@@ -536,13 +536,13 @@ test("double save does not create duplicate reports and drafts survive refresh",
     .click()
   await page.getByRole("button", { name: "Add" }).click()
   await page.getByLabel("Quantity (cases)").fill("1")
-  await page.getByLabel("Damage reason").fill("double click")
+  await expect(page.getByLabel("Damage reason")).toHaveCount(0)
   await page.getByLabel("Report notes").fill(`${PREFIX} double`)
-  await page.getByRole("button", { name: "Save draft" }).click()
   await page.getByRole("button", { name: "Save draft" }).click()
   await expect(page.getByRole("heading", { name: /Edit DMG-/ })).toBeVisible({
     timeout: 20_000,
   })
+  await expect(page.getByRole("button", { name: "Save draft" })).toBeDisabled()
   const heading = await page.getByRole("heading").first().textContent()
   await page.reload()
   await expect(
@@ -550,7 +550,11 @@ test("double save does not create duplicate reports and drafts survive refresh",
   ).toBeVisible({
     timeout: 20_000,
   })
-  await expect(page.getByLabel("Damage reason")).toHaveValue("double click")
+  await expect(page.getByRole("button", { name: "Save draft" })).toBeDisabled()
+  await expect(page.getByLabel("Damage reason")).toHaveCount(0)
+  await expect(page.getByLabel("Report notes")).toHaveValue(`${PREFIX} double`)
+  await page.getByLabel("Report notes").fill(`${PREFIX} double edited`)
+  await expect(page.getByRole("button", { name: "Save draft" })).toBeEnabled()
 })
 
 test("existing damage dashboard list and detail routes still work", async ({

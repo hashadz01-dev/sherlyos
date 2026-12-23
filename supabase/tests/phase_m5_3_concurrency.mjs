@@ -700,7 +700,7 @@ async function raceD() {
   await psql(`
     begin;
     ${asUser(
-      "verifier",
+      "accounts",
       `
       select public.verify_damage_report(
         (select value::uuid from public.phase_m53_race_target where name = 'report_d'),
@@ -790,13 +790,18 @@ async function raceE() {
   await psql(`
     begin;
     ${asUser(
-      "verifier",
+      "accounts",
       `
       select public.verify_damage_report(
         (select value::uuid from public.phase_m53_race_target where name = 'report_e'),
         (select version from public.damage_reports
           where id = (select value::uuid from public.phase_m53_race_target where name = 'report_e'))
       );
+    `,
+    )}
+    ${asUser(
+      "verifier",
+      `
       select public.request_exceptional_damage_disposition(
         (select value::uuid from public.phase_m53_race_target where name = 'report_e'),
         (select version from public.damage_reports
@@ -969,7 +974,7 @@ async function raceG() {
   await psql(`
     begin;
     ${asUser(
-      "verifier",
+      "accounts",
       `
       select public.verify_damage_report(
         (select value::uuid from public.phase_m53_race_target where name = 'report_g'),
@@ -1088,7 +1093,7 @@ async function raceH() {
   await psql(`
     begin;
     ${asUser(
-      "verifier",
+      "accounts",
       `
       select public.verify_damage_report(
         (select value::uuid from public.phase_m53_race_target where name = 'report_h'),

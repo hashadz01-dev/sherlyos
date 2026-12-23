@@ -141,7 +141,7 @@ test("invalid mime is rejected in the browser before upload", async ({ page }) =
     )
   }, state.selectedLotCode)
   await lotSelect.selectOption(lotValue)
-  await page.getByLabel("Damage reason").fill("Invalid mime probe")
+  await expect(page.getByLabel("Damage reason")).toHaveCount(0)
   await page.getByRole("button", { name: "Save draft" }).click()
   await expect(page.getByRole("heading", { name: /Edit DMG-/ })).toBeVisible({
     timeout: 30_000,
@@ -211,7 +211,7 @@ test("store keeper finalizes evidence in browser and submits storage damage", as
   expect(lotValue).not.toEqual("")
   await lotSelect.selectOption(lotValue)
   await page.getByLabel("Quantity (cases)").fill("1")
-  await page.getByLabel("Damage reason").fill("Packaging Damage")
+  await expect(page.getByLabel("Damage reason")).toHaveCount(0)
 
   await page.getByRole("button", { name: "Save draft" }).click()
   await expect(page.getByRole("heading", { name: /Edit DMG-/ })).toBeVisible({
@@ -231,7 +231,7 @@ test("store keeper finalizes evidence in browser and submits storage damage", as
     mimeType: "image/png",
     buffer: png,
   })
-  await expect(page.getByAltText("Finalized damage evidence")).toBeVisible({
+  await expect(page.getByAltText("Evidence photo")).toBeVisible({
     timeout: 30_000,
   })
   await expect(page.getByRole("button", { name: "Review and submit" })).toBeEnabled()
@@ -257,7 +257,7 @@ test("store keeper finalizes evidence in browser and submits storage damage", as
   expect(events).toBe(1)
 
   await page.reload()
-  await expect(page.getByAltText("Finalized damage evidence")).toBeVisible({
+  await expect(page.getByAltText("Evidence photo")).toBeVisible({
     timeout: 20_000,
   })
   await expect(page.getByLabel("Stock lot")).toHaveValue(lotValue)

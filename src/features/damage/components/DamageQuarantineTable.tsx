@@ -1,7 +1,7 @@
 import { Link } from "react-router"
 import { EmptyState } from "@/components/shared/EmptyState"
 import {
-  formatCases,
+  formatCasesAndPieces,
   formatDamageScenario,
   formatHoldKind,
   formatHoldStatus,
@@ -33,7 +33,7 @@ export function DamageQuarantineTable({
             <th className="py-2 pr-3">Zone</th>
             <th className="py-2 pr-3">Crate</th>
             <th className="py-2 pr-3">Product</th>
-            <th className="py-2 pr-3">Cases</th>
+            <th className="py-2 pr-3">Cases and pieces</th>
             <th className="py-2 pr-3">Report</th>
             <th className="py-2 pr-3">Isolation</th>
             <th className="py-2 pr-3">Scenario</th>
@@ -53,7 +53,9 @@ export function DamageQuarantineTable({
               <td className="py-2 pr-3">
                 {row.product_sku} · {row.product_name}
               </td>
-              <td className="py-2 pr-3">{formatCases(row.quantity_cases)}</td>
+              <td className="py-2 pr-3">
+                {formatCasesAndPieces(row.quantity_cases)}
+              </td>
               <td className="py-2 pr-3">
                 <Link
                   className="font-medium underline-offset-2 hover:underline"

@@ -5,9 +5,11 @@ import {
   clientDamageClassifications,
   clientWorkflowStatus,
   formatCases,
+  formatCasesAndPieces,
   formatClientDamageCategory,
   formatDamageScenario,
   formatDamageStatus,
+  impliedDamageReason,
   readinessMessage,
   sourceReferenceLabel,
 } from "@/features/damage/utils/labels"
@@ -83,6 +85,12 @@ describe("damage display helpers", () => {
   it("maps scenario and status labels for the read UI", () => {
     expect(formatDamageScenario("storage")).toBe("Storage")
     expect(formatDamageScenario("shop_return")).toBe("Shop return")
+    expect(impliedDamageReason("unloading")).toBe("Unloading damage")
+    expect(impliedDamageReason("refill_supply")).toBe("Refill supply damage")
+    expect(impliedDamageReason("storage")).toBe("Storage damage")
+    expect(impliedDamageReason("loading")).toBe("Loading damage")
+    expect(impliedDamageReason("transit")).toBe("Transit damage")
+    expect(impliedDamageReason("shop_return")).toBe("Shop return damage")
     expect(formatDamageStatus("submitted")).toBe("Submitted")
     expect(formatDamageStatus("verified")).toBe("Verified")
   })
@@ -109,6 +117,14 @@ describe("damage display helpers", () => {
     expect(formatCases(0)).toBe("0 cases")
     expect(formatCases(1)).toBe("1 case")
     expect(formatCases(12)).toBe("12 cases")
+  })
+
+  it("shows loose pieces beside whole cases, including 0 pieces", () => {
+    expect(formatCasesAndPieces(9)).toBe("9 cases and 0 pieces")
+    expect(formatCasesAndPieces(2, 0)).toBe("2 cases and 0 pieces")
+    expect(formatCasesAndPieces(2, 12)).toBe("2 cases and 12 pieces")
+    expect(formatCasesAndPieces(1, 1)).toBe("1 case and 1 piece")
+    expect(formatCasesAndPieces(0, 1)).toBe("0 cases and 1 piece")
   })
 
   it("explains readiness without exposing configuration keys", () => {

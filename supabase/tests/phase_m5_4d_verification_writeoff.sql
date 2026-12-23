@@ -11,6 +11,7 @@ grant select on fixture to authenticated, anon, service_role;
 insert into fixture (name, id)
 values
   ('admin', gen_random_uuid()),
+  ('accounts', gen_random_uuid()),
   ('godown', gen_random_uuid()),
   ('verifier', gen_random_uuid()),
   ('keeper', gen_random_uuid()),
@@ -64,6 +65,7 @@ insert into public.user_roles (user_id, role_id, assigned_by)
 select fixture.id, roles.id, (select id from fixture where name = 'admin')
 from fixture
 join public.roles on roles.code = case fixture.name
+  when 'accounts' then 'accounts'
   when 'godown' then 'godown_manager'
   when 'verifier' then 'godown_manager'
   when 'keeper' then 'store_keeper'
@@ -116,7 +118,7 @@ select fixture.id, branches.id, (select id from fixture where name = 'admin')
 from fixture
 cross join public.branches
 where branches.code = 'm54d_sql_gd'
-  and fixture.name in ('admin', 'godown', 'verifier', 'keeper', 'driver');
+  and fixture.name in ('admin', 'accounts', 'godown', 'verifier', 'keeper', 'driver');
 
 insert into public.user_branch_assignments (user_id, branch_id, assigned_by)
 select (select id from fixture where name = 'other'), branches.id,
@@ -578,10 +580,9 @@ begin
   perform public.verify_damage_report(
     (select id from public.damage_reports where report_number = 'm54d-sql-in'), 2
   );
-  raise exception 'self-verify must fail';
+  raise exception 'godown must not verify receiving damage';
 exception
-  when insufficient_privilege then
-    if sqlerrm not like '%reporter cannot verify%' then raise; end if;
+  when insufficient_privilege then null;
 end $$;
 
 select pg_temp.as_user('godown');
@@ -593,12 +594,11 @@ begin
   );
   raise exception 'reporter reject must fail';
 exception
-  when insufficient_privilege then
-    if sqlerrm not like '%reporter cannot verify%' then raise; end if;
+  when insufficient_privilege then null;
 end $$;
 
--- Missing evidence.
-select pg_temp.as_user('verifier');
+-- Missing evidence. Accounts verifies receiving damage.
+select pg_temp.as_user('accounts');
 do $$
 begin
   perform public.verify_damage_report(
@@ -610,7 +610,8 @@ exception
     if sqlerrm not like '%photographic evidence%' then raise; end if;
 end $$;
 
--- Isolation required and missing.
+-- Isolation required and missing. Accounts verifies warehouse damage.
+select pg_temp.as_user('accounts');
 do $$
 begin
   perform public.verify_damage_report(
@@ -647,7 +648,8 @@ exception
 end $$;
 
 -- Inactive godown verification. can_work_at_branch requires is_active, so
--- lock_damage_report denies GM callers with 42501 before the unlocked snapshot.
+-- lock_damage_report denies Accounts callers with 42501 before the unlocked snapshot.
+select pg_temp.as_user('accounts');
 do $$
 begin
   perform public.verify_damage_report(
@@ -661,6 +663,7 @@ exception
 end $$;
 
 -- Stale version.
+select pg_temp.as_user('accounts');
 do $$
 begin
   perform public.verify_damage_report(
@@ -727,7 +730,8 @@ begin
   end if;
 end $$;
 
--- Shop-return cannot return.
+-- Shop-return cannot return. Accounts holds the decision permission.
+select pg_temp.as_user('accounts');
 do $$
 begin
   perform public.return_damage_report(

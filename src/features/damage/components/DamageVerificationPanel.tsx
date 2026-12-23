@@ -16,6 +16,7 @@ import {
   type DamageReportDetail,
 } from "@/lib/damage/api"
 import {
+  canDecideDamageScenario,
   collectRejectBlockers,
   collectReturnBlockers,
   collectVerificationBlockers,
@@ -45,10 +46,16 @@ export function DamageVerificationPanel({
     verifiedEvent?.actor_name?.trim() ||
     null
   const verifiedAt = report.verified_at || verifiedEvent?.created_at || null
+  // Every submitted scenario is an Accounts decision. Store Keeper verify is custody.
+  const canDecide = canDecideDamageScenario(
+    report.scenario,
+    access.canVerify,
+    access.canVerifyInbound,
+  )
   const verifyInput = {
     status: report.status,
     scenario: report.scenario,
-    canVerify: access.canVerify,
+    canVerify: canDecide,
     isReporter: report.reporter_user_id === userId,
     hasFinalizedEvidence: evidenceCount > 0,
     reportedCases: breakdown.reportedCases,
@@ -60,12 +67,13 @@ export function DamageVerificationPanel({
   const returnBlockers = collectReturnBlockers({
     status: report.status,
     scenario: report.scenario,
-    canVerify: access.canVerify,
+    canVerify: canDecide,
     godownActive: report.godown_active,
   })
   const rejectBlockers = collectRejectBlockers({
     status: report.status,
-    canVerify: access.canVerify,
+    scenario: report.scenario,
+    canVerify: canDecide,
     isReporter: report.reporter_user_id === userId,
     godownActive: report.godown_active,
   })
@@ -76,7 +84,9 @@ export function DamageVerificationPanel({
   const [reason, setReason] = useState("")
   const [error, setError] = useState<string | null>(null)
 
-  if (!access.canVerify && !access.canMonitor) return null
+  if (!access.canVerify && !access.canVerifyInbound && !access.canMonitor) {
+    return null
+  }
 
   // Terminal / non-submitted reports are read-only here. Re-showing verify
   // blockers ("Only submitted…") and decision buttons after verify/reject is noise.
@@ -111,10 +121,10 @@ export function DamageVerificationPanel({
     <section className="rounded-2xl bg-card p-4 ring-1 ring-border">
       <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-sm font-semibold">Godown verification</h2>
+          <h2 className="text-sm font-semibold">Accounts verification</h2>
           <p className="text-xs text-muted-foreground">
-            Inspection does not post stock. Custody confirmation is a separate
-            milestone.
+            Accounts reviews submitted damage from Store Keepers, drivers, and
+            other reporters. Inspection does not post stock.
           </p>
         </div>
         <StatusBadge
@@ -186,10 +196,10 @@ export function DamageVerificationPanel({
         <>
           <DamageVerificationEligibility
             blockers={verifyBlockers}
-            emptyLabel="This report is eligible for Store Keeper verification."
+            emptyLabel="This report is eligible for Accounts verification."
           />
 
-          {access.canVerify ? (
+          {canDecide ? (
             <div className="mt-4 flex flex-wrap gap-2">
               <Button
                 type="button"
@@ -223,8 +233,9 @@ export function DamageVerificationPanel({
             </div>
           ) : (
             <p className="mt-3 text-sm text-muted-foreground">
-              Oversight accounts can review history but cannot verify, return, or
-              reject.
+              {access.canVerify
+                ? "Accounts verifies submitted damage. Recorders and Store Keepers cannot verify it."
+                : "Oversight accounts can review history but cannot verify, return, or reject."}
             </p>
           )}
 
@@ -287,11 +298,6 @@ export function DamageVerificationPanel({
             }
           />
         </>
-      ) : report.status === "verified" ? (
-        <p className="text-sm text-muted-foreground">
-          Verification is complete. No further Godown decision is available on
-          this report.
-        </p>
       ) : report.status === "rejected" ? (
         <p className="text-sm text-muted-foreground">
           This report was rejected. Verify, return, and reject are closed.

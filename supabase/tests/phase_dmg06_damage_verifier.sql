@@ -15,6 +15,7 @@ grant select on fixture to authenticated, anon, service_role;
 insert into fixture (name, id)
 values
   ('admin', gen_random_uuid()),
+  ('accounts', gen_random_uuid()),
   ('gm', gen_random_uuid()),
   ('verifier', gen_random_uuid()),
   ('reporter', gen_random_uuid());
@@ -61,6 +62,7 @@ insert into public.user_roles (user_id, role_id, assigned_by)
 select fixture.id, roles.id, (select id from fixture where name = 'admin')
 from fixture
 join public.roles on roles.code = case fixture.name
+  when 'accounts' then 'accounts'
   when 'gm' then 'godown_manager'
   when 'verifier' then 'damage_verifier'
   when 'reporter' then 'godown_manager'
@@ -128,13 +130,13 @@ values ('DMG06V Shop', true);
 insert into public.products (sku, name, is_active)
 values ('dmg06v_sku', 'DMG06V Product', true);
 
--- Inbound submitted reports: no stock-hold requirement for verify.
+-- Transit submitted reports: no stock-hold requirement. Accounts verifies.
 insert into public.damage_reports (
   report_number, scenario, godown_id, status, version, reporter_user_id,
   idempotency_key, request_fingerprint, notes
 )
 select
-  'dmg06v-a', 'refill_supply', branches.id, 'submitted', 1,
+  'dmg06v-a', 'transit', branches.id, 'submitted', 1,
   (select id from fixture where name = 'reporter'),
   'dmg06v-a-key', 'dmg06v-a-fp', 'godown A verify'
 from public.branches where code = 'dmg06v_a';
@@ -156,7 +158,7 @@ insert into public.damage_reports (
   idempotency_key, request_fingerprint, notes
 )
 select
-  'dmg06v-b', 'refill_supply', branches.id, 'submitted', 1,
+  'dmg06v-b', 'transit', branches.id, 'submitted', 1,
   (select id from fixture where name = 'reporter'),
   'dmg06v-b-key', 'dmg06v-b-fp', 'other godown'
 from public.branches where code = 'dmg06v_b';
@@ -178,7 +180,7 @@ insert into public.damage_reports (
   idempotency_key, request_fingerprint, notes
 )
 select
-  'dmg06v-self', 'refill_supply', branches.id, 'submitted', 1,
+  'dmg06v-self', 'transit', branches.id, 'submitted', 1,
   (select id from fixture where name = 'verifier'),
   'dmg06v-self-key', 'dmg06v-self-fp', 'self verify'
 from public.branches where code = 'dmg06v_a';
@@ -278,19 +280,29 @@ begin
   select id, version into report_disp, version_disp
   from public.damage_reports where report_number = 'dmg06v-disp';
 
-  -- Godown-A verification allowed for verifier.
+  -- damage_verifier can read, but Accounts verification is required.
   perform pg_temp.as_user('verifier');
-  perform public.verify_damage_report(report_a, version_a);
-
-  -- Other-godown verification denied.
   begin
-    perform public.verify_damage_report(report_b, version_b);
-    raise exception 'other-godown verify should fail';
+    perform public.verify_damage_report(report_a, version_a);
+    raise exception 'damage_verifier must not verify';
   exception
     when sqlstate '42501' then null;
   end;
 
-  -- Self-verification denied.
+  perform pg_temp.as_user('gm');
+  begin
+    perform public.verify_damage_report(report_a, version_a);
+    raise exception 'GM must not verify';
+  exception
+    when sqlstate '42501' then null;
+  end;
+
+  -- Accounts verifies godown A.
+  perform pg_temp.as_user('accounts');
+  perform public.verify_damage_report(report_a, version_a);
+
+  -- Self-verification denied even for a reporter without Accounts permission.
+  perform pg_temp.as_user('verifier');
   begin
     perform public.verify_damage_report(report_self, version_self);
     raise exception 'self-verify should fail';
@@ -366,7 +378,8 @@ begin
       null;
   end;
 
-  -- GM can still verify a foreign submitted report at godown B (godowns.all).
+  -- Accounts can verify a submitted report at godown B.
+  perform pg_temp.as_user('accounts');
   perform public.verify_damage_report(report_b, version_b);
 
   raise notice 'phase_dmg06_damage_verifier PASS';

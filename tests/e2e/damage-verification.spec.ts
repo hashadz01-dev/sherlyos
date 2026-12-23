@@ -70,6 +70,7 @@ test.beforeAll(() => {
     do $$
     declare
       admin_id uuid;
+      accounts_id uuid;
       godown_id uuid;
       keeper_id uuid;
       driver_id uuid;
@@ -104,6 +105,7 @@ test.beforeAll(() => {
         ''
       from (values
         ('admin.m54de2e@example.com'),
+        ('accounts.m54de2e@example.com'),
         ('godown.m54de2e@example.com'),
         ('keeper.m54de2e@example.com'),
         ('driver.m54de2e@example.com')
@@ -111,12 +113,14 @@ test.beforeAll(() => {
       where not exists (select 1 from auth.users e where e.email = u.email);
 
       select id into admin_id from auth.users where email = 'admin.m54de2e@example.com';
+      select id into accounts_id from auth.users where email = 'accounts.m54de2e@example.com';
       select id into godown_id from auth.users where email = 'godown.m54de2e@example.com';
       select id into keeper_id from auth.users where email = 'keeper.m54de2e@example.com';
       select id into driver_id from auth.users where email = 'driver.m54de2e@example.com';
 
       insert into public.profiles (id, full_name, is_active) values
         (admin_id, 'M54D Admin', true),
+        (accounts_id, 'M54D Accounts', true),
         (godown_id, 'M54D Godown', true),
         (keeper_id, 'M54D Keeper', true),
         (driver_id, 'M54D Driver', true)
@@ -124,6 +128,9 @@ test.beforeAll(() => {
 
       insert into public.user_roles (user_id, role_id, assigned_by)
       select admin_id, roles.id, admin_id from public.roles where code = 'admin'
+      on conflict do nothing;
+      insert into public.user_roles (user_id, role_id, assigned_by)
+      select accounts_id, roles.id, admin_id from public.roles where code = 'accounts'
       on conflict do nothing;
       insert into public.user_roles (user_id, role_id, assigned_by)
       select godown_id, roles.id, admin_id from public.roles where code = 'store_keeper'
@@ -141,6 +148,7 @@ test.beforeAll(() => {
       insert into public.user_branch_assignments (user_id, branch_id, assigned_by)
       values
         (admin_id, branch_id, admin_id),
+        (accounts_id, branch_id, admin_id),
         (godown_id, branch_id, admin_id),
         (keeper_id, branch_id, admin_id),
         (driver_id, branch_id, admin_id)
@@ -318,8 +326,10 @@ test.beforeAll(() => {
   fixture.writeoffNumber = `${PREFIX}-WO`
 })
 
-test("GM opens verification queue and inspects a report", async ({ page }) => {
-  await login(page, "godown.m54de2e@example.com")
+test("Accounts opens verification queue and inspects a report", async ({
+  page,
+}) => {
+  await login(page, "accounts.m54de2e@example.com")
   await page.goto("/damage/verification")
   await expect(
     page.getByRole("heading", { name: /damage verification/i }),
@@ -330,12 +340,12 @@ test("GM opens verification queue and inspects a report", async ({ page }) => {
   ).toBeVisible()
   await page.getByRole("link", { name: fixture.inboundNumber }).click()
   await expect(
-    page.getByRole("heading", { name: "Godown verification" }),
+    page.getByRole("heading", { name: "Accounts verification" }),
   ).toBeVisible()
 })
 
 test("missing evidence blocks verification", async ({ page }) => {
-  await login(page, "godown.m54de2e@example.com")
+  await login(page, "accounts.m54de2e@example.com")
   await page.goto(`/damage/${fixture.noEvidenceId}`)
   await expect(
     page.getByText("Finalized photographic evidence is required.").first(),
@@ -343,17 +353,19 @@ test("missing evidence blocks verification", async ({ page }) => {
   await expect(page.getByRole("button", { name: /^verify$/i })).toBeDisabled()
 })
 
-test("reporter cannot self-verify", async ({ page }) => {
+test("store keeper cannot verify receiving damage", async ({ page }) => {
   await login(page, "godown.m54de2e@example.com")
-  await page.goto(`/damage/${fixture.selfId}`)
+  await page.goto(`/damage/${fixture.inboundId}`)
   await expect(
-    page.getByText("The reporter cannot verify this damage report.").first(),
+    page.getByText(
+      "Accounts verifies submitted damage. Recorders and Store Keepers cannot verify it.",
+    ),
   ).toBeVisible()
-  await expect(page.getByRole("button", { name: /^verify$/i })).toBeDisabled()
+  await expect(page.getByRole("button", { name: /^verify$/i })).toHaveCount(0)
 })
 
 test("authorized verification succeeds", async ({ page }) => {
-  await login(page, "godown.m54de2e@example.com")
+  await login(page, "accounts.m54de2e@example.com")
   await page.goto(`/damage/${fixture.inboundId}`)
   await page.getByRole("button", { name: /^verify$/i }).click()
   await expect(
@@ -368,7 +380,7 @@ test("authorized verification succeeds", async ({ page }) => {
 })
 
 test("return workflow", async ({ page }) => {
-  await login(page, "godown.m54de2e@example.com")
+  await login(page, "accounts.m54de2e@example.com")
   await page.goto(`/damage/${fixture.returnId}`)
   await page.getByRole("button", { name: /return for correction/i }).click()
   await page.getByLabel("Decision reason").fill("need clearer photos")
@@ -379,7 +391,7 @@ test("return workflow", async ({ page }) => {
 })
 
 test("rejection workflow", async ({ page }) => {
-  await login(page, "godown.m54de2e@example.com")
+  await login(page, "accounts.m54de2e@example.com")
   await page.goto(`/damage/${fixture.rejectId}`)
   await page.getByRole("button", { name: /^reject$/i }).click()
   await page.getByLabel("Decision reason").fill("not accepted")
@@ -410,15 +422,12 @@ test("ordinary write-off confirmation and double-submit protection", async ({
   await expect(page.getByText("Ordinary write-off posted").first()).toBeVisible()
 })
 
-test("store keeper can open the verification queue", async ({ page }) => {
+test("store keeper cannot open the verification queue", async ({ page }) => {
   await login(page, "keeper.m54de2e@example.com")
   await page.goto("/damage/verification")
   await expect(
     page.getByText("You do not have access to this page"),
-  ).toHaveCount(0)
-  await expect(page.getByRole("heading", { name: /verification/i })).toBeVisible({
-    timeout: 15_000,
-  })
+  ).toBeVisible({ timeout: 15_000 })
   // This report is already written off, so the posting action stays closed.
   await page.goto(`/damage/${fixture.writeoffId}`)
   await expect(page.getByRole("button", { name: /^verify$/i })).toHaveCount(0)

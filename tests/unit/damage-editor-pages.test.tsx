@@ -191,6 +191,7 @@ describe("damage create form", () => {
     expect(screen.getByLabelText("Select photo")).toHaveClass("sr-only")
     expect(screen.queryByLabelText("Photo note")).not.toBeInTheDocument()
     expect(screen.getByRole("heading", { name: "Photo evidence" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Save draft" })).toBeDisabled()
   })
 
   it("saves a draft then uploads when a photo is chosen on an unsaved report", async () => {
@@ -215,7 +216,7 @@ describe("damage create form", () => {
       await screen.findByRole("button", { name: /Select source RCV-1/ }),
     )
     await user.click(await screen.findByRole("button", { name: "Add" }))
-    await user.type(screen.getByLabelText("Damage reason"), "crushed")
+    expect(screen.queryByLabelText("Damage reason")).not.toBeInTheDocument()
     const photo = new File([new Uint8Array([137, 80, 78, 71])], "damage.png", {
       type: "image/png",
     })
@@ -265,13 +266,48 @@ describe("damage create form", () => {
     const qty = screen.getByLabelText("Quantity (cases)")
     await user.clear(qty)
     await user.type(qty, "0")
-    await user.type(screen.getByLabelText("Damage reason"), "crushed")
     await user.click(screen.getByRole("button", { name: "Save draft" }))
     expect(await screen.findByRole("alert")).toHaveTextContent(
       /whole number of carton cases/i,
     )
     await user.click(screen.getByRole("button", { name: "Remove" }))
     expect(screen.getByText("No damaged products yet.")).toBeInTheDocument()
+  })
+
+  it("hides the damage reason dropdown for every scenario and stores the scenario reason", async () => {
+    createDamageReport.mockResolvedValue({
+      id: "r1",
+      report_number: "DMG-1001",
+      scenario: "unloading",
+      godown_id: "g1",
+      status: "draft",
+      version: 1,
+      reporter_user_id: "u1",
+      evidence: [],
+      lines: [],
+    })
+    const user = userEvent.setup()
+    renderCreate()
+    await user.selectOptions(screen.getByLabelText("Godown"), "g1")
+    await user.click(screen.getByRole("radio", { name: /unloading/i }))
+    await waitFor(() => expect(listDamageReportSources).toHaveBeenCalled())
+    await user.click(
+      await screen.findByRole("button", { name: /Select source RCV-1/ }),
+    )
+    await user.click(await screen.findByRole("button", { name: "Add" }))
+    expect(screen.queryByLabelText("Damage reason")).not.toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "Save draft" }))
+    await waitFor(() => {
+      expect(createDamageReport).toHaveBeenCalledTimes(1)
+    })
+    expect(createDamageReport.mock.calls[0]?.[0]).toEqual(
+      expect.objectContaining({
+        scenario: "unloading",
+        reportLines: [
+          expect.objectContaining({ damage_reason: "Unloading damage" }),
+        ],
+      }),
+    )
   })
 
   it("saves a draft through create_damage_report", async () => {
@@ -295,7 +331,7 @@ describe("damage create form", () => {
       await screen.findByRole("button", { name: /Select source RCV-1/ }),
     )
     await user.click(await screen.findByRole("button", { name: "Add" }))
-    await user.type(screen.getByLabelText("Damage reason"), "crushed")
+    expect(screen.queryByLabelText("Damage reason")).not.toBeInTheDocument()
     await user.click(screen.getByRole("button", { name: "Save draft" }))
     await waitFor(() => {
       expect(createDamageReport).toHaveBeenCalledTimes(1)
@@ -305,6 +341,9 @@ describe("damage create form", () => {
         scenario: "refill_supply",
         targetGodown: "g1",
         receiptId: "rc1",
+        reportLines: [
+          expect.objectContaining({ damage_reason: "Refill supply damage" }),
+        ],
       }),
     )
   })
@@ -335,7 +374,6 @@ describe("damage create form", () => {
       await screen.findByRole("button", { name: /Select source RCV-1/ }),
     )
     await user.click(await screen.findByRole("button", { name: "Add" }))
-    await user.type(screen.getByLabelText("Damage reason"), "crushed")
     await user.click(screen.getByRole("button", { name: "Save draft" }))
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "receipt is not eligible for damage reporting",
@@ -351,7 +389,9 @@ describe("damage create form", () => {
     await user.click(
       await screen.findByRole("button", { name: /Select source RCV-1/ }),
     )
-    expect(screen.getByText(/Receipt damaged: 2 cases/i)).toBeInTheDocument()
+    expect(
+      await screen.findByText(/Receipt damaged: 2 cases/i),
+    ).toBeInTheDocument()
     await user.click(await screen.findByRole("button", { name: "Add" }))
     const qty = screen.getByLabelText("Quantity (cases)")
     expect(qty).toHaveValue("2")
@@ -414,7 +454,9 @@ describe("damage create form", () => {
     await user.click(
       await screen.findByRole("button", { name: /Select source RCV-1/ }),
     )
-    expect(screen.getByText(/Available to report: 0 cases/i)).toBeInTheDocument()
+    expect(
+      await screen.findByText(/Available to report: 0 cases/i),
+    ).toBeInTheDocument()
     expect(screen.getByText(/already linked to damage report/i)).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "DMG-20261102-000001" })).toHaveAttribute(
       "href",
@@ -528,7 +570,6 @@ describe("damage create form", () => {
       await screen.findByRole("button", { name: /Select source RCV-1/ }),
     )
     await user.click(await screen.findByRole("button", { name: "Add" }))
-    await user.type(screen.getByLabelText("Damage reason"), "crushed")
     const photo = new File([new Uint8Array([137, 80, 78, 71])], "damage.png", {
       type: "image/png",
     })
@@ -548,6 +589,7 @@ describe("damage edit form inbound remaining", () => {
     listDamageReportSources.mockReset()
     listDamageReports.mockReset()
     getDamageReport.mockReset()
+    updateDamageReport.mockReset()
     getDamageStockHoldReadyStatus.mockReset()
     accessState.availableScenarios = [
       "refill_supply",
@@ -649,10 +691,16 @@ describe("damage edit form inbound remaining", () => {
     expect(
       await screen.findByRole("heading", { name: "Edit DMG-20261102-000001" }),
     ).toBeInTheDocument()
-    expect(await screen.findByText(/Receipt damaged: 2 cases/i)).toBeInTheDocument()
+    expect(
+      await screen.findByText(/Receipt damaged: 2 cases/i),
+    ).toBeInTheDocument()
     expect(screen.getByText(/This draft: 2 cases/i)).toBeInTheDocument()
-    expect(screen.getByText(/Already claimed\/reserved: 0 cases/i)).toBeInTheDocument()
-    expect(screen.getByText(/Available to report: 2 cases/i)).toBeInTheDocument()
+    expect(
+      screen.getByText(/Already claimed\/reserved: 0 cases/i),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(/Available to report: 2 cases/i),
+    ).toBeInTheDocument()
     expect(screen.getByLabelText("Quantity (cases)")).toHaveValue("2")
     expect(screen.getByText("Finalized evidence").closest("div")).toHaveTextContent(
       "0",
@@ -660,6 +708,69 @@ describe("damage edit form inbound remaining", () => {
     expect(
       screen.getByText(/did not finish verification/i),
     ).toBeInTheDocument()
+  })
+
+  it("enables Save draft only after the saved form changes", async () => {
+    updateDamageReport.mockResolvedValue({
+      id: "r-draft",
+      report_number: "DMG-20261102-000001",
+      scenario: "refill_supply",
+      godown_id: "g1",
+      receipt_id: "rc1",
+      status: "draft",
+      version: 2,
+      reporter_user_id: "u1",
+      notes: "The package has been crushed",
+      evidence: [{ id: "e1", finalized: false }],
+      lines: [
+        {
+          id: "dl1",
+          product_id: "p1",
+          product_sku: "SKU-1",
+          product_name: "Carton A",
+          quantity_cases: 2,
+          damage_reason: "broken pack",
+          crate_id: "c1",
+          crate_code: "CR-1",
+          lot_id: null,
+          notes: null,
+          receipt_line_id: "rl1",
+        },
+      ],
+    })
+    const user = userEvent.setup()
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={["/damage/r-draft/edit"]}>
+          <Routes>
+            <Route
+              path="/damage/:reportId/edit"
+              element={<EditDamageReportPage />}
+            />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    expect(
+      await screen.findByRole("heading", { name: "Edit DMG-20261102-000001" }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Save draft" })).toBeDisabled()
+    await user.clear(screen.getByLabelText("Report notes"))
+    await user.type(
+      screen.getByLabelText("Report notes"),
+      "The package has been crushed",
+    )
+    expect(screen.getByRole("button", { name: "Save draft" })).toBeEnabled()
+    await user.click(screen.getByRole("button", { name: "Save draft" }))
+    await waitFor(() => {
+      expect(updateDamageReport).toHaveBeenCalledTimes(1)
+    })
+    expect(screen.getByRole("button", { name: "Save draft" })).toBeDisabled()
+    await user.type(screen.getByLabelText("Report notes"), " again")
+    expect(screen.getByRole("button", { name: "Save draft" })).toBeEnabled()
   })
 })
 

@@ -16,6 +16,7 @@ grant select on fixture to authenticated, anon, service_role;
 insert into fixture (name, id)
 values
   ('admin', gen_random_uuid()),
+  ('accounts', gen_random_uuid()),
   ('godown', gen_random_uuid()),
   ('verifier', gen_random_uuid()),
   ('keeper', gen_random_uuid());
@@ -66,6 +67,7 @@ insert into public.user_roles (user_id, role_id, assigned_by)
 select fixture.id, roles.id, (select id from fixture where name = 'admin')
 from fixture
 join public.roles on roles.code = case fixture.name
+  when 'accounts' then 'accounts'
   when 'godown' then 'godown_manager'
   when 'verifier' then 'godown_manager'
   when 'keeper' then 'store_keeper'
@@ -159,6 +161,7 @@ select set_config(
   public.create_branch('dmg03ab_' || substr(replace(gen_random_uuid()::text, '-', ''), 1, 8), 'DMG03A B')::text,
   true
 );
+select public.assign_user_branch((select id from fixture where name = 'accounts'), current_setting('sherlyos.branch')::uuid);
 select public.assign_user_branch((select id from fixture where name = 'godown'), current_setting('sherlyos.branch')::uuid);
 select public.assign_user_branch((select id from fixture where name = 'verifier'), current_setting('sherlyos.branch')::uuid);
 select public.assign_user_branch((select id from fixture where name = 'keeper'), current_setting('sherlyos.branch')::uuid);
@@ -367,7 +370,7 @@ exception
   when sqlstate '42501' then null;
 end $$;
 
--- Self-verify: GM who submitted cannot verify their own report.
+-- Godown Manager who submitted cannot verify. Decision permission is Accounts.
 select pg_temp.as_user('godown');
 select set_config('sherlyos.dmg_self', (
   public.create_damage_report(
@@ -389,14 +392,13 @@ select public.submit_damage_report(
 do $$
 begin
   perform public.verify_damage_report(current_setting('sherlyos.dmg_self')::uuid, 2);
-  raise exception 'reporter self-verify must fail';
+  raise exception 'godown verify must fail';
 exception
-  when sqlstate '42501' then
-    if sqlerrm not like '%reporter cannot verify%' then raise; end if;
+  when sqlstate '42501' then null;
 end $$;
 
--- T10 authorized non-reporter GM verifies the Store Keeper report.
-select pg_temp.as_user('verifier');
+-- T10 Accounts verifies the Store Keeper report.
+select pg_temp.as_user('accounts');
 select public.verify_damage_report(current_setting('sherlyos.dmg03')::uuid, 2);
 do $$
 begin

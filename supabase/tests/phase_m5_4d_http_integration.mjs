@@ -181,6 +181,7 @@ await psql(`
 
 const users = {
   admin: await ensureUser(`admin.${PREFIX}@example.com`, "M54D Admin"),
+  accounts: await ensureUser(`accounts.${PREFIX}@example.com`, "M54D Accounts"),
   godown: await ensureUser(`godown.${PREFIX}@example.com`, "M54D Godown"),
   verifier: await ensureUser(`verifier.${PREFIX}@example.com`, "M54D Verifier"),
   keeper: await ensureUser(`keeper.${PREFIX}@example.com`, "M54D Keeper"),
@@ -191,6 +192,7 @@ await psql(`
   insert into public.profiles (id, full_name, is_active)
   values
     ('${users.admin}', 'M54D Admin', true),
+    ('${users.accounts}', 'M54D Accounts', true),
     ('${users.godown}', 'M54D Godown', true),
     ('${users.verifier}', 'M54D Verifier', true),
     ('${users.keeper}', 'M54D Keeper', true),
@@ -200,6 +202,7 @@ await psql(`
   select u.id, r.id, '${users.admin}'::uuid
   from (values
     ('${users.admin}'::uuid, 'admin'),
+    ('${users.accounts}'::uuid, 'accounts'),
     ('${users.godown}'::uuid, 'godown_manager'),
     ('${users.verifier}'::uuid, 'godown_manager'),
     ('${users.keeper}'::uuid, 'store_keeper'),
@@ -210,6 +213,7 @@ await psql(`
 `)
 
 const admin = await signIn(env.ANON_KEY, `admin.${PREFIX}@example.com`)
+const accounts = await signIn(env.ANON_KEY, `accounts.${PREFIX}@example.com`)
 const godown = await signIn(env.ANON_KEY, `godown.${PREFIX}@example.com`)
 const verifier = await signIn(env.ANON_KEY, `verifier.${PREFIX}@example.com`)
 const keeper = await signIn(env.ANON_KEY, `keeper.${PREFIX}@example.com`)
@@ -218,6 +222,10 @@ const driver = await signIn(env.ANON_KEY, `driver.${PREFIX}@example.com`)
 const branch = await rpc(admin, "create_branch", {
   branch_code: `${PREFIX}_${RUN}`,
   branch_name: "M54D HTTP Godown",
+})
+await rpc(admin, "assign_user_branch", {
+  target_user: users.accounts,
+  target_branch: branch,
 })
 await rpc(admin, "assign_user_branch", {
   target_user: users.godown,
@@ -383,7 +391,7 @@ try {
 }
 
 try {
-  await rpc(verifier, "verify_damage_report", {
+  await rpc(accounts, "verify_damage_report", {
     target_report: noevId,
     expected_version: 2,
   })
@@ -394,7 +402,7 @@ try {
 }
 
 try {
-  await rpc(verifier, "verify_damage_report", {
+  await rpc(accounts, "verify_damage_report", {
     target_report: isoId,
     expected_version: 2,
   })
@@ -405,7 +413,7 @@ try {
 }
 
 try {
-  await rpc(verifier, "verify_damage_report", {
+  await rpc(accounts, "verify_damage_report", {
     target_report: inboundId,
     expected_version: 1,
   })
@@ -417,16 +425,16 @@ try {
   ok("stale expected_version denied")
 }
 
-const verified = await rpc(verifier, "verify_damage_report", {
+const verified = await rpc(accounts, "verify_damage_report", {
   target_report: inboundId,
   expected_version: 2,
 })
 if (verified?.status !== "verified" || !verified.verified_at) {
   throw new Error(`authorized verify failed ${JSON.stringify(verified)}`)
 }
-ok("authorized GM verification")
+ok("authorized Accounts verification")
 
-const returned = await rpc(verifier, "return_damage_report", {
+const returned = await rpc(accounts, "return_damage_report", {
   target_report: returnId,
   expected_version: 2,
   reason: "need clearer photos",
@@ -436,7 +444,7 @@ if (returned?.status !== "returned") {
 }
 ok("return for correction")
 
-const rejected = await rpc(verifier, "reject_damage_report", {
+const rejected = await rpc(accounts, "reject_damage_report", {
   target_report: rejectId,
   expected_version: 2,
   reason: "not accepted",

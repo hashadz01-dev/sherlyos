@@ -20,6 +20,7 @@ import { useDocumentTitle } from "@/hooks/use-document-title"
 import { listStockTransactions, type StockTransaction } from "@/lib/inventory/api"
 import { stockMovementLabel, stockTransactionLabel } from "@/lib/inventory/labels"
 import { matchesSearch } from "@/lib/masters/filters"
+import { formatCasesAndPieces } from "@/lib/masters/pack-quantity"
 
 export function HistoryPage() {
   useDocumentTitle("Stock history")
@@ -39,7 +40,6 @@ export function HistoryPage() {
       row.actor_name,
     ]),
   )
-
   return (
     <section>
       <PageHeader
@@ -80,14 +80,18 @@ export function HistoryPage() {
                   <RecordHeadCell>Type</RecordHeadCell>
                   <RecordHeadCell>Product</RecordHeadCell>
                   <RecordHeadCell>Movement</RecordHeadCell>
-                  <RecordHeadCell className="text-right">Cases</RecordHeadCell>
+                  <RecordHeadCell className="text-right">Cases and pieces</RecordHeadCell>
                   <RecordHeadCell>Actor</RecordHeadCell>
                   <RecordHeadCell>Posted</RecordHeadCell>
                 </tr>
               </RecordHeader>
               <tbody>
                 {visible.map((row) => (
-                  <HistoryRow key={row.transaction_id} row={row} />
+                  <HistoryRow
+                    key={row.transaction_id}
+                    row={row}
+                    quantityLabel={formatCasesAndPieces(row.quantity)}
+                  />
                 ))}
               </tbody>
             </RecordTable>
@@ -98,7 +102,13 @@ export function HistoryPage() {
   )
 }
 
-function HistoryRow({ row }: { row: StockTransaction }) {
+function HistoryRow({
+  row,
+  quantityLabel,
+}: {
+  row: StockTransaction
+  quantityLabel: string
+}) {
   const movement = stockMovementLabel({
     transactionType: row.transaction_type,
     sourceCrateCode: row.source_crate_code,
@@ -120,7 +130,7 @@ function HistoryRow({ row }: { row: StockTransaction }) {
         <span className="ml-2 text-muted-foreground">{row.product_sku}</span>
       </RecordCell>
       <RecordCell>{movement}</RecordCell>
-      <RecordCell className="text-right tabular-nums">{row.quantity}</RecordCell>
+      <RecordCell className="text-right tabular-nums">{quantityLabel}</RecordCell>
       <RecordCell>{row.actor_name ?? "Unknown"}</RecordCell>
       <RecordCell>{posted}</RecordCell>
     </RecordRow>

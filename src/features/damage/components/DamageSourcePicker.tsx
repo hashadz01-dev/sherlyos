@@ -16,10 +16,8 @@ import {
 } from "@/lib/damage/api"
 import type { DamageScenario } from "@/lib/damage/rules"
 
-const SHOP_RETURN_PAGE_SIZE = 10
-/** Transit sources stay at ten dispatches so a long assigned-run list can be paged. */
-const TRANSIT_PAGE_SIZE = 10
-const DEFAULT_SOURCE_PAGE_SIZE = 20
+/** Source and shop pickers stay at ten rows so a long list can be paged. */
+const SOURCE_PAGE_SIZE = 10
 
 export function DamageSourcePicker({
   scenario,
@@ -49,11 +47,7 @@ export function DamageSourcePicker({
 }) {
   const shopReturn = scenario === "shop_return"
   const transit = scenario === "transit"
-  const pageSize = shopReturn
-    ? SHOP_RETURN_PAGE_SIZE
-    : transit
-      ? TRANSIT_PAGE_SIZE
-      : DEFAULT_SOURCE_PAGE_SIZE
+  const pageSize = SOURCE_PAGE_SIZE
   const [search, setSearch] = useState("")
   const [page, setPage] = useState(1)
   // Hold the last chosen shop so the selected section survives page changes.
@@ -249,43 +243,82 @@ export function DamageSourcePicker({
           }
         />
       ) : null}
-      <ul className="grid gap-2">
-        {items.map((item) => (
-          <li key={item.id}>
-            <button
-              type="button"
-              disabled={disabled}
-              aria-label={
-                shopReturn
-                  ? `Select shop ${item.label}`
-                  : `Select source ${item.label}`
-              }
-              onClick={() => applyItem(item)}
-              className={`w-full min-w-0 max-w-full rounded-2xl p-3 text-left ring-1 ${
-                selectedId === item.id ? "ring-foreground" : "ring-border"
-              }`}
-            >
-              <p className="text-sm font-medium break-words">{item.label}</p>
-              <p className="text-xs break-words text-muted-foreground">
-                {shopReturn
-                  ? "shop"
-                  : (item.supplier_name ?? item.status ?? item.kind)}
-                {!shopReturn && item.received_date
-                  ? ` · ${item.received_date}`
-                  : ""}
-              </p>
-            </button>
-          </li>
-        ))}
-      </ul>
-      {total > pageSize || ((shopReturn || transit) && total > 0) ? (
+      {items.length > 0 ? (
+        <div className="overflow-x-auto rounded-2xl bg-card ring-1 ring-border">
+          <table
+            aria-label={shopReturn ? "Shops" : "Sources"}
+            className="w-full min-w-[32rem] text-left text-sm"
+          >
+            <thead className="border-b border-border text-xs tracking-wide text-muted-foreground uppercase">
+              <tr>
+                <th className="w-full px-4 py-3 font-medium">
+                  {shopReturn ? "Shop" : "Document"}
+                </th>
+                {shopReturn ? null : (
+                  <>
+                    <th className="px-4 py-3 font-medium whitespace-nowrap">Detail</th>
+                    <th className="px-4 py-3 font-medium whitespace-nowrap">Date</th>
+                  </>
+                )}
+                <th className="px-4 py-3 font-medium whitespace-nowrap">Select</th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((item) => {
+                const selected = selectedId === item.id
+                return (
+                  <tr
+                    key={item.id}
+                    className={`border-b border-border/70 last:border-0 ${
+                      selected ? "bg-muted/50" : ""
+                    }`}
+                  >
+                    <td className="px-4 py-3 font-medium break-words">
+                      {item.label}
+                    </td>
+                    {shopReturn ? null : (
+                      <>
+                        <td className="px-4 py-3 break-words text-muted-foreground">
+                          {item.supplier_name ?? item.status ?? item.kind}
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap text-muted-foreground">
+                          {item.received_date ?? "—"}
+                        </td>
+                      </>
+                    )}
+                    <td className="px-4 py-3">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={disabled}
+                        aria-label={
+                          shopReturn
+                            ? `Select shop ${item.label}`
+                            : `Select source ${item.label}`
+                        }
+                        // Storage UAT checks the selected source for this ring.
+                        className={selected ? "ring-1 ring-foreground" : undefined}
+                        onClick={() => applyItem(item)}
+                      >
+                        {selected ? "Selected" : "Select"}
+                      </Button>
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
+      {total > 0 ? (
         <div className="flex items-center justify-between gap-2">
           <p className="text-xs text-muted-foreground">
             {shopReturn
-              ? `${total.toLocaleString()} shops. Page ${page} of ${totalPages}.`
+              ? `${total.toLocaleString()} shops. Page ${page} of ${totalPages}. ${pageSize} per page.`
               : transit
                 ? `${total.toLocaleString()} transit${total === 1 ? "" : "s"}. Page ${page} of ${totalPages}. ${pageSize} per page.`
-                : `Page ${page} of ${totalPages}`}
+                : `${total.toLocaleString()} source${total === 1 ? "" : "s"}. Page ${page} of ${totalPages}. ${pageSize} per page.`}
           </p>
           <div className="flex gap-2">
             <Button

@@ -42,7 +42,8 @@ describe("damage evidence viewer", () => {
     ).toBeInTheDocument()
   })
 
-  it("shows each attached image as an on-page preview", () => {
+  it("shows each attached image as a thumbnail with View", async () => {
+    const user = userEvent.setup()
     renderPanel(
       [],
       [
@@ -51,15 +52,22 @@ describe("damage evidence viewer", () => {
       ],
     )
 
-    expect(screen.getByRole("img", { name: "Photo 1" })).toHaveAttribute(
+    expect(screen.getByRole("img", { name: "Evidence photo" })).toHaveAttribute(
       "src",
       "blob:photo-a",
     )
-    expect(screen.getByRole("img", { name: "Photo 2" })).toHaveAttribute(
+    expect(
+      screen.getByRole("img", { name: "Evidence photo 2" }),
+    ).toHaveAttribute("src", "blob:photo-b")
+    const viewButtons = screen.getAllByRole("button", { name: "View" })
+    expect(viewButtons).toHaveLength(2)
+    await user.click(viewButtons[0]!)
+    expect(await screen.findByRole("dialog")).toBeInTheDocument()
+    expect(screen.getByText("Evidence (2)")).toBeInTheDocument()
+    expect(screen.getByRole("img", { name: "Evidence photo" })).toHaveAttribute(
       "src",
-      "blob:photo-b",
+      "blob:photo-a",
     )
-    expect(screen.queryByRole("button", { name: "Preview" })).not.toBeInTheDocument()
   })
 
   it("loads a finalized photo preview without a separate Preview click", async () => {
@@ -73,7 +81,7 @@ describe("damage evidence viewer", () => {
     ])
 
     expect(
-      await screen.findByRole("img", { name: "Finalized damage evidence" }),
+      await screen.findByRole("img", { name: "Evidence photo" }),
     ).toHaveAttribute(
       "src",
       "https://example.test/e65e1ff5-dfb1-40ce-8d94-ba892d0e6b60",
@@ -104,7 +112,7 @@ describe("damage evidence viewer", () => {
     )
 
     expect(
-      screen.getByRole("img", { name: "Finalized damage evidence" }),
+      screen.getByRole("img", { name: "Evidence photo" }),
     ).toHaveAttribute("src", "blob:just-captured")
   })
 
@@ -126,7 +134,10 @@ describe("damage evidence viewer", () => {
       </QueryClientProvider>,
     )
 
-    expect(screen.getByRole("img", { name: "Photo 1" })).toBeInTheDocument()
+    expect(
+      screen.getByRole("img", { name: "Evidence photo" }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "View" })).toBeInTheDocument()
     expect(
       screen.getByRole("button", { name: "Delete image" }),
     ).toBeInTheDocument()

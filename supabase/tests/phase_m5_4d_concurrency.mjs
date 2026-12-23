@@ -486,6 +486,7 @@ async function setupShared() {
     declare
       admin_id uuid;
       accounts_id uuid;
+      accounts2_id uuid;
       godown_id uuid;
       verifier_id uuid;
       keeper_id uuid;
@@ -515,6 +516,7 @@ async function setupShared() {
       from (values
         ('admin.${PREFIX}@example.com'),
         ('accounts.${PREFIX}@example.com'),
+        ('accounts2.${PREFIX}@example.com'),
         ('godown.${PREFIX}@example.com'),
         ('verifier.${PREFIX}@example.com'),
         ('keeper.${PREFIX}@example.com')
@@ -523,12 +525,14 @@ async function setupShared() {
 
       select id into admin_id from auth.users where email = 'admin.${PREFIX}@example.com';
       select id into accounts_id from auth.users where email = 'accounts.${PREFIX}@example.com';
+      select id into accounts2_id from auth.users where email = 'accounts2.${PREFIX}@example.com';
       select id into godown_id from auth.users where email = 'godown.${PREFIX}@example.com';
       select id into verifier_id from auth.users where email = 'verifier.${PREFIX}@example.com';
       select id into keeper_id from auth.users where email = 'keeper.${PREFIX}@example.com';
 
       insert into public.profiles (id, full_name, is_active) values
         (admin_id, 'admin', true), (accounts_id, 'accounts', true),
+        (accounts2_id, 'accounts2', true),
         (godown_id, 'godown', true), (verifier_id, 'verifier', true),
         (keeper_id, 'keeper', true)
       on conflict (id) do update set is_active = true;
@@ -536,6 +540,8 @@ async function setupShared() {
       select admin_id, roles.id, admin_id from public.roles where code = 'admin' on conflict do nothing;
       insert into public.user_roles (user_id, role_id, assigned_by)
       select accounts_id, roles.id, admin_id from public.roles where code = 'accounts' on conflict do nothing;
+      insert into public.user_roles (user_id, role_id, assigned_by)
+      select accounts2_id, roles.id, admin_id from public.roles where code = 'accounts' on conflict do nothing;
       insert into public.user_roles (user_id, role_id, assigned_by)
       select godown_id, roles.id, admin_id from public.roles where code = 'godown_manager' on conflict do nothing;
       insert into public.user_roles (user_id, role_id, assigned_by)
@@ -549,6 +555,7 @@ async function setupShared() {
       perform public.assign_user_branch(godown_id, branch_id);
       perform public.assign_user_branch(verifier_id, branch_id);
       perform public.assign_user_branch(accounts_id, branch_id);
+      perform public.assign_user_branch(accounts2_id, branch_id);
       perform public.assign_user_branch(keeper_id, branch_id);
       zone_id := public.create_zone(branch_id, '${PREFIX}_z', 'Z', null);
       crate_id := public.create_crate(zone_id, '${PREFIX}_c', 'C', null);
@@ -558,6 +565,7 @@ async function setupShared() {
       insert into public.phase_m54d_race_target (name, value) values
         ('admin', admin_id::text),
         ('accounts', accounts_id::text),
+        ('accounts2', accounts2_id::text),
         ('godown', godown_id::text),
         ('verifier', verifier_id::text),
         ('keeper', keeper_id::text),
@@ -574,7 +582,7 @@ async function raceVerifyVerify() {
   const [x, y] = await raceTwo(
     "VV",
     asUser(
-      "godown",
+      "accounts",
       `
       ${waitBarrier("VV")}
       select public.verify_damage_report(
@@ -583,7 +591,7 @@ async function raceVerifyVerify() {
     `,
     ),
     asUser(
-      "verifier",
+      "accounts2",
       `
       ${waitBarrier("VV")}
       select public.verify_damage_report(
@@ -614,7 +622,7 @@ async function raceVerifyReturn() {
   const [x, y] = await raceTwo(
     "VR",
     asUser(
-      "godown",
+      "accounts",
       `
       ${waitBarrier("VR")}
       select public.verify_damage_report(
@@ -623,7 +631,7 @@ async function raceVerifyReturn() {
     `,
     ),
     asUser(
-      "verifier",
+      "accounts2",
       `
       ${waitBarrier("VR")}
       select public.return_damage_report(
@@ -657,7 +665,7 @@ async function raceVerifyReject() {
   const [x, y] = await raceTwo(
     "VJ",
     asUser(
-      "godown",
+      "accounts",
       `
       ${waitBarrier("VJ")}
       select public.verify_damage_report(
@@ -666,7 +674,7 @@ async function raceVerifyReject() {
     `,
     ),
     asUser(
-      "verifier",
+      "accounts2",
       `
       ${waitBarrier("VJ")}
       select public.reject_damage_report(

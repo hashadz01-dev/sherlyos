@@ -144,6 +144,12 @@ export function mapDamageMutationError(
   if (/shop-return damage requires confirmed physical custody/i.test(raw)) {
     return "Shop-return physical custody is not confirmed."
   }
+  if (/no quarantine crate can accept the requested quantity/i.test(raw)) {
+    return "No Zone F quarantine crate has room for this quantity."
+  }
+  if (/zone F quarantine layout is incomplete/i.test(raw)) {
+    return "Zone F quarantine crates are incomplete for this godown."
+  }
   if (/quarantine transfer requires verified storage damage/i.test(raw)) {
     return "Only verified storage damage can be transferred to quarantine."
   }
@@ -200,6 +206,12 @@ export function mapDamageMutationError(
   }
   if (/damaged quantity exceeds the receipt line/i.test(raw)) {
     return "These damaged cases exceed the remaining quantity on the receipt line."
+  }
+  if (/damaged quantity exceeds the remaining cases on this dispatch/i.test(raw)) {
+    return "These damaged cases exceed the remaining quantity on this dispatch."
+  }
+  if (/damage_reports_open_transit_dispatch_idx/i.test(raw)) {
+    return "This dispatch already has transit damage on another report. Add only the remaining cases."
   }
   if (/photographic evidence is required/i.test(raw)) {
     return "Finalized photographic evidence is required."

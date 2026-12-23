@@ -18,10 +18,14 @@ export function useDamageAccess() {
   const canRead =
     can("damage.read") ||
     can("damage.shop_return.record") ||
+    can("damage.inbound.verify") ||
     can("operations.monitor")
   const canRecord = can("damage.record")
   const canShopReturnRecord = can("damage.shop_return.record")
+  // Store Keeper damage.verify still gates custody, shop-return filing, and warehouse reads.
   const canVerify = can("damage.verify")
+  // Accounts verifies every submitted damage scenario.
+  const canVerifyInbound = can("damage.inbound.verify")
   // Stock-changing disposition is separate from inspection verify.
   const canDisposition = can("damage.disposition")
   const canDispose = can("damage.dispose")
@@ -33,9 +37,10 @@ export function useDamageAccess() {
     !canRead &&
     !canRecord &&
     !canShopReturnRecord &&
-    !canVerify
-  const isAdminMonitor = canMonitor && !canVerify
-  const showVerificationQueues = canVerify || canMonitor
+    !canVerify &&
+    !canVerifyInbound
+  const isAdminMonitor = canMonitor && !canVerify && !canVerifyInbound
+  const showVerificationQueues = canVerifyInbound || canMonitor
   const showDispositionQueues = canDisposition || canMonitor
   const showExceptionalQueues = damageExceptionalQueuePermissions.some(
     (permission) => can(permission),
@@ -56,6 +61,9 @@ export function useDamageAccess() {
   /** Salesperson DMG-06 surface: shop-return only, no warehouse queues. */
   const isShopReturnReporterOnly =
     canShopReturnRecord && !canRecord && !canVerify
+  /** Accounts verification surface: every submitted scenario, no warehouse recording. */
+  const isInboundVerifierOnly =
+    canVerifyInbound && !canRecord && !canVerify && !canShopReturnRecord
 
   return {
     loading: access.loading,
@@ -68,12 +76,14 @@ export function useDamageAccess() {
     canRecord,
     canShopReturnRecord,
     canVerify,
+    canVerifyInbound,
     canDisposition,
     canDispose,
     canMonitor,
     canTransitOnly,
     isAdminMonitor,
     isShopReturnReporterOnly,
+    isInboundVerifierOnly,
     showVerificationQueues,
     showDispositionQueues,
     showExceptionalQueues,

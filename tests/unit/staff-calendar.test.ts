@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest"
-import { classifyStaffDay, countPresentDays } from "@/lib/attendance/staff-calendar"
+import {
+  classifyStaffDay,
+  classifyStaffMonth,
+  countPresentDays,
+} from "@/lib/attendance/staff-calendar"
 import { buildMonthGrid, shiftMonth } from "@/lib/leave/calendar-grid"
 import type { Holiday, LeaveApplication } from "@/lib/leave/api"
 import { findNavigationItem } from "@/app/navigation"
@@ -104,6 +108,78 @@ describe("staff day classification", () => {
         leaveApplications: [],
       }).kind,
     ).toBe("lop")
+  })
+
+  it("keeps a repeated morning punch-in as In and leaves Out blank", () => {
+    const view = classifyStaffDay({
+      dateKey: "2026-12-12",
+      todayKey: "2026-12-23",
+      punch: {
+        first_punch_at: "2026-12-12T08:18:16+05:30",
+        last_punch_at: "2026-12-12T08:18:31+05:30",
+        punch_count: 3,
+      },
+      holidays: [],
+      leaveApplications: [],
+      shiftStart: "08:30",
+      shiftEnd: "17:30",
+    })
+    expect(view.inTime).toContain("08:18")
+    expect(view.outTime).toBeNull()
+  })
+
+  it("shows Out only for a same-day punch in the shift-end window", () => {
+    const view = classifyStaffDay({
+      dateKey: "2026-12-12",
+      todayKey: "2026-12-23",
+      punch: {
+        first_punch_at: "2026-12-12T08:18:43+05:30",
+        last_punch_at: "2026-12-12T17:17:37+05:30",
+        punch_count: 2,
+      },
+      holidays: [],
+      leaveApplications: [],
+      shiftStart: "08:30",
+      shiftEnd: "17:30",
+    })
+    expect(view.inTime).toContain("08:18")
+    expect(view.outTime).toContain("05:17")
+  })
+
+  it("does not carry the next day's punch-in onto the previous day", () => {
+    const views = classifyStaffMonth({
+      dateKeys: ["2026-12-11", "2026-12-12"],
+      todayKey: "2026-12-23",
+      punches: new Map([
+        [
+          "2026-12-11",
+          {
+            first_punch_at: "2026-12-11T08:23:32+05:30",
+            last_punch_at: "2026-12-11T08:23:32+05:30",
+            punch_count: 1,
+          },
+        ],
+        [
+          "2026-12-12",
+          {
+            first_punch_at: "2026-12-12T08:18:16+05:30",
+            last_punch_at: "2026-12-12T08:18:31+05:30",
+            punch_count: 3,
+          },
+        ],
+      ]),
+      holidays: [],
+      leaveApplications: [],
+      shiftStart: "08:30",
+      shiftEnd: "17:30",
+      now: new Date("2026-12-23T12:00:00+05:30"),
+    })
+    expect(views.get("2026-12-11")?.inTime).toContain("08:23")
+    expect(views.get("2026-12-11")?.outTime).toBeNull()
+    expect(views.get("2026-12-12")?.inTime).toContain("08:18")
+    expect(views.get("2026-12-12")?.outTime).toBeNull()
+    expect(views.get("2026-12-11")?.kind).toBe("half_lop")
+    expect(views.get("2026-12-12")?.kind).toBe("half_lop")
   })
 
   it("counts present days only", () => {

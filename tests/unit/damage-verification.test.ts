@@ -27,9 +27,33 @@ const eligibleVerify = {
 }
 
 describe("verification eligibility", () => {
-  it("allows GM verification of submitted inbound with finalized evidence", () => {
+  it("allows Accounts verification of submitted inbound with finalized evidence", () => {
     expect(canVerifyDamageReport(eligibleVerify)).toBe(true)
     expect(collectVerificationBlockers(eligibleVerify)).toHaveLength(0)
+  })
+
+  it("blocks Store Keeper verification of receiving damage", () => {
+    expect(
+      collectVerificationBlockers({
+        ...eligibleVerify,
+        canVerify: false,
+      }).some((row) =>
+        row.message.includes("Accounts verification requires"),
+      ),
+    ).toBe(true)
+  })
+
+  it("blocks Store Keeper verification of warehouse damage", () => {
+    expect(
+      collectVerificationBlockers({
+        ...eligibleVerify,
+        scenario: "storage",
+        isolatedCases: 2,
+        canVerify: false,
+      }).some((row) =>
+        row.message.includes("Accounts verification requires"),
+      ),
+    ).toBe(true)
   })
 
   it("lets a Store Keeper verify a salesperson shop return after custody", () => {
@@ -52,7 +76,7 @@ describe("verification eligibility", () => {
     )
   })
 
-  it("blocks Store Keeper verification without damage.verify", () => {
+  it("blocks verification without the matching decision permission", () => {
     expect(
       canVerifyDamageReport({ ...eligibleVerify, canVerify: false }),
     ).toBe(false)
@@ -370,6 +394,12 @@ describe("verification queue labels and error mapping", () => {
         "verify",
       ),
     ).toMatch(/reporter cannot verify/i)
+    expect(
+      mapDamageMutationError(
+        new Error("no quarantine crate can accept the requested quantity"),
+        "verify",
+      ),
+    ).toMatch(/Zone F quarantine crate/i)
     expect(
       mapDamageMutationError(new Error("Failed to fetch"), "writeoff"),
     ).toMatch(/refresh the report/i)

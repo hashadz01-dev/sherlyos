@@ -1,6 +1,6 @@
 import type { StockBalance, StockLotBalance } from "@/lib/inventory/api"
 import type { VisualSlot } from "@/lib/warehouse/capacity"
-import { formatCases } from "@/lib/warehouse/capacity"
+import { formatCasesAndPieces } from "@/lib/masters/pack-quantity"
 
 export function InventoryDetailsPanel({
   slot,
@@ -65,7 +65,7 @@ export function InventoryDetailsPanel({
           </div>
           <div>
             <dt className="text-xs text-muted-foreground">Quantity in this lot or line</dt>
-            <dd>{formatCases(slot.slice.quantity)}</dd>
+            <dd>{formatCasesAndPieces(slot.slice.quantity)}</dd>
           </div>
           <div>
             <dt className="text-xs text-muted-foreground">Expiry</dt>
@@ -86,7 +86,7 @@ export function InventoryDetailsPanel({
         {products.map((product) => (
           <li key={product.product_id}>
             {product.product_sku} · {product.product_name} ·{" "}
-            {formatCases(product.quantity)}
+            {formatCasesAndPieces(product.quantity)}
           </li>
         ))}
       </ul>
@@ -95,7 +95,7 @@ export function InventoryDetailsPanel({
           {lots.map((lot) => (
             <li key={lot.lot_id}>
               {lot.product_sku} lot {lot.manufacturer_lot_code ?? lot.lot_id} ·{" "}
-              {formatCases(lot.quantity)} · {lot.lot_status}
+              {formatCasesAndPieces(lot.quantity)} · {lot.lot_status}
               {lot.expiry_date ? ` · expiry ${lot.expiry_date}` : ""}
             </li>
           ))}

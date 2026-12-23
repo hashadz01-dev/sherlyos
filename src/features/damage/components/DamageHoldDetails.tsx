@@ -1,5 +1,5 @@
 import {
-  formatCases,
+  formatCasesAndPieces,
   formatHoldKind,
   formatHoldStatus,
 } from "@/features/damage/utils/labels"
@@ -26,7 +26,7 @@ export function DamageHoldDetails({ holds }: { holds: DamageHoldRow[] }) {
             <th className="py-2 pr-3">Crate</th>
             <th className="py-2 pr-3">Zone</th>
             <th className="py-2 pr-3">Lot</th>
-            <th className="py-2 pr-3">Cases</th>
+            <th className="py-2 pr-3">Cases and pieces</th>
             <th className="py-2 pr-3">Reservation</th>
             <th className="py-2 pr-3">Stock txn</th>
           </tr>
@@ -49,7 +49,9 @@ export function DamageHoldDetails({ holds }: { holds: DamageHoldRow[] }) {
               <td className="py-2 pr-3 font-mono text-xs">
                 {hold.lot_id ? hold.lot_id.slice(0, 8) : "—"}
               </td>
-              <td className="py-2 pr-3">{formatCases(hold.quantity_cases)}</td>
+              <td className="py-2 pr-3">
+                {formatCasesAndPieces(hold.quantity_cases)}
+              </td>
               <td className="py-2 pr-3 font-mono text-xs">
                 {hold.source_reservation_id
                   ? hold.source_reservation_id.slice(0, 8)

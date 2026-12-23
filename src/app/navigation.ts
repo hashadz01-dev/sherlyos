@@ -4,6 +4,7 @@ import {
   Car,
   ChartColumn,
   ChartNoAxesCombined,
+  CircleHelp,
   ClipboardCheck,
   History,
   Layers,
@@ -663,12 +664,16 @@ export const navigationItems: AppNavItem[] = [
     hideInSidebar: true,
   },
   {
-    to: "/settings",
-    label: "Settings",
-    title: "Settings",
-    description: "Account details and app updates for this workspace.",
+    // Any signed-in godown user can open the full manual. No role filter.
+    // The footer Help manual link is the entry point; keep the route for titles.
+    to: "/guide",
+    label: "Help manual",
+    title: "Help manual",
+    description:
+      "Step-by-step user manuals for order to delivery, damage, receiving, and daily stock verification.",
     group: "Administration",
-    icon: Settings,
+    icon: CircleHelp,
+    hideInSidebar: true,
   },
   {
     to: "/statutory",
@@ -717,6 +722,15 @@ export const navigationItems: AppNavItem[] = [
     group: "Administration",
     icon: UserRound,
     permission: "employees.manage",
+  },
+  {
+    // Last sidebar entry so account settings stay at the bottom of Administration.
+    to: "/settings",
+    label: "Settings",
+    title: "Settings",
+    description: "Account details and app updates for this workspace.",
+    group: "Administration",
+    icon: Settings,
   },
 ]
 

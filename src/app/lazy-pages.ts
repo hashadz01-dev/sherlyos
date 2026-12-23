@@ -34,6 +34,11 @@ export const NotFoundPage = lazy(() =>
     default: m.NotFoundPage,
   })),
 )
+export const HelpManualPage = lazy(() =>
+  import("@/features/help/HelpManualPage").then((m) => ({
+    default: m.HelpManualPage,
+  })),
+)
 export const OrdersPage = lazy(() =>
   import("@/features/orders/OrdersPage").then((m) => ({
     default: m.OrdersPage,

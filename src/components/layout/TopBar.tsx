@@ -1,5 +1,5 @@
-import { Bell, Menu } from "lucide-react"
-import { useNavigate } from "react-router"
+import { Bell, CircleHelp, Menu } from "lucide-react"
+import { Link, useNavigate } from "react-router"
 import { findNavigationItem } from "@/app/navigation"
 import { BrandMark } from "@/components/layout/BrandMark"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
@@ -58,6 +58,11 @@ export function TopBar({ pathname }: { pathname: string }) {
         </p>
       </div>
       <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
+        <Button asChild variant="outline" size="icon">
+          <Link to="/guide" aria-label="Help manual">
+            <CircleHelp />
+          </Link>
+        </Button>
         <Popover>
           <PopoverTrigger asChild>
             <Button

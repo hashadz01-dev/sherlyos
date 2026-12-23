@@ -11,6 +11,7 @@
 
 - Path: `/alm/leave` — tabs for **Leave approvals** and **Apply leave**.
 - Admin reviews office leave. Rani Maijo reviews Driver, Helper, Sales Executive, and Store Keeper leave.
+- Pending leave shows as a rounded count on **Leave & Applications** in the sidebar and on the matching tab. One waiting application shows `1`. The same pending-count badge is used on other modules that have a work queue.
 - Permissions: `leave.apply` and/or reviewer access (`RequireAnyPermission` plus `leave_can_review`).
 - Legacy `/alm/leave-approvals` redirects to `/alm/leave?tab=approvals`.
 - Approve writes used days. Reject leaves the balance unchanged. A person cannot review their own leave.
@@ -20,9 +21,9 @@
 - **Profile** (`/alm/profile`) opens from the shortcut at the bottom of the sidebar, with the person’s photo or initials. It is not listed again under ALM.
 - Own Profile uses a pencil on the photo. The menu offers **Change picture** or **Add picture**, and **Remove picture** when a photo is set. After a picture is chosen, it opens centered in a circle and can be dragged left, right, up, or down and zoomed before save. Photos are JPEG, PNG, or WebP, up to 5 MB, and show on Profile and the sidebar shortcut.
 - The page uses the same banner and card layout as the HR employee profile, and loads own data via `alm_get_my_profile`: photo, contact/work details, shift, today’s In/Out, casual leave, month punch-in calendar, and punch-in record. Today’s punch box and the attendance calendar sit at the top of the page, under the profile banner. Statutory, bank, and salary stay on the admin employee page.
-- Profile shows today’s punch, the month calendar, and the punch-in record across every punch-in device.
+- Profile shows today’s punch, the month calendar, and the punch-in record across every punch-in device. Out on those views follows the same shift-end window as Daily register: a second morning punch is not treated as punch-out.
 - Own profile details sit in one **Profile** card (contact, personal, work, shift, and address). Shift hours appear there as **8:30 AM – 5:30 PM** unless HR recorded a different shift. The Employment, Shift & schedule, and Address cards are not shown. Date of exit, Work location, and Notes stay off this page.
-- **Edit profile** on the banner lets the signed-in employee update name, phone, email, date of birth, gender, emergency contact, and address via `alm_update_my_profile`. Designation, department, shift, and leave stay HR-controlled.
+- **Edit profile** on the banner opens a centered modal with the editable fields: name, phone, email, date of birth, gender, emergency contact, and address. Save writes those values via `alm_update_my_profile`. Designation, department, shift, and leave stay HR-controlled.
 - Unlinked logins still showcase the sign-in name. Punch and leave figures appear after Admin links the login to an HR employee.
 - Owner designation is leave-only: punch tiles and the punch-in table stay hidden.
 
@@ -42,6 +43,7 @@
 
 - Path: `/alm/staff-calendar` (needs `attendance.read`). Optional `?emp=<employee-id>`.
 - Left: searchable active staff (Owner / punch-exempt designations excluded). Right: month grid coloured by present / ½ LOP / LOP / leave / holiday / weekly off from punches, leave applications, and the holiday calendar.
+- Each IST day’s punches stay on that day. Calendar In is the first punch. Out is shown only when a later punch falls in the shift-end window; a repeated morning punch-in, or a missing evening punch-out, leaves Out blank. The next day’s punch-in appears on the next day.
 
 ## Attendance config
 

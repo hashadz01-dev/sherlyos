@@ -1,9 +1,9 @@
 import {
-  formatCases,
+  formatCasesAndPieces,
   formatDamageScenario,
 } from "@/features/damage/utils/labels"
 import type { DraftLine } from "@/features/damage/utils/draft"
-import { totalDraftCases } from "@/features/damage/utils/draft"
+import { parseCartonQuantity, totalDraftCases } from "@/features/damage/utils/draft"
 import type { SubmitBlocker } from "@/features/damage/utils/submit"
 import type { DamageScenario } from "@/lib/damage/rules"
 
@@ -41,8 +41,10 @@ export function DamageSubmitReview({
           <dd>{lines.length}</dd>
         </div>
         <div className="min-w-0">
-          <dt className="text-muted-foreground">Total cases</dt>
-          <dd className="break-words">{formatCases(totalDraftCases(lines))}</dd>
+          <dt className="text-muted-foreground">Total cases and pieces</dt>
+          <dd className="break-words">
+            {formatCasesAndPieces(totalDraftCases(lines))}
+          </dd>
         </div>
         <div className="min-w-0 sm:col-span-2">
           <dt className="text-muted-foreground">Finalized evidence</dt>
@@ -56,7 +58,7 @@ export function DamageSubmitReview({
             {line.product_sku || "Product"}
             {line.crate_code ? ` · ${line.crate_code}` : ""}
             {line.lot_id ? ` · lot ${line.lot_id.slice(0, 8)}` : ""} ·{" "}
-            {line.quantity_cases} cases
+            {formatCasesAndPieces(parseCartonQuantity(line.quantity_cases) ?? 0)}
             {line.damage_reason ? ` · ${line.damage_reason}` : ""}
           </li>
         ))}

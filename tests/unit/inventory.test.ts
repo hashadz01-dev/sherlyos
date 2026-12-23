@@ -30,7 +30,7 @@ describe("inventory navigation", () => {
       "stock.read",
     )
     expect(findNavigationItem("/inventory/lots")?.title).toBe("Lot stock")
-    expect(navigationItems.at(-1)?.to).toBe("/users-roles")
+    expect(navigationItems.at(-1)?.to).toBe("/settings")
   })
 
   it("keeps the lot stock tab inside the inventory workspace", () => {

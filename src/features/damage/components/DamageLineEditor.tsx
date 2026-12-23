@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useState } from "react"
 import { Link } from "react-router"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -14,65 +14,14 @@ import type {
   DamageSourceItem,
   DamageStorageLotOption,
 } from "@/lib/damage/api"
-import { clientDamageClassifications } from "@/features/damage/utils/labels"
+import {
+  formatCasesAndPieces,
+  impliedDamageReason,
+} from "@/features/damage/utils/labels"
 import type { DamageScenario } from "@/lib/damage/rules"
 
-const OTHER_REASON = "Other"
-/** Ignore accidental keystrokes (e.g. "R", "f") — only promote real custom labels. */
-const MIN_CUSTOM_REASON_LENGTH = 3
-
-function isBuiltInReason(reason: string) {
-  return (clientDamageClassifications as readonly string[]).includes(reason)
-}
-
-/** True when free-text is long enough to join the dropdown as its own option. */
-function isPromotableCustomReason(reason: string) {
-  const trimmed = reason.trim()
-  return (
-    trimmed.length >= MIN_CUSTOM_REASON_LENGTH &&
-    trimmed !== OTHER_REASON &&
-    !isBuiltInReason(trimmed)
-  )
-}
-
-/** Drop single-keystroke junk so it cannot stick as the line reason. */
-function isJunkReason(reason: string) {
-  const trimmed = reason.trim()
-  if (!trimmed || trimmed === OTHER_REASON) return false
-  if (isBuiltInReason(trimmed)) return false
-  return !isPromotableCustomReason(trimmed)
-}
-
-/** Built-in list plus session custom reasons (typed when Other is chosen). */
-function reasonOptions(extra: string[]) {
-  const seen = new Set<string>()
-  const options: string[] = []
-  for (const value of [...clientDamageClassifications, ...extra]) {
-    const trimmed = value.trim()
-    if (!trimmed || seen.has(trimmed)) continue
-    // Keep Other last so custom labels sit with the fixed list.
-    if (trimmed === OTHER_REASON) continue
-    // Skip junk / single-keystroke extras so they never become select values.
-    if (!isBuiltInReason(trimmed) && !isPromotableCustomReason(trimmed)) {
-      continue
-    }
-    seen.add(trimmed)
-    options.push(trimmed)
-  }
-  options.push(OTHER_REASON)
-  return options
-}
-
-/** Select value when the line is not in Other-entry mode. */
-function selectValueForReason(reason: string, options: string[]) {
-  const trimmed = reason.trim()
-  if (!trimmed || isJunkReason(trimmed)) return ""
-  if (trimmed === OTHER_REASON) return OTHER_REASON
-  if (isBuiltInReason(trimmed)) return trimmed
-  // Picked a previously promoted custom label from the dropdown.
-  if (options.includes(trimmed)) return trimmed
-  return OTHER_REASON
-}
+/** Damaged-product source rows stay at ten so a long receipt can be paged. */
+const SOURCE_LINE_PAGE_SIZE = 10
 
 export type ClaimingDamageReport = {
   id: string
@@ -104,10 +53,10 @@ function lotsForGrain(
   )
 }
 
-function formatLotLabel(lot: DamageStorageLotOption) {
+function formatLotLabel(lot: DamageStorageLotOption, availableLabel: string) {
   const code = lot.manufacturer_lot_code?.trim() || lot.lot_id.slice(0, 8)
   const expiry = lot.expiry_date ? ` · exp ${lot.expiry_date}` : ""
-  return `${code}${expiry} · avail ${lot.available_cases}`
+  return `${code}${expiry} · avail ${availableLabel}`
 }
 
 export function DamageLineEditor({
@@ -118,6 +67,7 @@ export function DamageLineEditor({
   disabled,
   onChange,
   savedOwnByReceiptLine = {},
+  savedOwnByTransitGrain = {},
   claimingReports = [],
 }: {
   scenario: DamageScenario
@@ -128,51 +78,47 @@ export function DamageLineEditor({
   onChange: (lines: DraftLine[]) => void
   /** Saved quantity on this draft, keyed by receipt line. */
   savedOwnByReceiptLine?: Record<string, number>
+  /** Saved quantity on this draft, keyed by product/crate/lot. */
+  savedOwnByTransitGrain?: Record<string, number>
   claimingReports?: ClaimingDamageReport[]
 }) {
   const inbound = scenario === "refill_supply" || scenario === "unloading"
   const reserved = scenario === "loading" || scenario === "transit"
   const storageLike = scenario === "storage" || scenario === "shop_return"
+  // Report notes carry the narrative. The stored line reason comes from the scenario.
+  const scenarioReason = impliedDamageReason(scenario)
   const requireStorageLot =
     scenario === "storage" && catalogs.dual_write_enabled === true
   const sourceLines = source?.lines ?? []
-  // Custom reasons typed under Other — stay in the dropdown for this form session.
-  const [customReasons, setCustomReasons] = useState<string[]>([])
-  // Specify-field text while Other is selected (full sentence; not committed mid-word).
-  const [otherDraftByKey, setOtherDraftByKey] = useState<Record<string, string>>(
-    {},
-  )
-  // true = keep Specify open; false = user picked a list option (including a custom one).
-  const [otherModeByKey, setOtherModeByKey] = useState<
-    Record<string, boolean>
-  >({})
-  // Promote free-text from lines that are not mid-edit in Specify (avoids one-word options).
-  const reasonChoices = useMemo(() => {
-    const fromLines = lines
-      .filter((line) => otherModeByKey[line.key] !== true)
-      .map((line) => line.damage_reason.trim())
-      .filter((reason) => isPromotableCustomReason(reason))
-    return reasonOptions([...customReasons, ...fromLines])
-  }, [customReasons, lines, otherModeByKey])
+  // Damage quantities are whole cases. Each product row still shows the loose piece count.
+  function quantityLabel(cases: number, pieces = 0) {
+    return formatCasesAndPieces(cases, pieces)
+  }
+  /** Transit remaining includes this draft's saved cases so an edit does not hide its own quantity. */
+  function transitRemaining(
+    sourceLine: NonNullable<DamageSourceItem["lines"]>[number],
+  ) {
+    const listed = sourceLine.remaining_cases ?? sourceLine.reserved_cases ?? 0
+    if (scenario !== "transit") return listed
+    const grain = `${sourceLine.product_id}:${sourceLine.crate_id ?? ""}:${sourceLine.lot_id ?? ""}`
+    const own = savedOwnByTransitGrain[grain] ?? 0
+    const reserved = sourceLine.reserved_cases ?? listed + own
+    return Math.min(reserved, listed + own)
+  }
+  const [sourceLinePage, setSourceLinePage] = useState(1)
 
-  // Strip stuck junk like "R" / "f" from draft lines so the select stays clean.
+  // Keep every line on the scenario reason so save still has a stored value.
   useEffect(() => {
-    if (!lines.some((line) => isJunkReason(line.damage_reason))) return
+    if (!scenarioReason) return
+    if (!lines.some((line) => line.damage_reason !== scenarioReason)) return
     onChange(
       lines.map((line) =>
-        isJunkReason(line.damage_reason)
-          ? { ...line, damage_reason: "" }
-          : line,
+        line.damage_reason === scenarioReason
+          ? line
+          : { ...line, damage_reason: scenarioReason },
       ),
     )
-  }, [lines, onChange])
-
-  function rememberCustomReason(reason: string) {
-    const trimmed = reason.trim()
-    if (!isPromotableCustomReason(trimmed)) return
-    if (customReasons.includes(trimmed)) return
-    setCustomReasons((current) => [...current, trimmed])
-  }
+  }, [lines, onChange, scenarioReason])
 
   function patch(index: number, partial: Partial<DraftLine>) {
     onChange(
@@ -180,47 +126,6 @@ export function DamageLineEditor({
         current === index ? { ...line, ...partial } : line,
       ),
     )
-  }
-
-  function isInOtherMode(line: DraftLine) {
-    const flagged = otherModeByKey[line.key]
-    if (flagged === true) return true
-    if (flagged === false) return false
-    const trimmed = line.damage_reason.trim()
-    if (!trimmed || isJunkReason(trimmed)) return false
-    if (trimmed === OTHER_REASON) return true
-    if (isBuiltInReason(trimmed)) return false
-    // Existing free-text reason — open Specify so the full value stays editable.
-    return true
-  }
-
-  function otherDraftFor(line: DraftLine) {
-    if (Object.prototype.hasOwnProperty.call(otherDraftByKey, line.key)) {
-      return otherDraftByKey[line.key] ?? ""
-    }
-    const trimmed = line.damage_reason.trim()
-    if (!trimmed || trimmed === OTHER_REASON || isBuiltInReason(trimmed)) {
-      return ""
-    }
-    return trimmed
-  }
-
-  /** Persist Specify text for save/validate without adding dropdown options yet. */
-  function syncOtherReason(index: number, raw: string) {
-    const trimmed = raw.trim()
-    if (!trimmed || isJunkReason(trimmed)) {
-      patch(index, { damage_reason: OTHER_REASON })
-      return
-    }
-    patch(index, { damage_reason: trimmed })
-  }
-
-  /** After the full reason is typed, add it to the dropdown; keep Specify open. */
-  function commitOtherReason(line: DraftLine, index: number, raw: string) {
-    setOtherModeByKey((current) => ({ ...current, [line.key]: true }))
-    setOtherDraftByKey((current) => ({ ...current, [line.key]: raw }))
-    syncOtherReason(index, raw)
-    rememberCustomReason(raw)
   }
 
   function availabilityFor(
@@ -246,7 +151,7 @@ export function DamageLineEditor({
     }
     const available = inbound
       ? availabilityFor(sourceLine).remaining
-      : (sourceLine.remaining_cases ?? sourceLine.reserved_cases ?? 1)
+      : transitRemaining(sourceLine)
     if (available < 1) return
     onChange([
       ...lines,
@@ -256,7 +161,7 @@ export function DamageLineEditor({
         product_sku: sourceLine.product_sku,
         product_name: sourceLine.product_name,
         quantity_cases: String(available),
-        damage_reason: "",
+        damage_reason: scenarioReason,
         crate_id: sourceLine.crate_id ?? "",
         crate_code: sourceLine.crate_code ?? "",
         lot_id: sourceLine.lot_id ?? "",
@@ -270,6 +175,25 @@ export function DamageLineEditor({
   // Shop return can only name products already billed on a reviewed invoice.
   const shopReturnHasSoldProducts =
     scenario !== "shop_return" || shopReturnProducts.length > 0
+  const sourceLineTotal = sourceLines.length
+  const sourceLinePages = Math.max(
+    1,
+    Math.ceil(sourceLineTotal / SOURCE_LINE_PAGE_SIZE),
+  )
+  const sourceLinePageSafe = Math.min(sourceLinePage, sourceLinePages)
+  const pagedSourceLines = sourceLines.slice(
+    (sourceLinePageSafe - 1) * SOURCE_LINE_PAGE_SIZE,
+    sourceLinePageSafe * SOURCE_LINE_PAGE_SIZE,
+  )
+
+  // A new source starts the product table on the first page.
+  useEffect(() => {
+    setSourceLinePage(1)
+  }, [source?.id])
+
+  useEffect(() => {
+    if (sourceLinePage > sourceLinePages) setSourceLinePage(sourceLinePages)
+  }, [sourceLinePage, sourceLinePages])
 
   return (
     <section className="grid min-w-0 max-w-full gap-3">
@@ -289,7 +213,7 @@ export function DamageLineEditor({
                   product_sku: "",
                   product_name: "",
                   quantity_cases: "1",
-                  damage_reason: "",
+                  damage_reason: scenarioReason,
                   crate_id: "",
                   crate_code: "",
                   lot_id: "",
@@ -312,35 +236,37 @@ export function DamageLineEditor({
       ) : null}
 
       {inbound || reserved ? (
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b text-left text-muted-foreground">
-                <th className="py-2 pr-3">Product</th>
-                <th className="py-2 pr-3">Crate</th>
-                <th className="py-2 pr-3">Available</th>
-                <th className="py-2 pr-3" />
+        <div className="overflow-x-auto rounded-2xl bg-card ring-1 ring-border">
+          <table
+            aria-label="Damaged product sources"
+            className="w-full min-w-[32rem] text-left text-sm"
+          >
+            <thead className="border-b border-border text-xs tracking-wide text-muted-foreground uppercase">
+              <tr>
+                <th className="w-full px-4 py-3 font-medium">Product</th>
+                <th className="px-4 py-3 font-medium whitespace-nowrap">Crate</th>
+                <th className="px-4 py-3 font-medium whitespace-nowrap">Available</th>
+                <th className="px-4 py-3 font-medium whitespace-nowrap">Add</th>
               </tr>
             </thead>
             <tbody>
-              {sourceLines.map((sourceLine) => (
+              {pagedSourceLines.map((sourceLine) => (
                 <tr
                   key={`${sourceLine.product_id}-${sourceLine.crate_id}-${sourceLine.receipt_line_id ?? ""}`}
-                  className="border-b last:border-0"
+                  className="border-b border-border/70 last:border-0"
                 >
-                  <td className="py-2 pr-3">
+                  <td className="px-4 py-3">
                     {sourceLine.product_sku} · {sourceLine.product_name}
                   </td>
-                  <td className="py-2 pr-3">{sourceLine.crate_code ?? "—"}</td>
-                  <td className="py-2 pr-3">
-                    {inbound
-                      ? availabilityFor(sourceLine).remaining
-                      : (sourceLine.remaining_cases ??
-                        sourceLine.reserved_cases ??
-                        0)}{" "}
-                    cases
+                  <td className="px-4 py-3">{sourceLine.crate_code ?? "—"}</td>
+                  <td className="px-4 py-3 whitespace-nowrap">
+                    {quantityLabel(
+                      inbound
+                        ? availabilityFor(sourceLine).remaining
+                        : transitRemaining(sourceLine),
+                    )}
                   </td>
-                  <td className="py-2 pr-3">
+                  <td className="px-4 py-3">
                     <Button
                       type="button"
                       variant="outline"
@@ -348,6 +274,13 @@ export function DamageLineEditor({
                       disabled={
                         disabled ||
                         (inbound && availabilityFor(sourceLine).remaining < 1) ||
+                        (reserved && transitRemaining(sourceLine) < 1) ||
+                        lines.some(
+                          (line) =>
+                            line.product_id === sourceLine.product_id &&
+                            (line.crate_id || "") === (sourceLine.crate_id ?? "") &&
+                            (line.lot_id || "") === (sourceLine.lot_id ?? ""),
+                        ) ||
                         Boolean(
                           sourceLine.receipt_line_id &&
                             lines.some(
@@ -369,8 +302,40 @@ export function DamageLineEditor({
         </div>
       ) : null}
 
-      {inbound && sourceLines.length > 0
-        ? sourceLines.map((sourceLine) => {
+      {(inbound || reserved) && sourceLineTotal > 0 ? (
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-xs text-muted-foreground">
+            {sourceLineTotal.toLocaleString()} product
+            {sourceLineTotal === 1 ? "" : "s"}. Page {sourceLinePageSafe} of{" "}
+            {sourceLinePages}. {SOURCE_LINE_PAGE_SIZE} per page.
+          </p>
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              aria-label="Previous products"
+              disabled={sourceLinePageSafe <= 1 || disabled}
+              onClick={() =>
+                setSourceLinePage((current) => Math.max(1, current - 1))
+              }
+            >
+              Previous
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              aria-label="Next products"
+              disabled={sourceLinePageSafe >= sourceLinePages || disabled}
+              onClick={() => setSourceLinePage((current) => current + 1)}
+            >
+              Next
+            </Button>
+          </div>
+        </div>
+      ) : null}
+
+      {inbound && pagedSourceLines.length > 0
+        ? pagedSourceLines.map((sourceLine) => {
             const available = availabilityFor(sourceLine)
             const qtyError = inboundQuantityMessage(
               parseCartonQuantity(
@@ -390,15 +355,23 @@ export function DamageLineEditor({
                 className="grid gap-1 rounded-xl bg-muted/40 px-3 py-2 text-sm"
               >
                 <p>
-                  Receipt damaged: {available.damagedCases} cases
+                  Receipt damaged:{" "}
+                  {quantityLabel(available.damagedCases)}
                 </p>
                 <p>
-                  Already claimed/reserved: {available.claimedByOthers} cases
+                  Already claimed/reserved:{" "}
+                  {quantityLabel(available.claimedByOthers)}
                 </p>
                 {available.ownQuantity > 0 ? (
-                  <p>This draft: {available.ownQuantity} cases</p>
+                  <p>
+                    This draft:{" "}
+                    {quantityLabel(available.ownQuantity)}
+                  </p>
                 ) : null}
-                <p>Available to report: {available.remaining} cases</p>
+                <p>
+                  Available to report:{" "}
+                  {quantityLabel(available.remaining)}
+                </p>
                 {claimingReports.length > 0 ? (
                   <p>
                     These damaged cases are already linked to damage report{" "}
@@ -440,11 +413,6 @@ export function DamageLineEditor({
           const selectedLot = eligibleLots.find(
             (lot) => lot.lot_id === line.lot_id,
           )
-          const inOtherMode = isInOtherMode(line)
-          const reasonSelect = inOtherMode
-            ? OTHER_REASON
-            : selectValueForReason(line.damage_reason, reasonChoices)
-          const otherDraft = otherDraftFor(line)
           return (
           <li
             key={line.key}
@@ -543,7 +511,10 @@ export function DamageLineEditor({
                       </option>
                       {eligibleLots.map((lot) => (
                         <option key={lot.lot_id} value={lot.lot_id}>
-                          {formatLotLabel(lot)}
+                          {formatLotLabel(
+                            lot,
+                            quantityLabel(lot.available_cases),
+                          )}
                         </option>
                       ))}
                     </select>
@@ -553,7 +524,9 @@ export function DamageLineEditor({
                   <div className="grid gap-1 text-xs text-muted-foreground md:col-span-2">
                     <p>
                       Crate on hand:{" "}
-                      {onHand(catalogs, line.crate_id, line.product_id)} cases
+                      {quantityLabel(
+                        onHand(catalogs, line.crate_id, line.product_id),
+                      )}
                     </p>
                     {requireStorageLot && !line.product_id ? null : null}
                     {requireStorageLot &&
@@ -568,10 +541,14 @@ export function DamageLineEditor({
                     ) : null}
                     {selectedLot ? (
                       <p role="status">
-                        Lot physical {selectedLot.on_hand_cases} · reserved{" "}
-                        {selectedLot.reserved_cases} · held{" "}
-                        {selectedLot.held_cases} · available{" "}
-                        {selectedLot.available_cases}
+                        Lot physical{" "}
+                        {quantityLabel(selectedLot.on_hand_cases)}{" "}
+                        · reserved{" "}
+                        {quantityLabel(selectedLot.reserved_cases)}{" "}
+                        · held{" "}
+                        {quantityLabel(selectedLot.held_cases)}{" "}
+                        · available{" "}
+                        {quantityLabel(selectedLot.available_cases)}
                         {selectedLot.expiry_date
                           ? ` · expiry ${selectedLot.expiry_date}`
                           : ""}
@@ -590,6 +567,7 @@ export function DamageLineEditor({
               Quantity (cases)
               <Input
                 inputMode="numeric"
+                aria-label="Quantity (cases)"
                 value={line.quantity_cases}
                 disabled={disabled}
                 onChange={(event) =>
@@ -597,89 +575,9 @@ export function DamageLineEditor({
                 }
               />
             </Label>
-            {/* Stack reason + Other detail full-width — avoid side-by-side half columns. */}
-            <div className="grid min-w-0 gap-3 md:col-span-2">
-              <Label className="grid gap-2 text-sm font-medium">
-                Damage reason
-                <select
-                  className="h-10 w-full min-w-0 max-w-full rounded-lg border border-input bg-transparent px-2.5 text-sm font-normal"
-                  value={reasonSelect}
-                  disabled={disabled}
-                  aria-label="Damage reason"
-                  onChange={(event) => {
-                    const next = event.target.value
-                    if (next === OTHER_REASON) {
-                      const prior = line.damage_reason.trim()
-                      const seed =
-                        prior &&
-                        prior !== OTHER_REASON &&
-                        !isBuiltInReason(prior)
-                          ? prior
-                          : (otherDraftByKey[line.key] ?? "")
-                      setOtherModeByKey((current) => ({
-                        ...current,
-                        [line.key]: true,
-                      }))
-                      setOtherDraftByKey((current) => ({
-                        ...current,
-                        [line.key]: seed,
-                      }))
-                      patch(index, {
-                        damage_reason: seed || OTHER_REASON,
-                      })
-                      return
-                    }
-                    // List pick (built-in or earlier custom) — close Specify.
-                    setOtherModeByKey((current) => ({
-                      ...current,
-                      [line.key]: false,
-                    }))
-                    setOtherDraftByKey((current) => {
-                      const copy = { ...current }
-                      delete copy[line.key]
-                      return copy
-                    })
-                    patch(index, { damage_reason: next })
-                  }}
-                >
-                  <option value="">Select reason</option>
-                  {reasonChoices.map((classification) => (
-                    <option key={classification} value={classification}>
-                      {classification}
-                    </option>
-                  ))}
-                </select>
-              </Label>
-              {inOtherMode ? (
-                <Label className="grid gap-2 text-sm font-medium">
-                  Specify other reason
-                  <Input
-                    maxLength={80}
-                    required
-                    disabled={disabled}
-                    placeholder="Describe the damage reason"
-                    aria-label="Specify other damage reason"
-                    value={otherDraft}
-                    onChange={(event) => {
-                      const value = event.target.value
-                      // Keep Specify open and do not promote mid-sentence into the dropdown.
-                      setOtherModeByKey((current) => ({
-                        ...current,
-                        [line.key]: true,
-                      }))
-                      setOtherDraftByKey((current) => ({
-                        ...current,
-                        [line.key]: value,
-                      }))
-                      syncOtherReason(index, value)
-                    }}
-                    onBlur={(event) =>
-                      commitOtherReason(line, index, event.target.value)
-                    }
-                  />
-                </Label>
-              ) : null}
-            </div>
+            <p className="text-xs text-muted-foreground md:col-span-2">
+              {quantityLabel(parseCartonQuantity(line.quantity_cases) ?? 0)}
+            </p>
             <div>
               <Button
                 type="button"

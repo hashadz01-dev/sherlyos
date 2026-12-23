@@ -47,7 +47,9 @@ export function DashboardPage() {
   const queryClient = useQueryClient()
 
   const canReport = canAny(access, operationsReportPermissions)
-  const canDamage = access.can("damage.read")
+  // Accounts reviews every submitted damage report without warehouse damage.read.
+  const canDamage =
+    access.can("damage.read") || access.can("damage.inbound.verify")
 
   const dashboard = useQuery({
     // Empty branch key matches report pages: unfiltered authorized snapshot.

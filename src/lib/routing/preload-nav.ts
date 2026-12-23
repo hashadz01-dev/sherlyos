@@ -57,6 +57,7 @@ const navLoaders: Record<string, Loader> = {
   "/sales-intelligence": () => import("@/features/sales-intelligence/SalesIntelligencePage"),
   "/sales-commission": () => import("@/features/sales-commission/SalesCommissionPage"),
   "/settings": () => import("@/features/administration/SettingsPage"),
+  "/guide": () => import("@/features/help/HelpManualPage"),
   "/statutory": () => import("@/features/administration/statutory/StatutoryConfigPage"),
   "/employees": () => import("@/features/administration/employees/EmployeesPage"),
   "/godowns": () => import("@/features/administration/godowns/GodownsPage"),

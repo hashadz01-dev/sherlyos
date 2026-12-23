@@ -204,6 +204,8 @@ export type DamageSourceItem = {
   received_date?: string | null
   status?: string | null
   assigned_to?: string | null
+  /** Reporter's own draft or returned transit report for this dispatch. */
+  open_draft_id?: string | null
   lines?: DamageSourceLine[]
 }
 

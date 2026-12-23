@@ -10,6 +10,7 @@ import { ReportTable } from "@/features/reports/ReportTable"
 import { useReportBranchFilter } from "@/features/reports/use-report-branch-filter"
 import { useAuth } from "@/hooks/use-auth"
 import { useDocumentTitle } from "@/hooks/use-document-title"
+import { formatCasesAndPieces } from "@/lib/masters/pack-quantity"
 import { listLotStockReport, reportKeys } from "@/lib/reports/api"
 
 export function LotStockReportPage() {
@@ -30,7 +31,6 @@ export function LotStockReportPage() {
     queryKey: reportKeys.lots(session?.user.id, filters),
     queryFn: () => listLotStockReport(filters),
   })
-
   return (
     <section>
       <PageHeader
@@ -91,7 +91,7 @@ export function LotStockReportPage() {
       </div>
       {report.data ? (
         <ReportTable
-          columns={["Lot", "Status", "Expiry", "Bucket", "Product", "Crate", "Cartons"]}
+          columns={["Lot", "Status", "Expiry", "Bucket", "Product", "Crate", "Cases and pieces"]}
           emptyTitle="No lot balances"
           emptyDescription="Lot rows appear only when real lot records exist. Operational cutover is currently inactive on development."
           page={report.data.page}
@@ -110,7 +110,9 @@ export function LotStockReportPage() {
                 <span className="ml-2 text-muted-foreground">{row.product_sku}</span>
               </td>
               <td className="px-4 py-3">{row.crate_code}</td>
-              <td className="px-4 py-3 text-right">{row.quantity}</td>
+              <td className="px-4 py-3 text-right">
+                {formatCasesAndPieces(row.quantity)}
+              </td>
             </tr>
           ))}
         </ReportTable>

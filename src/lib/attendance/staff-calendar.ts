@@ -13,7 +13,7 @@ import {
   DEFAULT_ATTENDANCE_MERCY_RULES,
   type AttendanceMercyRules,
 } from "@/lib/attendance/mercy-rules"
-import { formatIstTime } from "@/lib/attendance/rules"
+import { dayOutPunchAt, formatIstTime } from "@/lib/attendance/rules"
 import type { Holiday, LeaveApplication } from "@/lib/leave/api"
 
 export type StaffDayKind =
@@ -70,6 +70,8 @@ export function classifyStaffDay(args: {
   punch: StaffDayPunch | null
   holidays: readonly Holiday[]
   leaveApplications: readonly LeaveApplication[]
+  shiftStart?: string | null
+  shiftEnd?: string | null
 }): StaffDayView {
   const { dateKey, todayKey, punch, holidays, leaveApplications } = args
   const holiday = findHolidayCoveringDate(holidays, dateKey)
@@ -111,13 +113,21 @@ export function classifyStaffDay(args: {
   }
 
   if (punch && punch.punch_count > 0) {
-    const hasOut = punch.punch_count > 1 && punch.last_punch_at !== punch.first_punch_at
+    // A later punch on the same IST day is Out only inside the shift-end window.
+    // Repeated morning punch-ins stay In; the next day's punch-in stays on that next day.
+    const outAt = dayOutPunchAt({
+      punchCount: punch.punch_count,
+      lastPunchAt: punch.last_punch_at,
+      workDate: dateKey,
+      shiftStart: args.shiftStart,
+      shiftEnd: args.shiftEnd,
+    })
     return {
       dateKey,
       kind: "present",
       label: "Present",
       inTime: formatIstTime(punch.first_punch_at),
-      outTime: hasOut ? formatIstTime(punch.last_punch_at) : null,
+      outTime: outAt ? formatIstTime(outAt) : null,
       holidayName: holiday?.office_working ? holiday.name : null,
     }
   }
@@ -195,6 +205,8 @@ export function classifyStaffMonth(args: {
       punch,
       holidays: args.holidays,
       leaveApplications: args.leaveApplications,
+      shiftStart: args.shiftStart,
+      shiftEnd: args.shiftEnd,
     })
 
     // Leave, holiday, and weekly off stay ahead of punch LOP.

@@ -79,7 +79,12 @@ export const DASHBOARD_QUICK_ACTIONS: QuickAction[] = [
     id: "damage",
     label: "Review damage reports",
     to: "/damage",
-    anyPermissions: ["damage.read", "damage.record", "damage.verify"],
+    anyPermissions: [
+      "damage.read",
+      "damage.record",
+      "damage.verify",
+      "damage.inbound.verify",
+    ],
   },
   {
     id: "inventory",

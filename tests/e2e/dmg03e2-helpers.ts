@@ -78,7 +78,8 @@ export async function createVerifiedStorageDamage(
   await selectOptionContaining(page, /^Crate/, M82C_SITE.crateACode)
   await selectOptionContaining(page, "Stock lot", input.lotCode)
   await page.getByLabel("Quantity (cases)").fill("1")
-  await page.getByLabel("Damage reason").fill(input.reason)
+  await expect(page.getByLabel("Damage reason")).toHaveCount(0)
+  await page.getByLabel("Report notes").fill(input.reason)
 
   await page.getByRole("button", { name: "Save draft" }).click()
   await expect(page.getByRole("heading", { name: /Edit DMG-/ })).toBeVisible({
@@ -95,7 +96,7 @@ export async function createVerifiedStorageDamage(
     mimeType: "image/png",
     buffer: DMG03E2_PNG,
   })
-  await expect(page.getByAltText("Finalized damage evidence")).toBeVisible({
+  await expect(page.getByAltText("Evidence photo")).toBeVisible({
     timeout: 30_000,
   })
   await page.getByRole("button", { name: "Review and submit" }).click()

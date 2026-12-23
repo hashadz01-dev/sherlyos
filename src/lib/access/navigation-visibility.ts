@@ -13,6 +13,7 @@ export const ADMIN_ONLY_NAV_PATHS = [
  */
 export const ACCOUNTS_ROLE_PERMISSIONS = [
   "accounts.godowns.all",
+  "damage.inbound.verify",
   "collections.read",
   "collections.record",
   "emails.inbox.read",

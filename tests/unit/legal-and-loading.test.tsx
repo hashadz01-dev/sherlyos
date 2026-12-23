@@ -41,6 +41,7 @@ describe("legal pages", () => {
     )
     expect(screen.getByRole("link", { name: "Terms" })).toHaveAttribute("href", "/terms")
     expect(screen.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy")
+    expect(screen.getByRole("link", { name: "Help manual" })).toHaveAttribute("href", "/guide")
   })
 })
 

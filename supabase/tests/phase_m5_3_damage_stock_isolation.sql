@@ -304,21 +304,19 @@ begin
   end if;
 end $$;
 
--- D1 self-verify denied; verifier GM may verify.
+-- D1 Store Keeper / GM cannot verify; Accounts verifies.
 select pg_temp.as_user('godown');
 set local role authenticated;
 select pg_temp.attach_photo(current_setting('sherlyos.dmg03')::uuid);
 do $$
 begin
   perform public.verify_damage_report(current_setting('sherlyos.dmg03')::uuid, 2);
-  raise exception 'self-verify must fail';
+  raise exception 'godown must not verify warehouse damage';
 exception
-  when insufficient_privilege then
-    if sqlerrm not like '%reporter cannot verify%' then raise; end if;
+  when insufficient_privilege then null;
 end $$;
 
-select pg_temp.as_user('verifier');
-select pg_temp.attach_photo(current_setting('sherlyos.dmg03')::uuid);
+select pg_temp.as_user('accounts');
 select public.verify_damage_report(current_setting('sherlyos.dmg03')::uuid, 2);
 
 select pg_temp.as_user('admin');
@@ -449,7 +447,7 @@ begin
   end;
 end $$;
 
-select pg_temp.as_user('verifier');
+select pg_temp.as_user('accounts');
 select public.reject_damage_report(current_setting('sherlyos.dmg06')::uuid, 3, 'not shop damage');
 reset role;
 do $$
@@ -521,9 +519,9 @@ select set_config('sherlyos.dmg03b', (
 ), true);
 select public.submit_damage_report(current_setting('sherlyos.dmg03b')::uuid, 1, 'm53-sub-03b');
 select pg_temp.attach_photo(current_setting('sherlyos.dmg03b')::uuid);
-select pg_temp.as_user('verifier');
-select pg_temp.attach_photo(current_setting('sherlyos.dmg03b')::uuid);
+select pg_temp.as_user('accounts');
 select public.verify_damage_report(current_setting('sherlyos.dmg03b')::uuid, 2);
+select pg_temp.as_user('verifier');
 select set_config('sherlyos.exreq', (
   public.request_exceptional_damage_disposition(
     current_setting('sherlyos.dmg03b')::uuid, 3, 'destroy', 'destroy leaking oil', 'm53-ex-req'

@@ -211,8 +211,8 @@ describe("custody panel and dialog", () => {
 })
 
 describe("hold details and transfer dialog", () => {
-  it("renders hold provenance without treating logical holds as quarantine", () => {
-    render(
+  it("renders hold provenance without treating logical holds as quarantine", async () => {
+    wrap(
       <DamageHoldDetails
         holds={[
           {
@@ -237,6 +237,7 @@ describe("hold details and transfer dialog", () => {
     )
     expect(screen.getByText("On-hand hold")).toBeInTheDocument()
     expect(screen.getByText("Held")).toBeInTheDocument()
+    expect(screen.getByText("2 cases and 0 pieces")).toBeInTheDocument()
     expect(
       screen.queryByText(/physically transferred/i),
     ).not.toBeInTheDocument()
@@ -297,9 +298,8 @@ describe("quarantine table and page", () => {
   })
 
   it("distinguishes isolation classes in the table", () => {
-    render(
-      <MemoryRouter>
-        <DamageQuarantineTable
+    wrap(
+      <DamageQuarantineTable
           rows={[
             quarantineRow,
             {
@@ -312,8 +312,7 @@ describe("quarantine table and page", () => {
               zone_code: "A",
             },
           ]}
-        />
-      </MemoryRouter>,
+        />,
     )
     expect(
       screen.getAllByText(/shop-return quarantine intake/i).length,

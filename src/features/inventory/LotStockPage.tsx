@@ -18,6 +18,7 @@ import { InventoryLinks } from "@/features/inventory/InventoryLinks"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { listStockLotBalances, type StockLotBalance } from "@/lib/inventory/api"
 import { matchesSearch } from "@/lib/masters/filters"
+import { formatCasesAndPieces } from "@/lib/masters/pack-quantity"
 import { formatGodownLabel } from "@/lib/warehouse/labels"
 import { useQuery } from "@tanstack/react-query"
 
@@ -57,7 +58,6 @@ export function LotStockPage() {
       row.lot_origin,
     ])
   })
-
   return (
     <section>
       <PageHeader
@@ -116,12 +116,16 @@ export function LotStockPage() {
                   <RecordHeadCell>Product</RecordHeadCell>
                   <RecordHeadCell>Godown</RecordHeadCell>
                   <RecordHeadCell>Crate</RecordHeadCell>
-                  <RecordHeadCell className="text-right">On-hand cases</RecordHeadCell>
+                  <RecordHeadCell className="text-right">Cases and pieces</RecordHeadCell>
                 </tr>
               </RecordHeader>
               <tbody>
                 {visible.map((row) => (
-                  <LotBalanceRow key={`${row.lot_id}-${row.crate_id}`} row={row} />
+                  <LotBalanceRow
+                    key={`${row.lot_id}-${row.crate_id}`}
+                    row={row}
+                    quantityLabel={formatCasesAndPieces(row.quantity)}
+                  />
                 ))}
               </tbody>
             </RecordTable>
@@ -142,7 +146,13 @@ function lotStatusTone(status: string): StatusTone {
   return "neutral"
 }
 
-function LotBalanceRow({ row }: { row: StockLotBalance }) {
+function LotBalanceRow({
+  row,
+  quantityLabel,
+}: {
+  row: StockLotBalance
+  quantityLabel: string
+}) {
   return (
     <RecordRow>
       <RecordCell>{row.manufacturer_lot_code ?? row.lot_id}</RecordCell>
@@ -156,7 +166,7 @@ function LotBalanceRow({ row }: { row: StockLotBalance }) {
       </RecordCell>
       <RecordCell>{formatGodownLabel({ code: row.godown_code })}</RecordCell>
       <RecordCell>{row.crate_code}</RecordCell>
-      <RecordCell className="text-right font-medium tabular-nums">{row.quantity}</RecordCell>
+      <RecordCell className="text-right font-medium tabular-nums">{quantityLabel}</RecordCell>
     </RecordRow>
   )
 }

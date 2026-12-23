@@ -21,7 +21,7 @@ import { isEditableDamageStatus } from "@/lib/damage/rules"
 import {
   clientWorkflowStatus,
   damageStatusTone,
-  formatCases,
+  formatCasesAndPieces,
   formatClientDamageCategory,
   formatDamageScenario,
   formatDamageStatus,
@@ -166,35 +166,37 @@ export function DamageReportDetailPage() {
               {report.receipt_id ? (
                 <div>
                   <dt className="text-muted-foreground">Receipt</dt>
-                  <dd className="font-mono text-xs">{report.receipt_id}</dd>
+                  {/* Operators know the posted receipt number, not the internal uuid. */}
+                  <dd>{report.receipt_number ?? report.receipt_id.slice(0, 8)}</dd>
                 </div>
               ) : null}
               {report.picking_request_id ? (
                 <div>
                   <dt className="text-muted-foreground">Packing request</dt>
-                  <dd className="font-mono text-xs">
-                    {report.picking_request_id}
+                  <dd>
+                    {report.picking_request_number ??
+                      report.picking_request_id.slice(0, 8)}
                   </dd>
                 </div>
               ) : null}
               {report.dispatch_id ? (
                 <div>
                   <dt className="text-muted-foreground">Dispatch</dt>
-                  <dd className="font-mono text-xs">
-                    {report.dispatch_number ?? report.dispatch_id}
+                  <dd>
+                    {report.dispatch_number ?? report.dispatch_id.slice(0, 8)}
                   </dd>
                 </div>
               ) : null}
               {report.order_id ? (
                 <div>
                   <dt className="text-muted-foreground">Order</dt>
-                  <dd className="font-mono text-xs">{report.order_id}</dd>
+                  <dd>{report.order_number ?? report.order_id.slice(0, 8)}</dd>
                 </div>
               ) : null}
               {report.shop_id ? (
                 <div>
                   <dt className="text-muted-foreground">Shop</dt>
-                  <dd className="font-mono text-xs">{report.shop_id}</dd>
+                  <dd>{report.shop_name ?? report.shop_id.slice(0, 8)}</dd>
                 </div>
               ) : null}
               {!report.receipt_id &&
@@ -216,7 +218,7 @@ export function DamageReportDetailPage() {
             />
           ) : null}
 
-          {access.canViewVerification ? (
+          {access.canVerify || access.canVerifyInbound || access.canMonitor ? (
             <DamageVerificationPanel
               report={report}
               onChanged={() => void detail.refetch()}
@@ -238,11 +240,13 @@ export function DamageReportDetailPage() {
                   <thead>
                     <tr className="border-b text-left text-muted-foreground">
                       <th className="py-2 pr-3">Product</th>
-                      <th className="py-2 pr-3">Cases</th>
+                      <th className="py-2 pr-3">Cases and pieces</th>
                       <th className="py-2 pr-3">Crate</th>
                       <th className="py-2 pr-3">Lot</th>
                       <th className="py-2 pr-3">Reason</th>
-                      <th className="py-2 pr-3">Receipt line</th>
+                      {report.receipt_id ? (
+                        <th className="py-2 pr-3">Receipt</th>
+                      ) : null}
                     </tr>
                   </thead>
                   <tbody>
@@ -252,18 +256,19 @@ export function DamageReportDetailPage() {
                           {line.product_sku} · {line.product_name}
                         </td>
                         <td className="py-2 pr-3">
-                          {formatCases(line.quantity_cases)}
+                          {formatCasesAndPieces(line.quantity_cases)}
                         </td>
                         <td className="py-2 pr-3">{line.crate_code ?? "—"}</td>
                         <td className="py-2 pr-3 font-mono text-xs">
                           {line.lot_id ? line.lot_id.slice(0, 8) : "—"}
                         </td>
                         <td className="py-2 pr-3">{line.damage_reason}</td>
-                        <td className="py-2 pr-3 font-mono text-xs">
-                          {line.receipt_line_id
-                            ? line.receipt_line_id.slice(0, 8)
-                            : "—"}
-                        </td>
+                        {report.receipt_id ? (
+                          <td className="py-2 pr-3">
+                            {/* Show the posted receipt number, not the internal line uuid. */}
+                            {report.receipt_number ?? "—"}
+                          </td>
+                        ) : null}
                       </tr>
                     ))}
                   </tbody>
@@ -279,7 +284,7 @@ export function DamageReportDetailPage() {
             />
           </DetailSection>
 
-          {access.canViewVerification ? (
+          {access.canDisposition || access.canMonitor ? (
             <DamageOrdinaryWriteoffPanel
               report={report}
               onPosted={() => void detail.refetch()}
@@ -301,7 +306,7 @@ export function DamageReportDetailPage() {
 
           <DetailSection title="Evidence">
             {report.status === "submitted" &&
-            (report.reporter_user_id === userId || access.canVerify) ? (
+            report.reporter_user_id === userId ? (
               <DamageEvidenceUploader
                 report={report}
                 onUploaded={() => void detail.refetch()}

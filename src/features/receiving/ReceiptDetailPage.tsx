@@ -39,6 +39,7 @@ import {
   type ReceiptStatus,
 } from "@/lib/receiving/rules"
 import { formatInr } from "@/lib/invoices/rules"
+import { formatCasesAndPieces } from "@/lib/masters/pack-quantity"
 import { notify } from "@/lib/utilities/notify"
 import type { ReceiptFormValues } from "@/lib/validations/receiving"
 import { formatGodownLabel } from "@/lib/warehouse/labels"
@@ -703,10 +704,10 @@ function ReceiptLines({ receipt }: { receipt: StockReceipt }) {
           <tr>
             <th className="px-4 py-3 font-medium">Product</th>
             <th className="px-4 py-3 font-medium">Location</th>
-            <th className="px-4 py-3 text-right font-medium">Document Cases</th>
-            <th className="px-4 py-3 text-right font-medium">Counted Cases</th>
-            <th className="px-4 py-3 text-right font-medium">Damaged Cases</th>
-            <th className="px-4 py-3 text-right font-medium">Accepted Cases</th>
+            <th className="px-4 py-3 text-right font-medium">Document</th>
+            <th className="px-4 py-3 text-right font-medium">Counted</th>
+            <th className="px-4 py-3 text-right font-medium">Damaged</th>
+            <th className="px-4 py-3 text-right font-medium">Accepted</th>
             <th className="px-4 py-3 text-right font-medium">Buy / piece</th>
             <th className="px-4 py-3 text-right font-medium">Sell / piece</th>
           </tr>
@@ -721,10 +722,18 @@ function ReceiptLines({ receipt }: { receipt: StockReceipt }) {
               <td className="px-4 py-3">
                 {line.zone_code} / {line.crate_code}
               </td>
-              <td className="px-4 py-3 text-right">{line.document_cases}</td>
-              <td className="px-4 py-3 text-right">{line.counted_cases}</td>
-              <td className="px-4 py-3 text-right">{line.damaged_cases}</td>
-              <td className="px-4 py-3 text-right">{line.accepted_cases}</td>
+              <td className="px-4 py-3 text-right">
+                {formatCasesAndPieces(line.document_cases)}
+              </td>
+              <td className="px-4 py-3 text-right">
+                {formatCasesAndPieces(line.counted_cases)}
+              </td>
+              <td className="px-4 py-3 text-right">
+                {formatCasesAndPieces(line.damaged_cases)}
+              </td>
+              <td className="px-4 py-3 text-right">
+                {formatCasesAndPieces(line.accepted_cases)}
+              </td>
               <td className="px-4 py-3 text-right">
                 {line.buying_price_per_piece == null || line.buying_price_per_piece === ""
                   ? "—"

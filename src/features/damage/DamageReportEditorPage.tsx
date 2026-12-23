@@ -37,6 +37,7 @@ import { inboundReceiptAvailability } from "@/features/damage/utils/quantities"
 import {
   damageStatusTone,
   formatDamageStatus,
+  impliedDamageReason,
 } from "@/features/damage/utils/labels"
 import { formatGodownLabel } from "@/lib/warehouse/labels"
 import {
@@ -187,7 +188,8 @@ function DamageReportEditor({
         product_sku: line.product_sku,
         product_name: line.product_name,
         quantity_cases: String(line.quantity_cases),
-        damage_reason: line.damage_reason,
+        // Existing drafts keep their notes. The line reason now follows the scenario.
+        damage_reason: impliedDamageReason(report.scenario) || line.damage_reason,
         crate_id: line.crate_id ?? "",
         crate_code: line.crate_code ?? "",
         lot_id: line.lot_id ?? "",
@@ -249,8 +251,16 @@ function DamageReportEditor({
         return item
       })
       if (!meta?.hydrate) markDirty()
+      // A second create on the same dispatch would miss this reporter's open draft.
+      if (
+        mode === "create" &&
+        !meta?.hydrate &&
+        item.open_draft_id
+      ) {
+        void navigate(`/damage/${item.open_draft_id}/edit`)
+      }
     },
-    [markDirty],
+    [markDirty, mode, navigate],
   )
 
   const inboundScenario =
@@ -294,6 +304,28 @@ function DamageReportEditor({
     return own
   }, [report?.lines])
 
+  const savedOwnByTransitGrain = useMemo(() => {
+    const own: Record<string, number> = {}
+    for (const line of report?.lines ?? []) {
+      const grain = `${line.product_id}:${line.crate_id ?? ""}:${line.lot_id ?? ""}`
+      own[grain] = (own[grain] ?? 0) + Number(line.quantity_cases || 0)
+    }
+    return own
+  }, [report?.lines])
+
+  const transitRemainingByGrain = useMemo(() => {
+    const remaining: Record<string, number> = {}
+    if (scenario !== "transit") return remaining
+    for (const sourceLine of source?.lines ?? []) {
+      const grain = `${sourceLine.product_id}:${sourceLine.crate_id ?? ""}:${sourceLine.lot_id ?? ""}`
+      const listed = sourceLine.remaining_cases ?? sourceLine.reserved_cases ?? 0
+      const own = savedOwnByTransitGrain[grain] ?? 0
+      const reserved = sourceLine.reserved_cases ?? listed + own
+      remaining[grain] = Math.min(reserved, listed + own)
+    }
+    return remaining
+  }, [scenario, source?.lines, savedOwnByTransitGrain])
+
   const inboundCaps = useMemo(() => {
     const caps: Record<string, InboundLineCap> = {}
     for (const sourceLine of source?.lines ?? []) {
@@ -320,10 +352,20 @@ function DamageReportEditor({
     return map
   }, [catalogs.lots])
 
+  // Every scenario stores its own line reason; the form no longer asks.
+  const scenarioReason = impliedDamageReason(scenario)
+  const linesForSave = scenarioReason
+    ? lines.map((line) =>
+        line.damage_reason === scenarioReason
+          ? line
+          : { ...line, damage_reason: scenarioReason },
+      )
+    : lines
   const lineErrors = scenario
-    ? validateDraftLines(scenario, lines, inboundCaps, {
+    ? validateDraftLines(scenario, linesForSave, inboundCaps, {
         requireStorageLot: catalogs.dual_write_enabled === true,
         lotAvailableById,
+        transitRemainingByGrain,
       })
     : []
   // Godown reminder first for picker scenarios, then product/line checks.
@@ -391,7 +433,7 @@ function DamageReportEditor({
       const payload = {
         scenario,
         targetGodown: godownId,
-        reportLines: toReportLineInputs(lines),
+        reportLines: toReportLineInputs(linesForSave),
         notes: notes.trim() || null,
         receiptId: refs.receiptId,
         pickingRequestId: refs.pickingRequestId,
@@ -612,9 +654,20 @@ function DamageReportEditor({
         <DamageSourcePicker
           scenario={scenario}
           godownId={godownId}
-          selectedId={source?.id || refs.shopId || refs.receiptId || ""}
+          selectedId={
+            source?.id ||
+            refs.shopId ||
+            refs.receiptId ||
+            refs.dispatchId ||
+            refs.pickingRequestId ||
+            ""
+          }
           hydrateOnMatch={Boolean(
-            (refs.shopId || refs.receiptId) && !source,
+            (refs.shopId ||
+              refs.receiptId ||
+              refs.dispatchId ||
+              refs.pickingRequestId) &&
+              !source,
           )}
           disabled={busy !== null}
           onSelect={onSelectSource}
@@ -635,6 +688,7 @@ function DamageReportEditor({
           lines={lines}
           disabled={busy !== null}
           savedOwnByReceiptLine={savedOwnByReceiptLine}
+          savedOwnByTransitGrain={savedOwnByTransitGrain}
           claimingReports={claimingReports}
           onChange={(next) => {
             setLines(next)
@@ -703,7 +757,8 @@ function DamageReportEditor({
         <Button
           type="button"
           className="w-full sm:w-auto"
-          disabled={busy !== null}
+          // After a successful save, the draft matches the form until a field changes.
+          disabled={busy !== null || !dirty}
           onClick={() => void saveDraft()}
         >
           {busy === "save" ? "Saving…" : "Save draft"}

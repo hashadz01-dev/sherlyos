@@ -10,6 +10,7 @@ import { ReportTable } from "@/features/reports/ReportTable"
 import { useReportBranchFilter } from "@/features/reports/use-report-branch-filter"
 import { useAuth } from "@/hooks/use-auth"
 import { useDocumentTitle } from "@/hooks/use-document-title"
+import { formatProductQuantity } from "@/lib/masters/pack-quantity"
 import { listInventoryReport, reportKeys } from "@/lib/reports/api"
 import { formatGodownLabel } from "@/lib/warehouse/labels"
 
@@ -29,7 +30,6 @@ export function InventoryReportPage() {
     queryKey: reportKeys.inventory(session?.user.id, filters),
     queryFn: () => listInventoryReport(filters),
   })
-
   return (
     <section>
       <PageHeader
@@ -72,7 +72,7 @@ export function InventoryReportPage() {
       </div>
       {report.data ? (
         <ReportTable
-          columns={["Godown", "Zone", "Crate", "Product", "Cartons"]}
+          columns={["Godown", "Zone", "Crate", "Product", "Cases and pieces"]}
           emptyTitle="No inventory rows"
           emptyDescription="Aggregate balances for godowns you can work at will appear here."
           page={report.data.page}
@@ -96,7 +96,9 @@ export function InventoryReportPage() {
                   <span className="ml-2 text-muted-foreground">{row.product_sku}</span>
                 ) : null}
               </td>
-              <td className="px-4 py-3 text-right">{row.quantity}</td>
+              <td className="px-4 py-3 text-right">
+                {formatProductQuantity(row.quantity, row.product_id)}
+              </td>
             </tr>
           ))}
         </ReportTable>

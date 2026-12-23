@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
+import { MemoryRouter } from "react-router"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { SettingsPage } from "@/features/administration/SettingsPage"
 import {
@@ -62,9 +63,11 @@ function renderSettings() {
     defaultOptions: { queries: { retry: false } },
   })
   return render(
-    <QueryClientProvider client={client}>
-      <SettingsPage />
-    </QueryClientProvider>,
+    <MemoryRouter>
+      <QueryClientProvider client={client}>
+        <SettingsPage />
+      </QueryClientProvider>
+    </MemoryRouter>,
   )
 }
 
@@ -89,6 +92,8 @@ describe("settings page", () => {
     renderSettings()
     expect(screen.queryByRole("heading", { name: "Supabase" })).toBeNull()
     expect(screen.getByRole("heading", { name: "App updates" })).toBeTruthy()
+    expect(screen.getByRole("heading", { name: "Help manual" })).toBeTruthy()
+    expect(screen.getByRole("link", { name: "Open" })).toHaveAttribute("href", "/guide")
     expect(screen.getByRole("heading", { name: "Profile" })).toBeTruthy()
     expect(await screen.findByText("Name: Admin")).toBeTruthy()
     expect(screen.queryByText("Operations workspace")).toBeNull()

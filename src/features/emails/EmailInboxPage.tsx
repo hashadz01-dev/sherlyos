@@ -15,6 +15,7 @@ import {
   type InfiniteData,
 } from "@tanstack/react-query"
 import { Paperclip, RefreshCw, SquarePen } from "lucide-react"
+import { CountBadge } from "@/components/shared/CountBadge"
 import { PageHeader } from "@/components/shared/PageHeader"
 import { StatusBadge } from "@/components/shared/StatusBadge"
 import { Button } from "@/components/ui/button"
@@ -41,6 +42,8 @@ import {
 } from "@/lib/emails/compose"
 import { formatMailDate, parseSender } from "@/lib/emails/format"
 import { templateForSupplier, type RestockContext } from "@/lib/emails/restock-templates"
+import { pendingAriaLabel } from "@/lib/notifications/nav-counts"
+import { useNavNotificationCounts } from "@/lib/notifications/use-nav-notification-counts"
 import { looksLikePurchaseOrderMail } from "@/lib/po-intake/classify"
 import { syncPurchaseOrdersFromMail } from "@/lib/po-intake/sync"
 
@@ -123,6 +126,7 @@ export function EmailInboxPage() {
   const [supplierSearch, setSupplierSearch] = useState("")
   const [compose, setCompose] = useState<ComposeSession | null>(null)
   const [composeOpen, setComposeOpen] = useState(false)
+  const counts = useNavNotificationCounts()
 
   /** Keep the Show control and ?view= in sync (Order omits the param). */
   function setView(next: InboxView) {
@@ -454,21 +458,29 @@ export function EmailInboxPage() {
             aria-labelledby="inbox-view-label"
             className="inline-flex h-10 max-w-full flex-wrap rounded-xl border border-input bg-muted/30 p-0.5"
           >
-            {VIEWS.map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                aria-pressed={view === option.value}
-                onClick={() => setView(option.value)}
-                className={`rounded-[0.65rem] px-3 text-sm transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none sm:px-4 ${
-                  view === option.value
-                    ? "bg-brand font-medium text-white shadow-sm"
-                    : "font-normal text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                {option.label}
-              </button>
-            ))}
+            {VIEWS.map((option) => {
+              const poCount = option.value === "po" ? counts.emailPo : 0
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  aria-pressed={view === option.value}
+                  aria-label={pendingAriaLabel(option.label, poCount)}
+                  onClick={() => setView(option.value)}
+                  className={`inline-flex items-center gap-1.5 rounded-[0.65rem] px-3 text-sm transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none sm:px-4 ${
+                    view === option.value
+                      ? "bg-brand font-medium text-white shadow-sm"
+                      : "font-normal text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {option.label}
+                  <CountBadge
+                    count={poCount}
+                    tone={view === option.value ? "onDark" : "tab"}
+                  />
+                </button>
+              )
+            })}
           </div>
         </div>
       </FilterToolbar>

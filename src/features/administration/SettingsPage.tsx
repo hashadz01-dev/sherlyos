@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { RefreshCcw, UserRound, type LucideIcon } from "lucide-react"
+import { Link } from "react-router"
+import { BookOpen, RefreshCcw, UserRound, type LucideIcon } from "lucide-react"
 import { EmailLink } from "@/components/shared/ContactLinks"
 import { PageHeader } from "@/components/shared/PageHeader"
 import { Button } from "@/components/ui/button"
@@ -137,6 +138,17 @@ export function SettingsPage() {
           }
         >
           <p>{formatAppUpdateStamp(checkedAt)}</p>
+        </SettingsCard>
+        <SettingsCard
+          icon={BookOpen}
+          title="Help manual"
+          action={
+            <Button asChild variant="outline" size="sm">
+              <Link to="/guide">Open</Link>
+            </Button>
+          }
+        >
+          <p>Step-by-step guides for orders, damage, receiving, and daily count.</p>
         </SettingsCard>
         <SettingsCard icon={UserRound} title="Profile">
           {profile.isError ? (

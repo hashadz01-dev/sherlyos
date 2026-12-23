@@ -7,6 +7,7 @@ import { useMemo, useState } from "react"
 import { Link, Navigate, useSearchParams } from "react-router"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { CalendarClock, ClipboardCheck, Link2Off } from "lucide-react"
+import { CountBadge } from "@/components/shared/CountBadge"
 import { EmptyState } from "@/components/shared/EmptyState"
 import { LoadingBlock } from "@/components/shared/LoadingState"
 import { PageHeader } from "@/components/shared/PageHeader"
@@ -41,6 +42,8 @@ import {
   leaveIstYear,
 } from "@/lib/leave/rules"
 import { cn } from "cn"
+import { pendingAriaLabel } from "@/lib/notifications/nav-counts"
+import { useNavNotificationCounts } from "@/lib/notifications/use-nav-notification-counts"
 import { notify } from "@/lib/utilities/notify"
 import { optimisticPatchLists, rollbackPatchedLists } from "@/lib/query/optimistic"
 
@@ -59,6 +62,7 @@ export function LeaveApplicationsPage() {
     reviewAccess.data === true ||
     (access.can(LEAVE_APPROVE) && access.roles.includes("admin"))
   const [params, setParams] = useSearchParams()
+  const counts = useNavNotificationCounts()
 
   const requested = params.get("tab") === "approvals" ? "approvals" : "apply"
   // Reviewers default to approvals; staff only ever sees apply
@@ -109,10 +113,15 @@ export function LeaveApplicationsPage() {
           <TabButton
             active={tab === "approvals"}
             onClick={() => setTab("approvals")}
+            count={counts.leave.approvals}
           >
             Leave approvals
           </TabButton>
-          <TabButton active={tab === "apply"} onClick={() => setTab("apply")}>
+          <TabButton
+            active={tab === "apply"}
+            onClick={() => setTab("apply")}
+            count={counts.leave.apply}
+          >
             Apply leave
           </TabButton>
         </div>
@@ -130,10 +139,12 @@ export function LeaveApplicationsPage() {
 function TabButton({
   active,
   onClick,
+  count = 0,
   children,
 }: {
   active: boolean
   onClick: () => void
+  count?: number
   children: string
 }) {
   return (
@@ -141,15 +152,17 @@ function TabButton({
       type="button"
       role="tab"
       aria-selected={active}
+      aria-label={pendingAriaLabel(children, count)}
       onClick={onClick}
       className={cn(
-        "-mb-px border-b-2 px-0.5 pb-2.5 text-sm font-medium transition",
+        "-mb-px inline-flex items-center gap-1.5 border-b-2 px-0.5 pb-2.5 text-sm font-medium transition",
         active
           ? "border-brand text-navy"
           : "border-transparent text-muted-foreground hover:text-navy",
       )}
     >
       {children}
+      <CountBadge count={count} tone="tab" />
     </button>
   )
 }

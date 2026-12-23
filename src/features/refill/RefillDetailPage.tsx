@@ -15,6 +15,7 @@ import {
   refillStatusTone,
 } from "@/features/refill/utils/labels"
 import { useDocumentTitle } from "@/hooks/use-document-title"
+import { formatCasesAndPieces } from "@/lib/masters/pack-quantity"
 import { useAuth } from "@/hooks/use-auth"
 import { useAccess } from "@/lib/access/use-access"
 import {
@@ -273,7 +274,7 @@ export function RefillDetailPage() {
                 <tr className="border-b border-border text-muted-foreground">
                   <th className="px-4 py-3 font-medium">SKU</th>
                   <th className="px-4 py-3 font-medium">Product</th>
-                  <th className="px-4 py-3 font-medium">Requested cases</th>
+                  <th className="px-4 py-3 font-medium">Requested</th>
                 </tr>
               </thead>
               <tbody>
@@ -281,7 +282,9 @@ export function RefillDetailPage() {
                   <tr key={line.id} className="border-b border-border last:border-0">
                     <td className="px-4 py-3">{line.product_sku}</td>
                     <td className="px-4 py-3">{line.product_name}</td>
-                    <td className="px-4 py-3">{formatCases(line.requested_cases)}</td>
+                    <td className="px-4 py-3">
+                      {formatCasesAndPieces(line.requested_cases)}
+                    </td>
                   </tr>
                 ))}
               </tbody>

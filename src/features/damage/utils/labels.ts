@@ -142,15 +142,25 @@ export function formatDamageScenario(scenario: string) {
   return damageScenarioLabels[scenario as DamageScenario] ?? scenario
 }
 
+/**
+ * Report notes already describe the incident. Each scenario still stores a
+ * short line reason because create/update require damage_reason (1–80).
+ */
+export function impliedDamageReason(scenario: string) {
+  if (scenario === "refill_supply") return "Refill supply damage"
+  if (scenario === "unloading") return "Unloading damage"
+  if (scenario === "storage") return "Storage damage"
+  if (scenario === "loading") return "Loading damage"
+  if (scenario === "transit") return "Transit damage"
+  if (scenario === "shop_return") return "Shop return damage"
+  return ""
+}
+
 export function formatDamageStatus(status: string) {
   return damageStatusLabels[status as DamageStatus] ?? status
 }
 
-export function formatCases(value: number | null | undefined) {
-  const amount = Number(value ?? 0)
-  if (!Number.isFinite(amount)) return "0 cases"
-  return `${amount} ${amount === 1 ? "case" : "cases"}`
-}
+export { formatCases, formatCasesAndPieces } from "@/lib/masters/pack-quantity"
 
 export function formatTimestamp(value: string | null | undefined) {
   if (!value) return "—"

@@ -61,6 +61,15 @@ vi.mock("@/lib/utilities/notify", () => ({
   notify: { success: vi.fn(), error: vi.fn() },
 }))
 
+vi.mock("@/lib/notifications/use-nav-notification-counts", () => ({
+  useNavNotificationCounts: () => ({
+    byPath: {},
+    leave: { approvals: 0, apply: 0 },
+    deliveryPlan: { plan: 0, pool: 0, godown: 0 },
+    emailPo: 0,
+  }),
+}))
+
 vi.mock("@/lib/delivery-schedule/api", () => ({
   deliveryScheduleKeys: {
     schedule: ["delivery-schedule"],

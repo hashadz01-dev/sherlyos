@@ -16,6 +16,7 @@ create temp table fixture (
 insert into fixture (name, id)
 values
   ('admin', gen_random_uuid()),
+  ('accounts', gen_random_uuid()),
   ('sales', gen_random_uuid()),
   ('gm', gen_random_uuid()),
   ('verifier', gen_random_uuid());
@@ -62,6 +63,7 @@ insert into public.user_roles (user_id, role_id, assigned_by)
 select fixture.id, roles.id, (select id from fixture where name = 'admin')
 from fixture
 join public.roles on roles.code = case fixture.name
+  when 'accounts' then 'accounts'
   when 'sales' then 'salesperson'
   when 'gm' then 'godown_manager'
   when 'verifier' then 'damage_verifier'
@@ -253,8 +255,8 @@ begin
   end;
 end $$;
 
--- Verify blocked until custody
-select pg_temp.as_user('verifier');
+-- Verify blocked until custody. Accounts holds the decision permission.
+select pg_temp.as_user('accounts');
 do $$
 begin
   begin
@@ -289,8 +291,8 @@ begin
   end if;
 end $$;
 
--- Independent verify posts quarantine intake exactly once (flags enabled in this tx only).
-select pg_temp.as_user('verifier');
+-- Independent Accounts verify posts quarantine intake exactly once (flags enabled in this tx only).
+select pg_temp.as_user('accounts');
 select public.verify_damage_report(
   (select id from public.damage_reports where idempotency_key = 'dmg06s-create-1'),
   (select version from public.damage_reports where idempotency_key = 'dmg06s-create-1')

@@ -178,7 +178,7 @@ export function damageLifecycleStages(
     {
       id: "verified",
       label: "Verified",
-      description: "Store Keeper accepted quantities and evidence.",
+      description: "Accounts accepted quantities and evidence.",
       applicable: true,
       complete: verified,
       at: verified

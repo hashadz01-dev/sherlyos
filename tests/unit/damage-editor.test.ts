@@ -337,6 +337,16 @@ describe("damage mutation error mapping", () => {
       mapDamageMutationError("damaged quantity exceeds the receipt line"),
     ).toMatch(/remaining quantity on the receipt line/i)
     expect(
+      mapDamageMutationError(
+        'duplicate key value violates unique constraint "damage_reports_open_transit_dispatch_idx"',
+      ),
+    ).toMatch(/remaining cases/i)
+    expect(
+      mapDamageMutationError(
+        "damaged quantity exceeds the remaining cases on this dispatch",
+      ),
+    ).toMatch(/remaining quantity on this dispatch/i)
+    expect(
       reportHasFinalizedEvidence({
         evidence: [{ id: "e1", finalized: false }],
       } as never),

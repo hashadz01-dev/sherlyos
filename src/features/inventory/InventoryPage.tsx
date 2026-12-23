@@ -17,6 +17,7 @@ import { InventoryLinks } from "@/features/inventory/InventoryLinks"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { listStockBalances, type StockBalance } from "@/lib/inventory/api"
 import { matchesSearch } from "@/lib/masters/filters"
+import { formatCasesAndPieces } from "@/lib/masters/pack-quantity"
 import { formatGodownLabel } from "@/lib/warehouse/labels"
 import { useQuery } from "@tanstack/react-query"
 
@@ -51,7 +52,6 @@ export function InventoryPage() {
       row.product_sku,
     ])
   })
-
   return (
     <section>
       <PageHeader
@@ -109,12 +109,16 @@ export function InventoryPage() {
                   <RecordHeadCell>Crate</RecordHeadCell>
                   <RecordHeadCell>Product</RecordHeadCell>
                   <RecordHeadCell>SKU</RecordHeadCell>
-                  <RecordHeadCell className="text-right">On-hand cases</RecordHeadCell>
+                  <RecordHeadCell className="text-right">Cases and pieces</RecordHeadCell>
                 </tr>
               </RecordHeader>
               <tbody>
                 {visible.map((row) => (
-                  <BalanceRow key={`${row.crate_id}-${row.product_id}`} row={row} />
+                  <BalanceRow
+                    key={`${row.crate_id}-${row.product_id}`}
+                    row={row}
+                    quantityLabel={formatCasesAndPieces(row.quantity)}
+                  />
                 ))}
               </tbody>
             </RecordTable>
@@ -125,7 +129,13 @@ export function InventoryPage() {
   )
 }
 
-function BalanceRow({ row }: { row: StockBalance }) {
+function BalanceRow({
+  row,
+  quantityLabel,
+}: {
+  row: StockBalance
+  quantityLabel: string
+}) {
   return (
     <RecordRow>
       <RecordCell>
@@ -138,7 +148,7 @@ function BalanceRow({ row }: { row: StockBalance }) {
       <RecordCell>{row.crate_code}</RecordCell>
       <RecordCell>{row.product_name}</RecordCell>
       <RecordCell>{row.product_sku}</RecordCell>
-      <RecordCell className="text-right font-medium tabular-nums">{row.quantity}</RecordCell>
+      <RecordCell className="text-right font-medium tabular-nums">{quantityLabel}</RecordCell>
     </RecordRow>
   )
 }

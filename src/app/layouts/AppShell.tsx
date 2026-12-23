@@ -7,6 +7,7 @@ import { MobileNav } from "@/components/layout/MobileNav"
 import { TopBar } from "@/components/layout/TopBar"
 import { LoadingBlock } from "@/components/shared/LoadingState"
 import { useDocumentTitle } from "@/hooks/use-document-title"
+import { pageEnterKey } from "@/lib/routing/page-enter-key"
 
 export function AppShell() {
   const { pathname } = useLocation()
@@ -31,9 +32,10 @@ export function AppShell() {
           <Suspense fallback={<LoadingBlock label="Loading page" />}>
             {/*
               key remounts only the page so the enter animation can re-run.
+              Help chapters share one key so the contents list keeps its scroll.
               The footer stays mounted so tab switches do not rebuild it too.
             */}
-            <div key={pathname} className="page-enter min-w-0 max-w-full print:animate-none">
+            <div key={pageEnterKey(pathname)} className="page-enter min-w-0 max-w-full print:animate-none">
               <Outlet />
             </div>
             <AppFooter />

@@ -65,6 +65,15 @@ vi.mock("@/hooks/use-auth", () => ({
   }),
 }))
 
+vi.mock("@/lib/notifications/use-nav-notification-counts", () => ({
+  useNavNotificationCounts: () => ({
+    byPath: {},
+    leave: { approvals: 0, apply: 0 },
+    deliveryPlan: { plan: 0, pool: 0, godown: 0 },
+    emailPo: 0,
+  }),
+}))
+
 vi.mock("@/lib/masters/product-search", () => ({
   productSearchLabel: (row: { sku: string; name: string }) => `${row.sku} · ${row.name}`,
   searchProducts: vi.fn(async () => [

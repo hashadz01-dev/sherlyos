@@ -163,6 +163,8 @@ export function validateDraftLines(
     requireStorageLot?: boolean
     /** Optional available floor per lot_id for UX (backend still authoritative). */
     lotAvailableById?: Record<string, number>
+    /** Remaining transit cases keyed by product/crate/lot, including this draft's own saved cases. */
+    transitRemainingByGrain?: Record<string, number>
   },
 ) {
   const errors: string[] = []
@@ -186,6 +188,20 @@ export function validateDraftLines(
       const cap = inboundCaps[line.receipt_line_id]
       const inboundError = cap ? inboundQuantityMessage(qty, cap) : null
       if (inboundError) errors.push(`${label}: ${inboundError}`)
+    } else if (
+      qty !== null &&
+      scenario === "transit" &&
+      options?.transitRemainingByGrain
+    ) {
+      const grain = `${line.product_id}:${line.crate_id || ""}:${line.lot_id || ""}`
+      if (Object.prototype.hasOwnProperty.call(options.transitRemainingByGrain, grain)) {
+        const remaining = options.transitRemainingByGrain[grain] ?? 0
+        if (qty > remaining) {
+          errors.push(
+            `${label}: quantity exceeds the remaining cases on this dispatch (${remaining}).`,
+          )
+        }
+      }
     }
     const reason = line.damage_reason.trim()
     if (reason.length < 1 || reason.length > 80) {

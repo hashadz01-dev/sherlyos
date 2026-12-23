@@ -53,7 +53,9 @@ export function DamagePage() {
               <Link to="/damage/reports">
                 {access.isShopReturnReporterOnly
                   ? "My damage reports"
-                  : "All reports"}
+                  : access.isInboundVerifierOnly
+                    ? "Damage reports"
+                    : "All reports"}
               </Link>
             </Button>
             {access.canViewQuarantine ? (

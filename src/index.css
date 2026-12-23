@@ -234,6 +234,8 @@ main .overflow-x-auto {
 .brand-board-scroll {
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.35) transparent;
+  /* Stop the browser from re-anchoring the menu when the page beside it remounts. */
+  overflow-anchor: none;
 }
 
 .sidebar-scroll::-webkit-scrollbar,

@@ -7,6 +7,7 @@ import {
   formatTimestamp,
   receiptStatusTone,
 } from "@/features/refill/utils/labels"
+import { formatCasesAndPieces } from "@/lib/masters/pack-quantity"
 import { canCreateLinkedRefillReceipt } from "@/lib/refill/rules"
 import type { RefillRequestDetail } from "@/lib/refill/api"
 
@@ -28,6 +29,7 @@ export function RefillReceivingPanel({
   const show =
     request.status === "approved" || (snapshot.receipts?.length ?? 0) > 0
   if (!show) return null
+  const lineQuantity = (cases: number) => formatCasesAndPieces(cases)
 
   const summary = snapshot.summary
   const canOpenReceiving = canCreateLinkedRefillReceipt({
@@ -150,16 +152,16 @@ export function RefillReceivingPanel({
                   {line.product_sku}
                   <span className="ml-2 text-muted-foreground">{line.product_name}</span>
                 </td>
-                <td className="px-4 py-3">{formatCases(line.requested_cases)}</td>
-                <td className="px-4 py-3">{formatCases(line.reserved_cases ?? 0)}</td>
-                <td className="px-4 py-3">{formatCases(line.draft_reserved_cases ?? 0)}</td>
-                <td className="px-4 py-3">{formatCases(line.accepted_cases)}</td>
-                <td className="px-4 py-3">{formatCases(line.outstanding_cases)}</td>
+                <td className="px-4 py-3">{lineQuantity(line.requested_cases)}</td>
+                <td className="px-4 py-3">{lineQuantity(line.reserved_cases ?? 0)}</td>
+                <td className="px-4 py-3">{lineQuantity(line.draft_reserved_cases ?? 0)}</td>
+                <td className="px-4 py-3">{lineQuantity(line.accepted_cases)}</td>
+                <td className="px-4 py-3">{lineQuantity(line.outstanding_cases)}</td>
                 {snapshot.lines.some((item) => item.excess_cases > 0) ? (
-                  <td className="px-4 py-3">{formatCases(line.excess_cases)}</td>
+                  <td className="px-4 py-3">{lineQuantity(line.excess_cases)}</td>
                 ) : null}
-                <td className="px-4 py-3">{formatCases(line.damaged_cases)}</td>
-                <td className="px-4 py-3">{formatCases(line.pending_receipt_cases)}</td>
+                <td className="px-4 py-3">{lineQuantity(line.damaged_cases)}</td>
+                <td className="px-4 py-3">{lineQuantity(line.pending_receipt_cases)}</td>
               </tr>
             ))}
           </tbody>

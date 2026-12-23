@@ -45,11 +45,8 @@ export function DamageEvidencePanel({
           src: sessionByEvidence.get(row.id)?.url,
           finalized: true,
           uploadedAt: row.uploaded_at,
-          // Stable alt for browser UAT and screen readers after trusted finalize.
-          label:
-            index === 0
-              ? "Finalized damage evidence"
-              : `Finalized damage evidence ${index + 1}`,
+          // Short operator-facing name; verified status stays on the line below.
+          label: index === 0 ? "Evidence photo" : `Evidence photo ${index + 1}`,
           caption: row.note ?? null,
         }))
       : sessionPhotos.map((row, index) => ({
@@ -57,7 +54,7 @@ export function DamageEvidencePanel({
           evidenceId: row.evidenceId,
           src: row.url,
           finalized: true,
-          label: `Photo ${index + 1}`,
+          label: index === 0 ? "Evidence photo" : `Evidence photo ${index + 1}`,
           caption: row.note || row.name,
         }))
 

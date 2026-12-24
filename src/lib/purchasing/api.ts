@@ -1,7 +1,7 @@
 import { callRpc } from "@/lib/masters/api"
 import { getSupabaseBrowserClient } from "@/lib/supabase/client"
 import { toUserRpcMessage } from "@/lib/rpc/user-error"
-import type { TicketDraft } from "@/lib/purchasing/rules"
+import { ticketNotesText, type TicketDraft } from "@/lib/purchasing/rules"
 
 /** Private bucket created by the M9.1 migration. */
 export const PURCHASING_BUCKET = "purchasing-cost-documents"
@@ -204,9 +204,14 @@ export function getTicket(ticketId: string) {
 /** Turns the form draft into the payload `pc_save_ticket` reads. Blank optional fields become null. */
 export function buildTicketPayload(draft: TicketDraft) {
   const blank = (value: string) => (value.trim() === "" ? null : value.trim())
+  // Notes is stored on both columns: description holds the full text, and justification
+  // still has to be at least 5 characters when the ticket is submitted. The justification
+  // column tops out at 2000, so a longer note is copied only as far as that limit.
+  const notes = blank(ticketNotesText(draft.description, draft.justification))
+  const justification = notes && notes.length > 2000 ? notes.slice(0, 2000) : notes
   return {
     title: draft.title.trim(),
-    description: blank(draft.description),
+    description: notes,
     category_id: draft.categoryId,
     subcategory: blank(draft.subcategory),
     scope_kind: draft.scopeKind,
@@ -214,7 +219,7 @@ export function buildTicketPayload(draft: TicketDraft) {
     priority: draft.priority,
     is_financial: draft.isFinancial,
     estimated_amount: draft.isFinancial ? blank(draft.estimatedAmount) : null,
-    justification: blank(draft.justification),
+    justification,
     required_by: blank(draft.requiredBy),
     suggested_payee: blank(draft.suggestedPayee),
     items: draft.items.map((item) => ({

@@ -1,6 +1,6 @@
 /**
- * Pure ALM overview aggregations. Leave / LOP modules are not live yet, so those
- * KPIs stay at zero while punch-based figures come from device-user daily rows.
+ * Pure ALM overview aggregations. Punch-based figures come from device-user daily rows.
+ * On-leave and leave-awaiting counts are filled by the page from live leave rows.
  */
 
 import type { DeviceUserDaily } from "@/lib/attendance/api"
@@ -23,7 +23,7 @@ export type AlmOverviewKpis = {
   onLeave: number
   pendingPunch: number
   offHoliday: number
-  /** Leave approvals are not implemented; always zero for now. */
+  /** Pending leave the signed-in reviewer can decide. Page overlays the live queue. */
   leaveAwaitingApproval: number
 }
 

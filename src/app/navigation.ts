@@ -145,6 +145,17 @@ export const navigationItems: AppNavItem[] = [
     hideInSidebar: true,
   },
   {
+    // Opened from ALM Overview Actions. Hidden so ALM stays a short sidebar list.
+    to: "/alm/leave-audit",
+    label: "Leave audit",
+    title: "Leave audit",
+    description: "History of leave sent for approval and who decided it.",
+    group: "ALM",
+    icon: History,
+    anyPermissions: ["attendance.read", "leave.apply", "leave.approve", "leave.read"],
+    hideInSidebar: true,
+  },
+  {
     to: "/alm/staff-calendar",
     label: "Staff calendar",
     title: "Staff calendar",

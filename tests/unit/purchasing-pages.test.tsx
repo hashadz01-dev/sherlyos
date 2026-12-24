@@ -150,8 +150,7 @@ beforeEach(() => {
 async function fillTicket(user: ReturnType<typeof userEvent.setup>) {
   await user.type(await screen.findByLabelText("Title"), "Replace trolley wheels")
   await user.selectOptions(screen.getByLabelText("Category"), "cat-1")
-  await user.type(screen.getByLabelText("Description"), "Four wheels are worn")
-  await user.type(screen.getByLabelText("Justification"), "Unsafe to use")
+  await user.type(screen.getByLabelText("Notes"), "Four wheels are worn. Unsafe to use.")
   await user.type(screen.getByLabelText("Estimated expenditure"), "4500.00")
 }
 
@@ -285,6 +284,12 @@ describe("Ticket detail", () => {
     expect(await screen.findByText("Not approved yet")).toBeInTheDocument()
     expect(screen.getAllByText("₹4,500.30").length).toBeGreaterThan(0)
     expect(screen.getByText("3 pcs")).toBeInTheDocument()
+    // Older tickets stored two fields; the page now shows them together as Notes.
+    expect(screen.getByRole("heading", { name: "Notes" })).toBeInTheDocument()
+    expect(screen.getByText(/Four wheels worn/)).toBeInTheDocument()
+    expect(screen.getByText(/Unsafe to use/)).toBeInTheDocument()
+    expect(screen.queryByText("What is needed")).not.toBeInTheDocument()
+    expect(screen.queryByText("Why it is needed")).not.toBeInTheDocument()
   })
 
   it("offers only the actions the server allows", async () => {

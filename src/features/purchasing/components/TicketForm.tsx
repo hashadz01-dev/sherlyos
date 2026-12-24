@@ -259,27 +259,20 @@ export function TicketForm({
       ) : null}
 
       <label className="grid gap-1 text-sm font-medium">
-        What is needed
+        Notes
         <textarea
           className={textareaClass}
           value={draft.description}
-          maxLength={4000}
-          onChange={(event) => patch({ description: event.target.value })}
-          aria-label="Description"
+          // Justification is still written on save and is limited to 2000 characters.
+          maxLength={2000}
+          onChange={(event) => {
+            const notes = event.target.value
+            // Keep the hidden justification column in step with Notes until submit no longer needs it.
+            patch({ description: notes, justification: notes })
+          }}
+          aria-label="Notes"
         />
         <FieldError message={errors.description} />
-      </label>
-
-      <label className="grid gap-1 text-sm font-medium">
-        Why it is needed
-        <textarea
-          className={textareaClass}
-          value={draft.justification}
-          maxLength={2000}
-          onChange={(event) => patch({ justification: event.target.value })}
-          aria-label="Justification"
-        />
-        <FieldError message={errors.justification} />
       </label>
 
       <fieldset className="grid gap-3">

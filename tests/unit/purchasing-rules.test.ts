@@ -46,8 +46,7 @@ describe("ticket draft validation", () => {
     const sparse = draft({ description: "", justification: "", estimatedAmount: "" })
     expect(validateTicketDraft(sparse, false, parse)).toEqual({})
     const errors = validateTicketDraft(sparse, true, parse)
-    expect(errors.description).toBeDefined()
-    expect(errors.justification).toBeDefined()
+    expect(errors.description).toBe("Add notes before submitting (at least 5 characters).")
     expect(errors.estimatedAmount).toBeDefined()
   })
 
@@ -124,6 +123,12 @@ describe("ticket payloads and filters", () => {
   it("keeps amounts as text so no precision is lost", () => {
     const payload = buildTicketPayload(draft({ estimatedAmount: "1500.10" }))
     expect(payload.estimated_amount).toBe("1500.10")
+  })
+
+  it("stores the same notes in both request columns so submit still has a justification", () => {
+    const payload = buildTicketPayload(draft({ description: "Need replacement wheels soon", justification: "" }))
+    expect(payload.description).toBe("Need replacement wheels soon")
+    expect(payload.justification).toBe("Need replacement wheels soon")
   })
 
   it("clears the godown for an office ticket", () => {

@@ -263,9 +263,10 @@ export function validateTicketDraft(
   })
 
   if (forSubmit) {
-    if (draft.description.trim() === "") errors.description = "Describe what is needed before submitting."
-    if (draft.justification.trim().length < 5) {
-      errors.justification = "Explain why this is needed (at least 5 characters)."
+    // One Notes field now covers what used to be description plus justification.
+    // Submit still needs at least 5 characters so the existing justification check can pass.
+    if (ticketNotesText(draft.description, draft.justification).length < 5) {
+      errors.description = "Add notes before submitting (at least 5 characters)."
     }
     if (draft.isFinancial) {
       const amount = parse.amount(draft.estimatedAmount)
@@ -277,4 +278,13 @@ export function validateTicketDraft(
   }
 
   return errors
+}
+
+/** Joins older split request text into the single Notes field without dropping either part. */
+export function ticketNotesText(description: string | null | undefined, justification: string | null | undefined) {
+  const what = (description ?? "").trim()
+  const why = (justification ?? "").trim()
+  if (!what) return why
+  if (!why || why === what) return what
+  return `${what}\n\n${why}`
 }

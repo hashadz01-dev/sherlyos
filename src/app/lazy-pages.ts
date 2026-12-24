@@ -666,6 +666,11 @@ export const LeaveApprovalsPage = lazy(() =>
     default: m.LeaveApprovalsPage,
   })),
 )
+export const LeaveAuditPage = lazy(() =>
+  import("@/features/alm/LeaveAuditPage").then((m) => ({
+    default: m.LeaveAuditPage,
+  })),
+)
 export const HolidayCalendarPage = lazy(() =>
   import("@/features/alm/HolidayCalendarPage").then((m) => ({
     default: m.HolidayCalendarPage,

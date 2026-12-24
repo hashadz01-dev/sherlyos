@@ -15,14 +15,16 @@ import {
 } from "@/lib/purchasing/api"
 import { newTicketDraft } from "@/lib/purchasing/draft"
 import { formatQuantity } from "@/lib/purchasing/money"
-import { isTicketPriority, type TicketDraft } from "@/lib/purchasing/rules"
+import { isTicketPriority, ticketNotesText, type TicketDraft } from "@/lib/purchasing/rules"
 
 /** Turns a loaded ticket back into editable form text. */
 function draftFromDetail(detail: TicketDetail): TicketDraft {
   const t = detail.ticket
+  // Older drafts stored the request as two fields. Load both into Notes so nothing is lost on edit.
+  const notes = ticketNotesText(t.description, t.justification)
   return {
     title: t.title,
-    description: t.description ?? "",
+    description: notes,
     categoryId: t.category_id,
     subcategory: t.subcategory ?? "",
     scopeKind: t.scope_kind,
@@ -30,7 +32,7 @@ function draftFromDetail(detail: TicketDetail): TicketDraft {
     priority: isTicketPriority(t.priority) ? t.priority : "medium",
     isFinancial: t.is_financial,
     estimatedAmount: t.estimated_amount ?? "",
-    justification: t.justification ?? "",
+    justification: notes,
     requiredBy: t.required_by ?? "",
     suggestedPayee: t.suggested_payee ?? "",
     items: detail.items.map((item) => ({

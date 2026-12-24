@@ -16,6 +16,14 @@
 - Legacy `/alm/leave-approvals` redirects to `/alm/leave?tab=approvals`.
 - Approve writes used days. Reject leaves the balance unchanged. A person cannot review their own leave.
 
+## Leave audit
+
+- Path: `/alm/leave-audit`, opened from **ALM Overview** Actions (**Leave audit**) and from **Leave & Applications**. Hidden from the sidebar.
+- Read-only history of leave sent for approval: who applied, dates, reason, routed approver (Rani Maijo or Admin), and who approved or rejected it.
+- Filters: search, From/To, department, person, and status chips (All / Pending / Approved / Rejected / Cancelled). Default range is the current IST month.
+- Admin sees every application. Rani Maijo sees field-designation leave plus her own. Other staff see their own rows.
+- Loaded by `leave_list_audit`.
+
 ## Profile
 
 - **Profile** (`/alm/profile`) opens from the shortcut at the bottom of the sidebar, with the person’s photo or initials. It is not listed again under ALM.

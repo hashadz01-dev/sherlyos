@@ -19,6 +19,7 @@ export const leaveKeys = {
   approver: (employeeId: string | null) => ["leave", "approver", employeeId] as const,
   canReview: ["leave", "can-review"] as const,
   reviewQueue: ["leave", "review-queue"] as const,
+  audit: (from: string, to: string) => ["leave", "audit", from, to] as const,
 }
 
 export type LeaveApprover = {
@@ -41,6 +42,28 @@ export type LeaveReviewRow = {
   status: string
   created_at: string
   approver_name: string
+}
+
+/** One leave application on the ALM leave-audit trail. */
+export type LeaveAuditRow = {
+  id: string
+  employee_id: string
+  employee_name: string
+  employee_code: string
+  designation: string
+  department: string | null
+  from_date: string
+  to_date: string
+  days: number
+  reason: string
+  status: string
+  created_at: string
+  approver_name: string
+  approver_route: "field" | "admin" | string
+  reviewed_by: string | null
+  reviewed_by_name: string | null
+  reviewed_at: string | null
+  review_note: string
 }
 
 export type LeaveBalance = {
@@ -137,6 +160,18 @@ export async function canReviewLeave(): Promise<boolean> {
 /** Pending leave the signed-in reviewer is allowed to decide. */
 export async function listLeaveReviewQueue(): Promise<LeaveReviewRow[]> {
   const rows = await callRpc<LeaveReviewRow[] | null>("leave_list_review_queue", {})
+  return rows ?? []
+}
+
+/**
+ * Leave sent for approval in an inclusive date window, with routed approver
+ * and the person who decided it. Scope is enforced by leave_list_audit.
+ */
+export async function listLeaveAudit(fromDate: string, toDate: string): Promise<LeaveAuditRow[]> {
+  const rows = await callRpc<LeaveAuditRow[] | null>("leave_list_audit", {
+    p_from: fromDate,
+    p_to: toDate,
+  })
   return rows ?? []
 }
 

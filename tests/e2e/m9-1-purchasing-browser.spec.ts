@@ -24,8 +24,7 @@ async function fillTicket(page: Page, title: string, scope: "godown" | "office")
   await page.getByLabel("Category", { exact: true }).selectOption({ label: "Godown equipment" })
   await page.getByLabel("Needed for", { exact: true }).selectOption(scope)
   await page.getByLabel("Priority", { exact: true }).selectOption("high")
-  await page.getByLabel("Description", { exact: true }).fill("Wheels are worn and unsafe.")
-  await page.getByLabel("Justification", { exact: true }).fill("A worker could be hurt by them.")
+  await page.getByLabel("Notes", { exact: true }).fill("Wheels are worn and unsafe. A worker could be hurt by them.")
 }
 
 /** Option labels of a select, read only after the form context has loaded (options beyond the placeholder). */

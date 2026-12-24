@@ -69,6 +69,7 @@ const navLoaders: Record<string, Loader> = {
   "/alm/profile": () => import("@/features/alm/MyProfilePage"),
   "/alm/leave": () => import("@/features/alm/LeaveApplicationsPage"),
   "/alm/leave-approvals": () => import("@/features/alm/LeaveApprovalsPage"),
+  "/alm/leave-audit": () => import("@/features/alm/LeaveAuditPage"),
   "/alm/holidays": () => import("@/features/alm/HolidayCalendarPage"),
   "/alm/staff-calendar": () => import("@/features/alm/StaffCalendarPage"),
   "/alm/corrections": () => import("@/features/alm/AttendanceCorrectionsPage"),

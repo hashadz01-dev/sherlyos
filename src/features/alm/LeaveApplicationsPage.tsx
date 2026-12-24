@@ -102,6 +102,11 @@ export function LeaveApplicationsPage() {
       <PageHeader
         title="Leave & Applications"
         description="Review routed leave and apply for your own leave."
+        action={
+          <Button asChild variant="outline" size="sm">
+            <Link to="/alm/leave-audit">Leave audit</Link>
+          </Button>
+        }
       />
 
       {canApprove && canApply ? (

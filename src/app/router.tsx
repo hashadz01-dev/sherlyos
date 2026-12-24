@@ -133,6 +133,7 @@ import {
   DailyRegisterPage,
   ApplyLeavePage,
   LeaveApprovalsPage,
+  LeaveAuditPage,
   HolidayCalendarPage,
   StaffCalendarPage,
   AttendanceCorrectionsPage,
@@ -1312,6 +1313,17 @@ export const appRouteObjects: RouteObject[] = [
               // Redirect only. Rani reviews field leave by employee identity, not leave.approve.
               <RequireAnyPermission permissions={[LEAVE_APPLY, LEAVE_APPROVE]}>
                 <LeaveApprovalsPage />
+              </RequireAnyPermission>
+            ),
+          },
+          {
+            path: "alm/leave-audit",
+            element: (
+              // Same ALM/leave audience as Overview and Leave & Applications.
+              <RequireAnyPermission
+                permissions={[ATTENDANCE_READ, LEAVE_APPLY, LEAVE_APPROVE, LEAVE_READ]}
+              >
+                <LeaveAuditPage />
               </RequireAnyPermission>
             ),
           },

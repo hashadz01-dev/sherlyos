@@ -25,6 +25,7 @@ import { formatQuantity, formatRupees } from "@/lib/purchasing/money"
 import {
   formatTicketPriority,
   formatTicketStatus,
+  ticketNotesText,
   ticketPriorityTone,
   ticketStatusTone,
 } from "@/lib/purchasing/rules"
@@ -303,16 +304,12 @@ export function TicketDetailPage() {
             </section>
           ) : null}
 
-          {t.description ? (
-            <section aria-label="Description" className="grid gap-1">
-              <h2 className="text-base font-semibold">What is needed</h2>
-              <p className="text-sm whitespace-pre-wrap break-words">{t.description}</p>
-            </section>
-          ) : null}
-          {t.justification ? (
-            <section aria-label="Justification" className="grid gap-1">
-              <h2 className="text-base font-semibold">Why it is needed</h2>
-              <p className="text-sm whitespace-pre-wrap break-words">{t.justification}</p>
+          {ticketNotesText(t.description, t.justification) ? (
+            <section aria-label="Notes" className="grid gap-1">
+              <h2 className="text-base font-semibold">Notes</h2>
+              <p className="text-sm whitespace-pre-wrap break-words">
+                {ticketNotesText(t.description, t.justification)}
+              </p>
             </section>
           ) : null}
 

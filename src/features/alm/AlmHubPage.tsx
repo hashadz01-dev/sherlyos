@@ -64,7 +64,13 @@ import {
   listEmployeeDirectory,
 } from "@/lib/employees/api"
 import { isAttendanceExemptDesignation } from "@/lib/employees/rules"
-import { leaveKeys, listHolidays, listLeaveApplicationsInRange } from "@/lib/leave/api"
+import {
+  canReviewLeave,
+  leaveKeys,
+  listHolidays,
+  listLeaveApplicationsInRange,
+  listLeaveReviewQueue,
+} from "@/lib/leave/api"
 import { LEAVE_READ } from "@/lib/leave/rules"
 import { useAccess } from "@/lib/access/use-access"
 import { cn } from "cn"
@@ -87,6 +93,7 @@ const actionLinks = [
   { to: "/alm/corrections", label: "Attendance corrections" },
   { to: "/alm/punch-attendance", label: "Attendance mapping" },
   { to: "/alm/leave", label: "Leave & Applications" },
+  { to: "/alm/leave-audit", label: "Leave audit" },
   { to: "/alm/holidays", label: "Holiday calendar" },
 ] as const
 
@@ -143,6 +150,16 @@ export function AlmHubPage() {
     queryKey: ["leave", "range", fromDate, workDate],
     queryFn: () => listLeaveApplicationsInRange(fromDate, workDate),
     enabled: canReadHolidays,
+  })
+  // Reviewers see the live pending queue on this overview; others keep a zero count.
+  const reviewAccess = useQuery({
+    queryKey: leaveKeys.canReview,
+    queryFn: canReviewLeave,
+  })
+  const reviewQueue = useQuery({
+    queryKey: leaveKeys.reviewQueue,
+    queryFn: listLeaveReviewQueue,
+    enabled: reviewAccess.data === true,
   })
 
   const loading =
@@ -216,7 +233,12 @@ export function AlmHubPage() {
 
     // Present stays the punch count: Office or Godown punch means the person is
     // here. Half LOP and LOP stay separate outcome counts for the same day.
-    return { ...base, halfLop, lop }
+    return {
+      ...base,
+      halfLop,
+      lop,
+      leaveAwaitingApproval: reviewQueue.data?.length ?? 0,
+    }
   }, [
     staff,
     companyDayRows,
@@ -227,6 +249,7 @@ export function AlmHubPage() {
     holidays.data,
     leaveRows.data,
     attendanceRules.data,
+    reviewQueue.data,
   ])
   const attention = useMemo(
     () => buildAttentionRows(staff, companyDayRows, "all", shiftList),
@@ -341,8 +364,8 @@ export function AlmHubPage() {
         </div>
       ) : (
         <div className="rounded-2xl bg-slate-50 px-4 py-3 text-sm text-slate-600 ring-1 ring-slate-200/80">
-          No leave awaiting approval. Leave workflows are not live yet — attendance
-          mapping and the daily register are available now.
+          No leave awaiting approval. Open Leave audit to see leave that was sent
+          for approval and who decided it.
         </div>
       )}
 

@@ -7,7 +7,7 @@ import { PageHeader } from "@/components/shared/PageHeader"
 import { StatusBadge } from "@/components/shared/StatusBadge"
 import { Button } from "@/components/ui/button"
 import { TicketAttachments } from "@/features/purchasing/components/TicketAttachments"
-import { TicketComments, TicketTimeline } from "@/features/purchasing/components/TicketActivity"
+import { TicketComments } from "@/features/purchasing/components/TicketActivity"
 import {
   inputClass,
   tableShellClass,
@@ -48,7 +48,7 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
 }
 
 /**
- * One procurement request: summary, items, files, comments and history.
+ * One procurement request: summary, items, files, and comments.
  * Actions come from the server's `capabilities` so the screen never offers a refused action.
  */
 export function TicketDetailPage() {
@@ -347,7 +347,6 @@ export function TicketDetailPage() {
 
           <TicketAttachments ticketId={t.id} attachments={data.attachments} canAttach={caps.can_attach} />
           <TicketComments ticketId={t.id} comments={data.comments} canComment={caps.can_comment} />
-          <TicketTimeline events={data.events} />
         </div>
       ) : null}
 
@@ -355,7 +354,7 @@ export function TicketDetailPage() {
         open={cancelOpen}
         onOpenChange={setCancelOpen}
         title="Cancel this draft?"
-        description="A cancelled draft stays in the history and cannot be reopened."
+        description="A cancelled draft cannot be reopened."
         footer={
           <>
             <Button type="button" variant="outline" onClick={() => setCancelOpen(false)}>

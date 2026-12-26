@@ -1,12 +1,7 @@
 import { useState } from "react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { Button } from "@/components/ui/button"
-import {
-  addTicketComment,
-  type TicketComment,
-  type TicketEvent,
-} from "@/lib/purchasing/api"
-import { formatTicketEvent, formatTicketStatus } from "@/lib/purchasing/rules"
+import { addTicketComment, type TicketComment } from "@/lib/purchasing/api"
 import { textareaClass } from "@/features/purchasing/components/styles"
 
 function formatStamp(value: string) {
@@ -81,31 +76,6 @@ export function TicketComments({
           </div>
         </form>
       ) : null}
-    </section>
-  )
-}
-
-/** Append-only history: who did what, and when. */
-export function TicketTimeline({ events }: { events: TicketEvent[] }) {
-  return (
-    <section aria-label="History" className="grid gap-3">
-      <h2 className="text-base font-semibold">History</h2>
-      <ol className="grid gap-2">
-        {events.map((event) => (
-          <li key={event.id} className="rounded-xl p-3 text-sm ring-1 ring-border">
-            <p className="font-medium">
-              {formatTicketEvent(event.action)}
-              {event.next_status && event.previous_status !== event.next_status
-                ? ` · ${formatTicketStatus(event.next_status)}`
-                : ""}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {event.actor_name ?? "System"} · {formatStamp(event.created_at)}
-            </p>
-            {event.reason ? <p className="mt-1 break-words">{event.reason}</p> : null}
-          </li>
-        ))}
-      </ol>
     </section>
   )
 }

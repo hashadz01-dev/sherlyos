@@ -14,6 +14,8 @@ export type ProductSearchRow = {
   /** Net grams per billed piece (e.g. 250). */
   piece_weight_grams?: number | string | null
   image_url?: string | null
+  /** HSN for goods or SAC for services. Null until the product master records it. */
+  hsn_sac_code?: string | null
 }
 
 function client() {
@@ -54,7 +56,7 @@ export async function searchProducts(options: {
 }
 
 const PRODUCT_SEARCH_COLUMNS =
-  "id, sku, name, is_active, expiry_policy, category_id, supplier_id, billing_unit, billed_units_per_case, piece_weight_grams, image_url"
+  "id, sku, name, is_active, expiry_policy, category_id, supplier_id, billing_unit, billed_units_per_case, piece_weight_grams, image_url, hsn_sac_code"
 
 /** Single-row fetch through products RLS for a selected id not on the current page. */
 export async function getProduct(productId: string): Promise<ProductSearchRow | null> {

@@ -9,29 +9,39 @@ import { LoadingBlock } from "@/components/shared/LoadingState"
 import { StatusBadge } from "@/components/shared/StatusBadge"
 import { Button } from "@/components/ui/button"
 import { ProductSearchField } from "@/components/forms/ProductSearchField"
+import { GstSetup } from "@/features/administration/statutory/GstSetup"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { useAccess } from "@/lib/access/use-access"
 import { assessInvoiceFinalizationReadiness } from "@/lib/invoices/api"
+import {
+  getCompanyBillDetails,
+  setCompanyBillDetails,
+  tallyInvoiceKeys,
+} from "@/lib/invoices/tally-invoice"
 import { loadRows } from "@/lib/masters/api"
 import {
   listProductHsnClassifications,
   listShopTaxIdentities,
+  listStatutoryOperatingOwnership,
   listStatutoryPolicies,
   listStatutorySellerIdentities,
   listTaxRateSchedules,
   statutoryKeys,
   submitProductHsnClassification,
   submitShopTaxIdentity,
+  submitStatutoryOperatingOwnership,
   submitStatutoryPolicy,
   submitStatutorySellerIdentity,
   submitTaxRateSchedule,
   upsertProductHsnClassification,
   upsertShopTaxIdentity,
+  upsertStatutoryOperatingOwnership,
   upsertStatutoryPolicy,
   upsertStatutorySellerIdentity,
   upsertTaxRateSchedule,
   verifyProductHsnClassification,
   verifyShopTaxIdentity,
+  verifyStatutoryOperatingOwnership,
   verifyStatutoryPolicy,
   verifyStatutorySellerIdentity,
   verifyTaxRateSchedule,
@@ -66,6 +76,13 @@ export function StatutoryConfigPage() {
     queryKey: statutoryKeys.readiness,
     queryFn: () => assessInvoiceFinalizationReadiness(),
   })
+  const ownership = useQuery({
+    queryKey: statutoryKeys.ownership,
+    queryFn: listStatutoryOperatingOwnership,
+  })
+  const activeOwnership = (ownership.data ?? []).find((row) =>
+    ["draft", "submitted", "verified"].includes(row.status),
+  )
   const sellers = useQuery({
     queryKey: statutoryKeys.sellers,
     queryFn: listStatutorySellerIdentities,
@@ -91,13 +108,44 @@ export function StatutoryConfigPage() {
     queryFn: () => loadRows<Shop>("shops", "id, name", "name"),
   })
 
-  const [seller, setSeller] = useState({
+  const [ownershipForm, setOwnershipForm] = useState({
     ownership_code: "",
+    effective_from: "",
+  })
+  const billDetails = useQuery({
+    queryKey: tallyInvoiceKeys.billDetails,
+    queryFn: getCompanyBillDetails,
+  })
+  // Null until edited, so the saved values show first and a partial edit keeps the rest.
+  const [bankBranch, setBankBranch] = useState<string | null>(null)
+  const [paymentQr, setPaymentQr] = useState<string | null>(null)
+  const saveBillDetails = useMutation({
+    mutationFn: () =>
+      setCompanyBillDetails({
+        bankBranch: bankBranch ?? billDetails.data?.bank_branch ?? "",
+        paymentQr: paymentQr ?? billDetails.data?.payment_qr ?? "",
+      }),
+    onSuccess: async () => {
+      notify.success("Bank branch and payment QR saved.")
+      await queryClient.invalidateQueries({ queryKey: tallyInvoiceKeys.billDetails })
+    },
+    onError: (error: Error) => notify.error(error.message),
+  })
+  const [seller, setSeller] = useState({
     legal_name: "",
     registered_address: "",
+    state_name: "",
     state_code: "",
     gstin: "",
     pan: "",
+    fssai_license: "",
+    msme_registration: "",
+    contact_phone: "",
+    contact_email: "",
+    bank_name: "",
+    bank_account_number: "",
+    bank_ifsc: "",
+    bank_account_name: "",
     signature_caption: "",
     effective_from: "",
   })
@@ -106,6 +154,8 @@ export function StatutoryConfigPage() {
     billing_name: "",
     billing_address: "",
     registration_status: "unknown",
+    state_name: "",
+    state_code: "",
     gstin: "",
     effective_from: "",
   })
@@ -118,6 +168,7 @@ export function StatutoryConfigPage() {
   const [rateForm, setRateForm] = useState({
     schedule_code: "",
     treatment: "unspecified",
+    hsn_sac_code: "",
     cgst_rate: "",
     sgst_rate: "",
     igst_rate: "",
@@ -130,29 +181,54 @@ export function StatutoryConfigPage() {
   const [policyFrom, setPolicyFrom] = useState("")
 
   async function refresh() {
+    await queryClient.invalidateQueries({ queryKey: statutoryKeys.ownership })
     await queryClient.invalidateQueries({ queryKey: ["statutory-seller-identities"] })
     await queryClient.invalidateQueries({ queryKey: ["statutory-shop-tax"] })
     await queryClient.invalidateQueries({ queryKey: ["statutory-hsn"] })
     await queryClient.invalidateQueries({ queryKey: ["statutory-tax-schedules"] })
     await queryClient.invalidateQueries({ queryKey: ["statutory-policies"] })
     await queryClient.invalidateQueries({ queryKey: ["statutory-readiness"] })
+    await queryClient.invalidateQueries({ queryKey: ["statutory-gst-setup"] })
   }
+
+  const saveOwnership = useMutation({
+    mutationFn: () =>
+      upsertStatutoryOperatingOwnership({
+        p_ownership_code: ownershipForm.ownership_code,
+        p_effective_from: ownershipForm.effective_from,
+        p_expected_version: 1,
+      }),
+    onSuccess: async () => {
+      notify.success("Business code saved. Seller, shop, and GST records can now be added.")
+      await refresh()
+    },
+    onError: (error: Error) => notify.error(error.message),
+  })
 
   const saveSeller = useMutation({
     mutationFn: () => {
       const current = (sellers.data ?? []).find(
         (row) =>
-          row.ownership_code === seller.ownership_code &&
+          row.ownership_code === activeOwnership?.ownership_code &&
           (row.status === "draft" || row.status === "submitted"),
       )
       return upsertStatutorySellerIdentity({
         p_id: current?.id ?? null,
-        p_ownership_code: seller.ownership_code,
+        p_ownership_code: activeOwnership?.ownership_code ?? "",
         p_legal_name: seller.legal_name,
         p_registered_address: seller.registered_address,
+        p_state_name: seller.state_name || null,
         p_state_code: seller.state_code || null,
         p_gstin: seller.gstin || null,
         p_pan: seller.pan || null,
+        p_fssai_license: seller.fssai_license || null,
+        p_msme_registration: seller.msme_registration || null,
+        p_contact_phone: seller.contact_phone || null,
+        p_contact_email: seller.contact_email || null,
+        p_bank_name: seller.bank_name || null,
+        p_bank_account_number: seller.bank_account_number || null,
+        p_bank_ifsc: seller.bank_ifsc || null,
+        p_bank_account_name: seller.bank_account_name || null,
         p_signature_caption: seller.signature_caption || null,
         p_effective_from: seller.effective_from,
         p_expected_version: current?.version ?? 1,
@@ -178,6 +254,8 @@ export function StatutoryConfigPage() {
         p_billing_name: shopForm.billing_name,
         p_billing_address: shopForm.billing_address,
         p_registration_status: shopForm.registration_status,
+        p_state_name: shopForm.state_name || null,
+        p_state_code: shopForm.state_code || null,
         p_gstin: shopForm.gstin || null,
         p_effective_from: shopForm.effective_from,
         p_expected_version: current?.version ?? 1,
@@ -224,6 +302,7 @@ export function StatutoryConfigPage() {
         p_id: current?.id ?? null,
         p_schedule_code: rateForm.schedule_code,
         p_treatment: rateForm.treatment,
+        p_hsn_sac_code: rateForm.hsn_sac_code || null,
         p_cgst_rate: rateForm.cgst_rate === "" ? null : Number(rateForm.cgst_rate),
         p_sgst_rate: rateForm.sgst_rate === "" ? null : Number(rateForm.sgst_rate),
         p_igst_rate: rateForm.igst_rate === "" ? null : Number(rateForm.igst_rate),
@@ -273,6 +352,8 @@ export function StatutoryConfigPage() {
         {STATUTORY_ISSUANCE_BANNER}
       </p>
 
+      <GstSetup />
+
       {readiness.isLoading ? <LoadingBlock label="Loading readiness" /> : null}
       {readiness.data ? (
         <div className="rounded-2xl bg-white p-4 ring-1 ring-slate-200/80">
@@ -289,6 +370,41 @@ export function StatutoryConfigPage() {
           </ul>
         </div>
       ) : null}
+
+      <ConfigSection title="Business code">
+        <p className="text-sm text-muted-foreground">
+          One short code for the business. Every record below needs it to exist first.
+        </p>
+        {activeOwnership ? (
+          <ConfigRow
+            title={activeOwnership.ownership_code}
+            detail={`From ${activeOwnership.effective_from}`}
+            status={activeOwnership.status}
+            canPrepare={canPrepare && activeOwnership.status === "draft"}
+            canVerify={canVerify && activeOwnership.status === "submitted"}
+            onSubmit={() =>
+              submitStatutoryOperatingOwnership(activeOwnership.id, activeOwnership.version).then(
+                refresh,
+                (error: Error) => notify.error(error.message),
+              )
+            }
+            onVerify={() =>
+              verifyStatutoryOperatingOwnership(activeOwnership.id, activeOwnership.version).then(
+                refresh,
+                (error: Error) => notify.error(error.message),
+              )
+            }
+          />
+        ) : canPrepare && ownership.data ? (
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <Field label="Code (for example SHERLYS)" value={ownershipForm.ownership_code} onChange={(v) => setOwnershipForm({ ...ownershipForm, ownership_code: v })} />
+            <Field label="Effective from" type="date" value={ownershipForm.effective_from} onChange={(v) => setOwnershipForm({ ...ownershipForm, effective_from: v })} />
+            <Button type="button" onClick={() => saveOwnership.mutate()} disabled={saveOwnership.isPending}>
+              Save business code
+            </Button>
+          </div>
+        ) : null}
+      </ConfigSection>
 
       <ConfigSection title="Seller identity">
         {(sellers.data ?? []).map((row) => (
@@ -313,20 +429,40 @@ export function StatutoryConfigPage() {
         ))}
         {canPrepare ? (
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            <Field label="Ownership code" value={seller.ownership_code} onChange={(v) => setSeller({ ...seller, ownership_code: v })} />
             <Field label="Legal name" value={seller.legal_name} onChange={(v) => setSeller({ ...seller, legal_name: v })} />
             <Field label="Registered address" value={seller.registered_address} onChange={(v) => setSeller({ ...seller, registered_address: v })} />
+            <Field label="State name" value={seller.state_name} onChange={(v) => setSeller({ ...seller, state_name: v })} />
             <Field label="State code" value={seller.state_code} onChange={(v) => setSeller({ ...seller, state_code: v })} />
             <Field label="GSTIN" value={seller.gstin} onChange={(v) => setSeller({ ...seller, gstin: v })} />
             <Field label="PAN" value={seller.pan} onChange={(v) => setSeller({ ...seller, pan: v })} />
+            <Field label="FSSAI licence" value={seller.fssai_license} onChange={(v) => setSeller({ ...seller, fssai_license: v })} />
+            <Field label="MSME registration" value={seller.msme_registration} onChange={(v) => setSeller({ ...seller, msme_registration: v })} />
+            <Field label="Phone" value={seller.contact_phone} onChange={(v) => setSeller({ ...seller, contact_phone: v })} />
+            <Field label="Email" value={seller.contact_email} onChange={(v) => setSeller({ ...seller, contact_email: v })} />
+            <Field label="Bank name" value={seller.bank_name} onChange={(v) => setSeller({ ...seller, bank_name: v })} />
+            <Field label="Bank account number" value={seller.bank_account_number} onChange={(v) => setSeller({ ...seller, bank_account_number: v })} />
+            <Field label="Bank IFSC" value={seller.bank_ifsc} onChange={(v) => setSeller({ ...seller, bank_ifsc: v })} />
+            <Field label="Bank account name" value={seller.bank_account_name} onChange={(v) => setSeller({ ...seller, bank_account_name: v })} />
             <Field label="Signature caption" value={seller.signature_caption} onChange={(v) => setSeller({ ...seller, signature_caption: v })} />
             <Field label="Effective from" type="date" value={seller.effective_from} onChange={(v) => setSeller({ ...seller, effective_from: v })} />
-            <Button type="button" onClick={() => saveSeller.mutate()} disabled={saveSeller.isPending}>
+            <Button type="button" onClick={() => saveSeller.mutate()} disabled={saveSeller.isPending || !activeOwnership}>
               Save seller draft
             </Button>
           </div>
         ) : null}
       </ConfigSection>
+
+      {canVerify && billDetails.data ? (
+        <ConfigSection title="Payment QR and bank branch">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Bank branch" value={bankBranch ?? billDetails.data.bank_branch ?? ""} onChange={setBankBranch} />
+            <Field label="Payment QR text" value={paymentQr ?? billDetails.data.payment_qr ?? ""} onChange={setPaymentQr} />
+            <Button type="button" onClick={() => saveBillDetails.mutate()} disabled={saveBillDetails.isPending}>
+              Save payment details
+            </Button>
+          </div>
+        </ConfigSection>
+      ) : null}
 
       <ConfigSection title="Customer tax details">
         {(shopTaxes.data ?? []).map((row) => (
@@ -384,6 +520,8 @@ export function StatutoryConfigPage() {
                 ))}
               </select>
             </label>
+            <Field label="State name" value={shopForm.state_name} onChange={(v) => setShopForm({ ...shopForm, state_name: v })} />
+            <Field label="State code" value={shopForm.state_code} onChange={(v) => setShopForm({ ...shopForm, state_code: v })} />
             <Field label="GSTIN (optional unless registered)" value={shopForm.gstin} onChange={(v) => setShopForm({ ...shopForm, gstin: v })} />
             <Field label="Effective from" type="date" value={shopForm.effective_from} onChange={(v) => setShopForm({ ...shopForm, effective_from: v })} />
             <Button type="button" onClick={() => saveShop.mutate()} disabled={saveShop.isPending}>
@@ -438,7 +576,7 @@ export function StatutoryConfigPage() {
           <ConfigRow
             key={row.id}
             title={row.schedule_code}
-            detail={`${row.treatment} · CGST ${row.cgst_rate ?? "unset"} / SGST ${row.sgst_rate ?? "unset"} / IGST ${row.igst_rate ?? "unset"}`}
+            detail={`HSN ${row.hsn_sac_code ?? "unset"} · ${row.treatment} · CGST ${row.cgst_rate ?? "unset"} / SGST ${row.sgst_rate ?? "unset"} / IGST ${row.igst_rate ?? "unset"}`}
             status={row.status}
             canPrepare={canPrepare && row.status === "draft"}
             canVerify={canVerify && row.status === "submitted"}
@@ -469,6 +607,7 @@ export function StatutoryConfigPage() {
                 <option value="inter_state">Inter-state</option>
               </select>
             </label>
+            <Field label="HSN/SAC code" value={rateForm.hsn_sac_code} onChange={(v) => setRateForm({ ...rateForm, hsn_sac_code: v })} />
             <Field label="CGST % (optional)" value={rateForm.cgst_rate} onChange={(v) => setRateForm({ ...rateForm, cgst_rate: v })} />
             <Field label="SGST % (optional)" value={rateForm.sgst_rate} onChange={(v) => setRateForm({ ...rateForm, sgst_rate: v })} />
             <Field label="IGST % (optional)" value={rateForm.igst_rate} onChange={(v) => setRateForm({ ...rateForm, igst_rate: v })} />

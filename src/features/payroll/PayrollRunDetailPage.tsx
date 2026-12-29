@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input"
 import { PayrollLinks } from "@/features/payroll/PayrollLinks"
 import { useAuth } from "@/hooks/use-auth"
 import { useDocumentTitle } from "@/hooks/use-document-title"
+import { hasAdminAccess } from "@/lib/access/admin-role"
 import { useAccess } from "@/lib/access/use-access"
 import { listEmployeeDirectory } from "@/lib/employees/api"
 import { formatInr } from "@/lib/invoices/rules"
@@ -46,7 +47,7 @@ export function PayrollRunDetailPage() {
   const access = useAccess()
   const { session } = useAuth()
   const userId = session?.user.id ?? null
-  const isAdmin = access.roles.includes("admin")
+  const isAdmin = hasAdminAccess(access.roles)
   const queryClient = useQueryClient()
   const [disbursedRef, setDisbursedRef] = useState("")
   const [editingId, setEditingId] = useState<string | null>(null)

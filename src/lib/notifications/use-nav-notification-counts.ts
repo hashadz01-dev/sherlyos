@@ -19,6 +19,9 @@ import {
   listLeaveReviewQueue,
   listMyLeaveApplications,
 } from "@/lib/leave/api"
+import { hasAdminAccess } from "@/lib/access/admin-role"
+import { countOpenHelpdeskRequests, helpdeskKeys } from "@/lib/helpdesk/api"
+import { HELPDESK_MANAGE } from "@/lib/helpdesk/rules"
 import { LEAVE_APPLY, LEAVE_APPROVE } from "@/lib/leave/rules"
 import {
   dashboardPathCounts,
@@ -98,7 +101,7 @@ export function useNavNotificationCounts(): NavNotificationCounts {
     enabled: ready && canLeaveNav,
     ...notifyQuery,
   })
-  const canReview = reviewAccess.data === true || (access.can(LEAVE_APPROVE) && access.roles.includes("admin"))
+  const canReview = reviewAccess.data === true || (access.can(LEAVE_APPROVE) && hasAdminAccess(access.roles))
 
   const reviewQueue = useQuery({
     queryKey: leaveKeys.reviewQueue,
@@ -162,6 +165,8 @@ export function useNavNotificationCounts(): NavNotificationCounts {
   const pendingOrders = useQuery({
     queryKey: ["verified-orders-without-dn"],
     queryFn: listVerifiedOrdersWithoutDn,
+    // Same readers as list_verified_orders_without_dn: issuers, planners, monitors.
+    // Salesperson and Store Keeper stay off this queue, so the shell does not 403.
     enabled: ready && (canIssueNotes || (canPlan && planningView)),
     ...notifyQuery,
   })
@@ -178,6 +183,13 @@ export function useNavNotificationCounts(): NavNotificationCounts {
     queryKey: deliveryScheduleKeys.runs(godownFrom, "", godownStatus),
     queryFn: () => listDeliveryRuns({ from: godownFrom, status: godownStatus }),
     enabled: ready && canPlan,
+    ...notifyQuery,
+  })
+  const canManageHelpdesk = access.can(HELPDESK_MANAGE)
+  const helpdeskOpen = useQuery({
+    queryKey: helpdeskKeys.openCount,
+    queryFn: countOpenHelpdeskRequests,
+    enabled: ready && canManageHelpdesk,
     ...notifyQuery,
   })
 
@@ -210,13 +222,14 @@ export function useNavNotificationCounts(): NavNotificationCounts {
   }
   if (canPayroll) {
     byPath["/payroll/approval"] = payrollApprovalCount(payrollRuns.data, {
-      isAdmin: access.roles.includes("admin"),
+      isAdmin: hasAdminAccess(access.roles),
       userId: userId ?? null,
     })
   }
   if (canPoQueue) byPath["/emails"] = emailPo
   if (canIssueNotes) byPath["/deliveries"] = generatedNotes.data?.length ?? 0
   if (canPlan) byPath["/delivery-plan"] = deliveryPlanSidebarCount(deliveryPlan)
+  if (canManageHelpdesk) byPath["/help"] = helpdeskOpen.data ?? 0
 
   return {
     byPath,

@@ -6,7 +6,12 @@ import { LoadingBlock } from "@/components/shared/LoadingState"
 import { PageHeader } from "@/components/shared/PageHeader"
 import { StatusBadge } from "@/components/shared/StatusBadge"
 import { Button } from "@/components/ui/button"
-import { FilterSelect, FilterToolbar, SearchField } from "@/features/masters/MasterControls"
+import {
+  FilterSearchSelect,
+  FilterSelect,
+  FilterToolbar,
+  SearchField,
+} from "@/features/masters/MasterControls"
 import { ReportPager } from "@/features/reports/ReportControls"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { useAccess } from "@/lib/access/use-access"
@@ -122,14 +127,17 @@ function OrdersQueue({ mode }: { mode: OrderWorkflowMode }) {
                 </>
               )}
             </FilterSelect>
-            <FilterSelect label="Shop" value={shopId} onChange={setShopId}>
-              <option value="all">All shops</option>
-              {(shops.data ?? []).map((shop) => (
-                <option key={shop.id} value={shop.id}>
-                  {shop.name}
-                </option>
-              ))}
-            </FilterSelect>
+            <FilterSearchSelect
+              label="Shop"
+              value={shopId}
+              onChange={setShopId}
+              allLabel="All shops"
+              searchLabel="Search shops"
+              options={(shops.data ?? []).map((shop) => ({
+                id: shop.id,
+                name: shop.name,
+              }))}
+            />
           </FilterToolbar>
           {filtered.length === 0 ? (
             <EmptyState

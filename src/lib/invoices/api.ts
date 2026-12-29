@@ -244,6 +244,9 @@ export type InvoiceNoteDetail = {
   dispatch_version?: number | null
   driver_copy_sent_at?: string | null
   driver_copy_acknowledged_at?: string | null
+  /** Driver assigned to the dispatch. This is who must acknowledge the invoice copy. */
+  driver_to_acknowledge_name?: string | null
+  driver_copy_acknowledged_by_name?: string | null
   stock_onboarded_at?: string | null
   order_id: string
   order_number: string

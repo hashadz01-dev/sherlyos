@@ -29,6 +29,8 @@ import {
   DeliverySchedulePage,
   DeliveryNoteDetailPage,
   DeliveryNotePrintPage,
+  DeliveryDaySheetPage,
+  InvoiceDaySheetPage,
   DeliveryRunsPage,
   DispatchDetailPage,
   DispatchPage,
@@ -41,6 +43,7 @@ import {
   EditEmployeePage,
   NewEmployeePage,
   ExceptionsReportPage,
+  HelpDeskPage,
   HelpManualPage,
   HistoryPage,
   InventoryPage,
@@ -417,6 +420,14 @@ export const appRouteObjects: RouteObject[] = [
             ),
           },
           {
+            path: "invoices/day",
+            element: (
+              <RequireAnyPermission permissions={[...invoiceNavPermissions]}>
+                <InvoiceDaySheetPage />
+              </RequireAnyPermission>
+            ),
+          },
+          {
             path: "invoices",
             element: (
               <RequireAnyPermission permissions={[...invoiceNavPermissions]}>
@@ -488,6 +499,21 @@ export const appRouteObjects: RouteObject[] = [
                 ]}
               >
                 <DeliveriesPage />
+              </RequireAnyPermission>
+            ),
+          },
+          {
+            path: "deliveries/day",
+            element: (
+              <RequireAnyPermission
+                permissions={[
+                  "delivery_notes.issue",
+                  "delivery_notes.schedule",
+                  "delivery_runs.receive",
+                  "operations.monitor",
+                ]}
+              >
+                <DeliveryDaySheetPage />
               </RequireAnyPermission>
             ),
           },
@@ -1254,6 +1280,7 @@ export const appRouteObjects: RouteObject[] = [
             ),
           },
           { path: "settings", element: <SettingsPage /> },
+          { path: "help", element: <HelpDeskPage /> },
           { path: "guide", element: <HelpManualPage /> },
           { path: "guide/:topicId", element: <HelpManualPage /> },
           {

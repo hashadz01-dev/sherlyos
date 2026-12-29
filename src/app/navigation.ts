@@ -283,7 +283,7 @@ export const navigationItems: AppNavItem[] = [
     label: "Invoice notes",
     title: "Invoice notes",
     description:
-      "Prepare priced invoice-note drafts from confirmed dispatch, send the driver copy, then print Accounts preview copies. These are not tax invoices.",
+      "Prepare tax invoices from confirmed dispatch, send the driver copy, and print the bill. The invoice number comes from Tally.",
     group: "Operations",
     icon: Receipt,
     anyPermissions: [...invoiceNavPermissions],
@@ -687,6 +687,16 @@ export const navigationItems: AppNavItem[] = [
     hideInSidebar: true,
   },
   {
+    // Every signed-in role can send a change or recommendation. Developer sees the inbox.
+    to: "/help",
+    label: "Help",
+    title: "Help",
+    description:
+      "Send a change or recommendation to the developing team.",
+    group: "Help",
+    icon: CircleHelp,
+  },
+  {
     to: "/statutory",
     label: "Statutory",
     title: "Statutory configuration",
@@ -755,6 +765,7 @@ export const navigationGroups: NavGroup[] = [
   "Master data",
   "Reports",
   "Administration",
+  "Help",
 ]
 
 /** Detail routes kept out of the sidebar but known to the shell. */

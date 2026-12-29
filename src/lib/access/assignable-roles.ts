@@ -19,3 +19,15 @@ export function assignableRoleOptions<T extends { code: string }>(
 ): T[] {
   return roles.filter((role) => !HIDDEN_ASSIGNABLE_ROLE_CODES.has(role.code))
 }
+
+/**
+ * Role names for the Users & role filter.
+ * Uses the catalog so a role such as Developer still appears before anyone holds it.
+ */
+export function roleFilterNames(
+  roles: readonly { code: string; name: string }[],
+) {
+  return assignableRoleOptions(roles)
+    .map((role) => role.name)
+    .sort((left, right) => left.localeCompare(right))
+}

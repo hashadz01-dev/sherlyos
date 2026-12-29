@@ -16,7 +16,6 @@ export const deliveryScheduleKeys = {
   runsAll: ["delivery-runs"] as const,
   run: (id: string) => ["delivery-run", id] as const,
   suggestion: (noteId: string) => ["delivery-schedule-suggestion", noteId] as const,
-  routePeople: ["route-delivery-persons"] as const,
   persons: ["delivery-persons"] as const,
   helpers: ["plan-helpers"] as const,
   vehicles: ["plan-vehicles"] as const,
@@ -45,7 +44,7 @@ export type ScheduleRow = {
   run_status: DeliveryRunStatus | null
 }
 
-/** One route the shop is on, with its next delivery day and the person of its route list. */
+/** One route the shop is on, with its next delivery day. Person fields stay null; the driver is chosen on the route day. */
 export type SuggestionRoute = {
   route_id: string
   route_name: string
@@ -63,14 +62,6 @@ export type ScheduleSuggestion = {
   suggested: SuggestionRoute | null
   /** Plain-language reason there is no suggestion. */
   reason: string | null
-}
-
-/** Route list (Tom, Liji, Mahin Manoj, Arun…) and the delivery person who covers it. */
-export type RoutePerson = {
-  route_list: string
-  route_count: number
-  delivery_person_id: string | null
-  delivery_person_name: string | null
 }
 
 export type DeliveryRunRow = {
@@ -248,20 +239,6 @@ export function setRouteDayCrew(input: {
       helpers: asList<RouteDayCrewHelper>(row.helpers),
     })),
   )
-}
-
-export function listRouteDeliveryPersons() {
-  return callRpc<RoutePerson[] | null>("list_route_delivery_persons", {}).then((rows) =>
-    asList<RoutePerson>(rows),
-  )
-}
-
-/** A null person clears the mapping for that route list. */
-export function setRouteListDeliveryPerson(routeList: string, deliveryPerson: string | null) {
-  return callRpc<RoutePerson[] | null>("set_route_list_delivery_person", {
-    target_route_list: routeList,
-    delivery_person: deliveryPerson,
-  }).then((rows) => asList<RoutePerson>(rows))
 }
 
 export function buildDeliveryRuns(targetDate: string) {

@@ -560,13 +560,38 @@ begin
     when sqlstate '23514' then null;
   end;
 
+  begin
+    perform public.record_partial_dispatch_delivery(
+      (started ->> 'id')::uuid,
+      jsonb_build_array(jsonb_build_object('order_line_id', line_id, 'delivered_cases', 1)),
+      'shop took one case',
+      (started ->> 'version')::integer,
+      'm74a-part-noproof',
+      'Shop owner'
+    );
+    raise exception 'partial delivery without proof must fail';
+  exception
+    when sqlstate '23514' then null;
+  end;
+
+  pod := public.seed_dispatch_pod_assets((started ->> 'id')::uuid);
   partial := public.record_partial_dispatch_delivery(
     (started ->> 'id')::uuid,
     jsonb_build_array(jsonb_build_object('order_line_id', line_id, 'delivered_cases', 1)),
     'shop took one case',
     (started ->> 'version')::integer,
-    'm74a-part-ok'
+    'm74a-part-ok',
+    'Shop owner',
+    (pod ->> 'pod_photo_asset')::uuid,
+    (pod ->> 'pod_signature_asset')::uuid,
+    (pod ->> 'pod_latitude')::numeric,
+    (pod ->> 'pod_longitude')::numeric,
+    (pod ->> 'pod_captured_at')::timestamptz,
+    (pod ->> 'pod_geo_accuracy_m')::numeric
   );
+  if partial ->> 'pod_photo_path' is null or partial ->> 'pod_signature_path' is null then
+    raise exception 'partial delivery proof missing';
+  end if;
   if partial ->> 'delivery_outcome' is distinct from 'partial' then
     raise exception 'partial outcome missing';
   end if;

@@ -25,7 +25,7 @@ export function NeedsAttentionBanner({
           {rows.length === 1
             ? "1 note needs a route decision"
             : `${rows.length} notes need a route decision`}{" "}
-          (no route, conflicting delivery people, or unmapped route list).
+          Choose the route day and the driver from who is available.
         </p>
       </div>
       <Button type="button" variant="outline" size="sm" onClick={onResolve}>

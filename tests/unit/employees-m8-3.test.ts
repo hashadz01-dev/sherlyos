@@ -226,6 +226,7 @@ describe("inactive employee delete", () => {
     expect(deleteFix).not.toContain("delete from public.attendance_device_user_daily")
     expect(employeesPage).toContain("Delete")
     expect(employeesPage).toContain('row.status !== "active"')
+    expect(employeesPage).not.toContain("Import")
     expect(employeeProfile).toContain("Delete")
     expect(employeeProfile).toContain('employee.status !== "active"')
   })

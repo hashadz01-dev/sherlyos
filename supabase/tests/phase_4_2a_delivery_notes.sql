@@ -614,15 +614,11 @@ begin
   end if;
   perform public.get_delivery_note(current_setting('sherlyos.dn_draft')::uuid);
 
-  begin
-    perform public.list_verified_orders_without_dn();
-    raise exception 'admin list_verified_orders_without_dn allowed';
-  exception
-    when others then
-      if sqlerrm not like '%not authorized%' then
-        raise;
-      end if;
-  end;
+  -- operations.monitor can read the unissued queue; creating a note stays separate.
+  listed := public.list_verified_orders_without_dn();
+  if pg_catalog.jsonb_typeof(listed) is distinct from 'array' then
+    raise exception 'admin monitor queue was not a list';
+  end if;
 end;
 $$;
 

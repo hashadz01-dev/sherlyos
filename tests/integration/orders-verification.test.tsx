@@ -140,4 +140,54 @@ describe("order verification queue", () => {
     expect(ordersApi.listOrders).toHaveBeenCalledWith("all")
     expect(screen.queryByText("No submitted orders")).not.toBeInTheDocument()
   })
+
+  it("searches the shop filter and keeps only that shop's orders", async () => {
+    access.permissions = ["orders.verify"]
+    ordersApi.listOrders.mockResolvedValue([
+      {
+        id: "ord-1",
+        order_number: "SO-20261030-000025",
+        shop_id: "shop-1",
+        branch_id: "g1",
+        source: "salesperson",
+        status: "submitted",
+        submitted_at: "2026-10-30T13:19:03+00:00",
+        created_at: "2026-10-30T13:11:49+00:00",
+      },
+      {
+        id: "ord-2",
+        order_number: "SO-HIDDEN",
+        shop_id: "shop-2",
+        branch_id: "g1",
+        source: "salesperson",
+        status: "submitted",
+        submitted_at: "2026-10-30T14:00:00+00:00",
+        created_at: "2026-10-30T14:00:00+00:00",
+      },
+    ])
+    ordersApi.loadOrderShops.mockResolvedValue([
+      { id: "shop-1", name: "Haritha Thevara", is_active: true },
+      { id: "shop-2", name: "Other Shop", is_active: true },
+    ])
+    ordersApi.loadOrderBranches.mockResolvedValue([
+      { id: "g1", code: "G1", name: "Godown-1", is_active: true },
+    ])
+    ordersApi.loadOrderCaseTotals.mockResolvedValue(
+      new Map([
+        ["ord-1", 2],
+        ["ord-2", 4],
+      ]),
+    )
+    renderQueue()
+
+    expect(await screen.findByText("SO-20261030-000025")).toBeInTheDocument()
+    const user = userEvent.setup()
+    await user.click(screen.getByRole("button", { name: "Shop" }))
+    await user.type(screen.getByLabelText("Search shops"), "Haritha")
+    expect(screen.getByRole("button", { name: "Haritha Thevara" })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Other Shop" })).not.toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "Haritha Thevara" }))
+    expect(screen.getByText("SO-20261030-000025")).toBeInTheDocument()
+    expect(screen.queryByText("SO-HIDDEN")).not.toBeInTheDocument()
+  })
 })

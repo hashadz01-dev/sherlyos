@@ -456,9 +456,9 @@ export function planningRouteBeakerBoard<T extends ScheduleRouteRow>(args: {
   rows: readonly T[]
   /** Verified orders without a DN — bucketed onto route glasses by shop/route. */
   pendingOrders?: readonly BeakerPendingOrder[]
-  /** Delivery person mapped to each route list name. */
+  /** Optional display name per route list. The delivery plan leaves this empty and uses the route-day driver. */
   peopleByList?: Record<string, string | null | undefined>
-  /** Profile id for the person mapped to each route list. */
+  /** Optional profile id per route list. The delivery plan leaves this empty. */
   personIdsByList?: Record<string, string | null | undefined>
   /** Preferred display order for known route lists. */
   listOrder?: readonly string[]

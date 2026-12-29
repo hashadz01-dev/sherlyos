@@ -235,6 +235,35 @@ export function cutoverBlocksDeliveryReturn(dualWriteEnabled: boolean) {
   return null
 }
 
+/**
+ * Mirrors the server's partial-delivery quantity rules so the form can flag
+ * mistakes before proof assets are uploaded.
+ * @returns A message to show, or null when the quantities are valid.
+ */
+export function partialDeliveryQuantityError(
+  lines: { order_line_id: string; sku: string; dispatched_cases: number }[],
+  quantities: Record<string, string>,
+): string | null {
+  let dispatched = 0
+  let delivered = 0
+  for (const line of lines) {
+    const raw = (quantities[line.order_line_id] ?? "0").trim()
+    const qty = raw === "" ? 0 : Number(raw)
+    if (!Number.isInteger(qty) || qty < 0) {
+      return `Enter a whole number of cases for ${line.sku}.`
+    }
+    if (qty > line.dispatched_cases) {
+      return `${line.sku} cannot exceed ${line.dispatched_cases} dispatched.`
+    }
+    dispatched += line.dispatched_cases
+    delivered += qty
+  }
+  if (delivered < 1 || delivered >= dispatched) {
+    return "Partial delivery needs some, but not all, cases delivered."
+  }
+  return null
+}
+
 export function lotClassificationTotal(input: {
   delivered_cases: number
   saleable_cases: number

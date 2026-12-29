@@ -29,7 +29,7 @@ test("dashboard stays cutover-inactive and reports remain read-only", async ({ p
   await expect(page.getByLabel("Movement type")).not.toContainText("Delivery return")
 
   await page.goto("/invoices")
-  await expect(page.getByText("DRAFT INVOICE NOTE — NOT A TAX INVOICE")).toBeVisible()
+  await expect(page.getByText("DRAFT INVOICE NOTE — NOT A TAX INVOICE")).toHaveCount(0)
   await page.goto("/credit-adjustments")
   await expect(page.getByText("CREDIT ADJUSTMENT PREVIEW — NOT A GST CREDIT NOTE")).toBeVisible()
   await expect(page.getByRole("button", { name: /issue|finalize|allocate/i })).toHaveCount(0)

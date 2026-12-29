@@ -341,6 +341,9 @@ export function verificationErrorMessage(error: unknown) {
     if (/quarantine locations cannot be used for ordinary stock posting/i.test(message)) {
       return "This godown includes a quarantine crate. Refresh the page and start the count again. The snapshot records the physical count and does not post that stock."
     }
+    if (/stock_verification_lines_status_check/i.test(message)) {
+      return "The recount could not be saved. Refresh the page and save the recount again."
+    }
     return message
   }
   return "The verification could not be saved."

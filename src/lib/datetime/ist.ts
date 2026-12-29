@@ -30,20 +30,42 @@ function parseInstant(value: string | number | Date | null | undefined): Date | 
 }
 
 /**
- * Format an instant as IST date and time, e.g. "4 Dec 2026, 10:48 IST".
+ * Read one Intl part. A missing part stays empty so a short engine string cannot throw.
+ * @param parts - Parts from formatToParts
+ * @param type - Part to read
+ * @returns Part text, or an empty string
+ */
+function istPart(parts: Intl.DateTimeFormatPart[], type: Intl.DateTimeFormatPartTypes): string {
+  return parts.find((item) => item.type === type)?.value ?? ""
+}
+
+/**
+ * Format an instant as IST date and 12-hour time, e.g. "4 Dec 2026, 10:48 AM IST".
  * The suffix stays on every value so users never read it as UTC or device time.
+ * AM/PM is forced uppercase so staff see the same clock on every screen.
  * @param value - ISO string, epoch milliseconds, or Date
  * @returns Formatted string, or an em dash when the value is missing or invalid
  */
 export function formatIst(value: string | number | Date | null | undefined): string {
   const date = parseInstant(value)
   if (!date) return "—"
-  const formatted = new Intl.DateTimeFormat("en-GB", {
+  // hour12 is explicit: en-GB would otherwise print a 24-hour clock such as 20:40.
+  const parts = new Intl.DateTimeFormat("en-GB", {
     timeZone: IST_TIME_ZONE,
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(date)
-  return `${formatted} IST`
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  }).formatToParts(date)
+  const day = istPart(parts, "day")
+  const month = istPart(parts, "month")
+  const year = istPart(parts, "year")
+  const hour = istPart(parts, "hour")
+  const minute = istPart(parts, "minute")
+  const dayPeriod = istPart(parts, "dayPeriod").toUpperCase()
+  return `${day} ${month} ${year}, ${hour}:${minute} ${dayPeriod} IST`
 }
 
 /**

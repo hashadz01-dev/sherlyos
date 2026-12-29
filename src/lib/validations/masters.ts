@@ -45,6 +45,14 @@ export const productSchema = z.object({
   sku: requiredCode,
   categoryId: optionalReference,
   supplierId: optionalReference,
+  // Blank stays allowed until Accounts records the code printed on notes.
+  hsnSacCode: z
+    .string()
+    .trim()
+    .refine(
+      (value) => value.length === 0 || /^[0-9]{4,8}$/.test(value),
+      "HSN/SAC must be 4 to 8 digits.",
+    ),
 })
 
 export const shopPreferredChannelValues = ["email", "whatsapp", "both"] as const

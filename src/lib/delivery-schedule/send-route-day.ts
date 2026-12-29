@@ -137,7 +137,8 @@ export async function scheduleNoteFromRouteDayCrew(note: DeliveryNoteRow) {
 
   const crew = await listRouteDayCrew(route.next_date)
   const driverId = crew.find((item) => item.route_id === route.route_id)?.driver_id ?? null
-  const personId = route.delivery_person_id ?? driverId
+  // The route day driver is the person for this delivery. Route lists have no permanent driver.
+  const personId = driverId
   if (!personId) {
     throw new Error("Assign a driver for this route before sending to the Store Keeper.")
   }

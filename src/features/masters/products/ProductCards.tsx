@@ -26,6 +26,7 @@ export type ProductCardData = {
   billed_units_per_case?: number | string | null
   /** Pack photo from search_products / products.image_url when present. */
   image_url?: string | null
+  hsn_sac_code?: string | null
 }
 
 type TileTint = {
@@ -260,10 +261,12 @@ export function ProductCard({
   categoryTintName,
   canClassifyExpiry,
   canSetBilling,
+  canSetHsn,
   canManage,
   onEdit,
   onClassify,
   onBilling,
+  onHsn,
   onToggleStatus,
 }: {
   product: ProductCardData
@@ -272,10 +275,12 @@ export function ProductCard({
   categoryTintName: string | null
   canClassifyExpiry: boolean
   canSetBilling: boolean
+  canSetHsn: boolean
   canManage: boolean
   onEdit: () => void
   onClassify: () => void
   onBilling: () => void
+  onHsn: () => void
   onToggleStatus: () => void
 }) {
   const [imageFailed, setImageFailed] = useState(false)
@@ -284,7 +289,7 @@ export function ProductCard({
   const titleId = `product-${product.id}-title`
   const packAmount = formatPackAmount(product.billed_units_per_case, product.billing_unit)
   const expiryLabel = product.expiry_policy ?? "unclassified"
-  const showActions = canClassifyExpiry || canSetBilling || canManage
+  const showActions = canClassifyExpiry || canSetBilling || canSetHsn || canManage
   const statusLabel = product.is_active ? "Active" : "Inactive"
 
   return (
@@ -348,6 +353,9 @@ export function ProductCard({
         </p>
         <div className="mt-auto flex flex-wrap gap-1.5 pt-1">
           {packAmount ? <MetaChip tone="neutral">{packAmount}</MetaChip> : null}
+          <MetaChip tone={product.hsn_sac_code ? "neutral" : "warning"}>
+            {product.hsn_sac_code ? `HSN ${product.hsn_sac_code}` : "HSN missing"}
+          </MetaChip>
           <MetaChip tone={product.expiry_policy ? "neutral" : "warning"}>{expiryLabel}</MetaChip>
         </div>
       </div>
@@ -361,6 +369,11 @@ export function ProductCard({
           {canSetBilling ? (
             <Button type="button" variant="secondary" size="xs" onClick={onBilling}>
               Billing units
+            </Button>
+          ) : null}
+          {canSetHsn ? (
+            <Button type="button" variant="secondary" size="xs" onClick={onHsn}>
+              HSN/SAC
             </Button>
           ) : null}
           {canManage ? (

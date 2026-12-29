@@ -72,6 +72,7 @@ export const helpTopics: HelpTopic[] = [
           ["Store Keeper", "Receive supplier stock, pack orders, confirm dispatch handover, count crates, and record receiving or loading damage."],
           ["Delivery Person", "Acknowledge the invoice copy, confirm stock is on the vehicle, deliver, and record proof of delivery."],
           ["Admin", "Maintain employees, godowns, and access. Monitor work. Does not replace the operating roles."],
+          ["Developer", "Has every Admin feature. Reviews changes and recommendations sent from Help."],
         ],
       },
       {
@@ -232,6 +233,7 @@ export const helpTopics: HelpTopic[] = [
           "Open the route day, add the orders, and create the delivery notes.",
           "Select vehicle, driver, and at least one helper. The plan cannot be sent without that crew.",
           "Tap Send to Store Keeper. The godown then sees the run sheet.",
+          "Open Day delivery note to print every shop due that day on one sheet.",
         ],
       },
       { type: "h", text: "Godown Manager" },
@@ -245,10 +247,11 @@ export const helpTopics: HelpTopic[] = [
       },
       {
         type: "note",
-        text: "A delivery note is paperwork copied from the verified order. It does not move stock.",
+        text: "Opening a delivery note shows the consolidated delivery note for that driver's run: every shop on the same day and driver, with quantity, place, PIN, signature, and status. Prices stay on the tax invoice. The document does not move stock.",
       },
       { type: "open", to: "/delivery-plan", label: "Open Delivery plan" },
       { type: "open", to: "/deliveries", label: "Open Delivery notes" },
+      { type: "open", to: "/deliveries/day", label: "Open Day delivery note" },
     ],
   },
   {
@@ -319,22 +322,22 @@ export const helpTopics: HelpTopic[] = [
     id: "otd-invoices",
     title: "Invoice notes",
     section: "Order to Delivery",
-    summary: "Prepare a priced draft from the confirmed dispatch, then send the driver copy. These notes are not tax invoices.",
-    keywords: ["invoice note", "send to driver", "draft", "gst"],
+    summary: "Prepare the tax invoice from the confirmed dispatch, then send the driver copy.",
+    keywords: ["invoice note", "send to driver", "tax invoice", "gst"],
     blocks: [
       {
         type: "steps",
         items: [
           "Open Invoice notes.",
-          "Prepare a draft from a confirmed dispatch. The billable cases come from what left the godown.",
+          "Prepare the invoice from a confirmed dispatch. The billable cases come from what left the godown.",
           "Check product prices. If a selling price is missing, stop and ask Accounts to add it.",
           "Send the driver copy.",
-          "Accounts can later review the draft and print a preview. GST tax-invoice issue stays closed.",
+          "Accounts can later review the invoice, record the Tally number, and print it.",
         ],
       },
       {
         type: "note",
-        text: "The draft is watermarked as an invoice note, not a tax invoice. Do not give a shop a draft as if it were a GST bill.",
+        text: "Opening an invoice note shows one sales invoice note: every shop invoice for that driver and day, with HSN, GST rate, and each shop total once GST is set up. The Tally invoice number is recorded on the note. Each shop's tax invoice is still the one issued in Tally.",
       },
       { type: "open", to: "/invoices", label: "Open Invoice notes" },
     ],
@@ -355,7 +358,8 @@ export const helpTopics: HelpTopic[] = [
           "Start the run only after those two confirmations.",
           "At the shop, take the required geo-tagged photo and shop signature.",
           "For a full delivery, acknowledge delivery with the receiver name.",
-          "For a partial delivery or failure, record the returned or short cases and the reason. Stock does not return to the crate until the godown posts the return.",
+          "For a partial delivery, record the delivered cases and the reason, then add the receiver name, geo-tagged photo, and shop signature.",
+          "For a failed delivery, record the reason. Stock does not return to the crate until the godown posts the return.",
         ],
       },
       {

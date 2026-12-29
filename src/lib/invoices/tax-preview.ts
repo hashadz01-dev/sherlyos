@@ -12,6 +12,9 @@ export type InvoiceTaxPreviewLine = {
   product_id: string
   hsn_sac_code: string
   taxable_value: number | string
+  cgst_rate?: number | string
+  sgst_rate?: number | string
+  igst_rate?: number | string
   cgst_amount: number | string
   sgst_amount: number | string
   igst_amount: number | string

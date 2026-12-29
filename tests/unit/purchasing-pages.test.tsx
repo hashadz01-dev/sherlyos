@@ -333,6 +333,30 @@ describe("Ticket detail", () => {
     await waitFor(() => expect(cancelTicket).toHaveBeenCalledWith("t1", 1, "Raised by mistake"))
   })
 
+  it("offers Unhold, and not Approve, while the request is on hold", async () => {
+    getTicket.mockResolvedValue(
+      detail({
+        ticket: { status: "on_hold" },
+        capabilities: {
+          can_edit: false,
+          can_submit: false,
+          can_cancel: false,
+          can_attach: false,
+          can_approve: false,
+          can_reject: false,
+          can_hold: false,
+          can_unhold: true,
+        },
+      }),
+    )
+    renderApp("/purchasing/tickets/t1")
+    expect(await screen.findByRole("button", { name: "Unhold" })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Reject" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Hold" })).not.toBeInTheDocument()
+    expect(screen.getByText("Unhold this request before you approve or reject it.")).toBeInTheDocument()
+  })
+
   it("redirects away from the edit screen when the draft can no longer be edited", async () => {
     getTicket.mockResolvedValue(detail({ capabilities: { can_edit: false }, ticket: { status: "submitted" } }))
     renderApp("/purchasing/tickets/t1/edit")

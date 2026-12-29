@@ -1,11 +1,12 @@
 /**
- * Invoice-note detail: compact workflow actions + embedded sample-style TAX INVOICE.
- * Statutory readiness dumps and the separate handover-documents detour stay off this page.
+ * Invoice-note detail keeps the workflow actions and shows one sales invoice
+ * note for the driver's run. GST on that sheet comes from the server.
  */
 import { useState } from "react"
 import { Link, useNavigate, useParams } from "react-router"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { InvoiceTaxDocument } from "@/features/invoices/InvoiceTaxDocument"
+import { DayInvoiceNote } from "@/features/invoices/DayInvoiceNote"
+import { TallyInvoicePanel } from "@/features/invoices/TallyInvoicePanel"
 import { AppModal } from "@/components/shared/AppModal"
 import { LoadingBlock } from "@/components/shared/LoadingState"
 import { OperationalTimestamps } from "@/components/shared/OperationalTimestamps"
@@ -23,15 +24,19 @@ import {
   sendInvoiceNoteToDriver,
   submitInvoiceNote,
 } from "@/lib/invoices/api"
+import { driverAcknowledgementView } from "@/lib/invoices/driver-acknowledgement"
 import {
   driverCopyIdempotencyKey,
   invoiceNoteStatusLabel,
   invoiceNoteStatusTone,
 } from "@/lib/invoices/rules"
-import { downloadInvoiceTaxDocumentPdf } from "@/lib/invoices/tax-invoice-pdf"
-import { getInvoiceTaxPreview, previewInvoiceTax } from "@/lib/invoices/tax-preview"
+import { formatOperationalStamp } from "@/lib/operations/timestamps"
+import { listDeliveryNotes } from "@/lib/delivery-notes/api"
 import {
-  listShopTaxIdentities,
+  getTallyInvoiceReference,
+  tallyInvoiceKeys,
+} from "@/lib/invoices/tally-invoice"
+import {
   listStatutorySellerIdentities,
   statutoryKeys,
 } from "@/lib/statutory/api"
@@ -52,21 +57,35 @@ export function InvoiceNoteDetailPage() {
     enabled: noteId !== "",
   })
   const note = detail.data
-  const taxPreview = useQuery({
-    queryKey: invoiceKeys.taxPreview(noteId),
-    queryFn: () => getInvoiceTaxPreview(noteId),
-    enabled: noteId !== "" && note?.status === "reviewed",
+  const tally = useQuery({
+    queryKey: tallyInvoiceKeys.reference(noteId),
+    queryFn: () => getTallyInvoiceReference(noteId),
+    enabled:
+      noteId !== "" &&
+      note?.status === "reviewed" &&
+      (can("invoice_notes.prepare") || can("invoices.review")),
   })
-  // Optional statutory enrichment for company / party blocks on the document.
+  const tallyReference = tally.data ?? null
+  // Letterhead comes from the accountant-verified seller when one exists.
   const sellers = useQuery({
     queryKey: statutoryKeys.sellers,
     queryFn: listStatutorySellerIdentities,
   })
-  const shopTax = useQuery({
-    queryKey: note?.shop_id ? statutoryKeys.shops(note.shop_id) : ["statutory-shop-tax", "none"],
-    queryFn: () => listShopTaxIdentities(note?.shop_id),
-    enabled: Boolean(note?.shop_id),
+  const deliveryNotes = useQuery({
+    queryKey: ["delivery-notes", "all", "all", "all"],
+    queryFn: async () => {
+      try {
+        return await listDeliveryNotes({ status: "all", shopId: "all", branchId: "all" })
+      } catch {
+        return []
+      }
+    },
+    enabled: Boolean(note),
   })
+  const sheetDay =
+    note && deliveryNotes.data
+      ? (deliveryNotes.data.find((row) => row.order_id === note.order_id)?.delivery_date ?? null)
+      : null
   useDocumentTitle(note ? note.note_number : "Invoice note")
 
   // Prefer accountant-verified identity; fall back to whatever draft exists for display.
@@ -74,11 +93,6 @@ export function InvoiceNoteDetailPage() {
     sellers.data?.find((row) => row.status === "verified") ??
     sellers.data?.find((row) => row.status === "submitted") ??
     sellers.data?.[0] ??
-    null
-  const shopTaxRow =
-    shopTax.data?.find((row) => row.status === "verified") ??
-    shopTax.data?.find((row) => row.status === "submitted") ??
-    shopTax.data?.[0] ??
     null
 
   async function refresh() {
@@ -113,14 +127,6 @@ export function InvoiceNoteDetailPage() {
       setCancelReason("")
       setCancelOpen(false)
       await refresh()
-    },
-    onError: (error: Error) => setActionError(error.message),
-  })
-  const taxPreviewMutation = useMutation({
-    mutationFn: () => previewInvoiceTax(noteId, note?.version ?? 1),
-    onSuccess: async () => {
-      notify.success("Tax figures refreshed on the invoice.")
-      await queryClient.invalidateQueries({ queryKey: invoiceKeys.taxPreview(noteId) })
     },
     onError: (error: Error) => setActionError(error.message),
   })
@@ -162,12 +168,20 @@ export function InvoiceNoteDetailPage() {
     note != null &&
     note.status !== "cancelled" &&
     !note.driver_copy_sent_at &&
+    !tallyReference &&
     ((can("invoice_notes.prepare") && (note.status === "draft" || note.status === "submitted")) ||
       (can("invoices.review") && (note.status === "submitted" || note.status === "reviewed")))
   const canPrepareCredit = can("invoices.review") && note?.status === "reviewed"
-  const canRefreshTax =
-    note?.status === "reviewed" &&
-    (can("invoice_notes.prepare") || can("invoices.review"))
+  // Name the driver who still has to acknowledge, then keep that name after they do.
+  const driverAck = note
+    ? driverAcknowledgementView({
+        driverName:
+          note.driver_copy_acknowledged_at && note.driver_copy_acknowledged_by_name
+            ? note.driver_copy_acknowledged_by_name
+            : note.driver_to_acknowledge_name,
+        acknowledgedAt: note.driver_copy_acknowledged_at,
+      })
+    : null
 
   return (
     <section className="invoice-tax min-w-0">
@@ -187,21 +201,13 @@ export function InvoiceNoteDetailPage() {
               {note ? (
                 <>
                   <Button type="button" variant="outline" onClick={() => window.print()}>
-                    Print
+                    Print or save as PDF
                   </Button>
-                  <Button
-                    type="button"
-                    onClick={() =>
-                      downloadInvoiceTaxDocumentPdf({
-                        note,
-                        seller,
-                        shopTax: shopTaxRow,
-                        taxPreview: taxPreview.data ?? null,
-                      })
-                    }
-                  >
-                    Download PDF
-                  </Button>
+                  {sheetDay ? (
+                    <Button asChild variant="outline">
+                      <Link to={`/invoices/day?date=${sheetDay}`}>Print day invoice note</Link>
+                    </Button>
+                  ) : null}
                 </>
               ) : null}
             </div>
@@ -240,17 +246,7 @@ export function InvoiceNoteDetailPage() {
                 ) : null}
                 {canReview ? (
                   <Button type="button" onClick={() => review.mutate()} disabled={review.isPending}>
-                    Review draft
-                  </Button>
-                ) : null}
-                {canRefreshTax ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => taxPreviewMutation.mutate()}
-                    disabled={taxPreviewMutation.isPending}
-                  >
-                    Refresh tax
+                    Review invoice
                   </Button>
                 ) : null}
                 {canCancel ? (
@@ -260,7 +256,7 @@ export function InvoiceNoteDetailPage() {
                     onClick={() => setCancelOpen(true)}
                     disabled={cancel.isPending}
                   >
-                    Cancel draft
+                    Cancel invoice
                   </Button>
                 ) : null}
               </div>
@@ -277,6 +273,7 @@ export function InvoiceNoteDetailPage() {
             ) : null}
           </div>
 
+          <div className="print:hidden">
           <OperationalTimestamps
             title="Invoice timestamps"
             stamps={[
@@ -285,10 +282,36 @@ export function InvoiceNoteDetailPage() {
               { label: "Submitted for review", at: note.submitted_at },
               { label: "Reviewed", at: note.reviewed_at },
               { label: "Sent to driver", at: note.driver_copy_sent_at ?? null },
-              { label: "Driver acknowledged", at: note.driver_copy_acknowledged_at ?? null },
+              {
+                label: "Driver acknowledgement",
+                at: note.driver_copy_acknowledged_at ?? null,
+                content: driverAck ? (
+                  <>
+                    {driverAck.pendingLabel ? (
+                      <dt className="text-slate-500">{driverAck.pendingLabel}</dt>
+                    ) : null}
+                    <dd className="font-medium text-foreground">{driverAck.driverName}</dd>
+                    {driverAck.acknowledgedLabel ? (
+                      <>
+                        <dt className="mt-2 text-slate-500">{driverAck.acknowledgedLabel}</dt>
+                        <dd
+                          className={
+                            driverAck.acknowledgedAt
+                              ? "font-medium text-foreground"
+                              : "text-muted-foreground"
+                          }
+                        >
+                          {formatOperationalStamp(driverAck.acknowledgedAt)}
+                        </dd>
+                      </>
+                    ) : null}
+                  </>
+                ) : null,
+              },
               { label: "Stock onboarded", at: note.stock_onboarded_at ?? null },
             ]}
           />
+          </div>
 
           <AppModal
             open={cancelOpen}
@@ -301,7 +324,7 @@ export function InvoiceNoteDetailPage() {
             footer={
               <>
                 <Button type="button" variant="outline" onClick={() => setCancelOpen(false)}>
-                  Keep draft
+                  Keep invoice
                 </Button>
                 <Button
                   type="button"
@@ -309,7 +332,7 @@ export function InvoiceNoteDetailPage() {
                   onClick={() => cancel.mutate()}
                   disabled={cancel.isPending || cancelReason.trim().length < 1}
                 >
-                  {cancel.isPending ? "Cancelling" : "Cancel draft"}
+                  {cancel.isPending ? "Cancelling" : "Cancel invoice"}
                 </Button>
               </>
             }
@@ -327,12 +350,11 @@ export function InvoiceNoteDetailPage() {
             </label>
           </AppModal>
 
-          <InvoiceTaxDocument
-            note={note}
-            seller={seller}
-            shopTax={shopTaxRow}
-            taxPreview={taxPreview.data ?? null}
-          />
+          {note.status === "reviewed" && can("invoices.review") && tally.isSuccess ? (
+            <TallyInvoicePanel noteId={noteId} version={note.version} reference={tallyReference} />
+          ) : null}
+
+          <DayInvoiceNote note={note} seller={seller} />
 
           {(note.credit_note_candidates ?? []).length > 0 ? (
             <div className="rounded-2xl bg-white p-4 ring-1 ring-slate-200/80 print:hidden">

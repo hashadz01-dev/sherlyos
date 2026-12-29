@@ -99,7 +99,7 @@ test("accounts reaches orders, delivery notes, and non-statutory financial previ
   await expect(page.getByRole("heading", { name: "Invoice notes", exact: true })).toBeVisible({
     timeout: 20_000,
   })
-  await expect(page.getByText("DRAFT INVOICE NOTE — NOT A TAX INVOICE")).toBeVisible()
+  await expect(page.getByText("DRAFT INVOICE NOTE — NOT A TAX INVOICE")).toHaveCount(0)
   await expect(page.getByRole("button", { name: /finalize|issue tax invoice|allocate/i })).toHaveCount(0)
   await page.goto("/credit-adjustments")
   await expect(page.getByRole("heading", { name: "Credit adjustments" })).toBeVisible({

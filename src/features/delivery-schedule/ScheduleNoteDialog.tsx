@@ -1,9 +1,9 @@
 /**
  * Schedule one delivery note: pick the delivery day and the delivery person.
  *
- * Both are pre-filled from the shop's route: the day is the route's next delivery weekday and the
- * person is the one who carries that route list. The Office Manager can change either. A shop on
- * several routes shows each one with its next day; the earliest is chosen first.
+ * The day is pre-filled from the shop's route: the next delivery weekday. The delivery person is
+ * chosen for that day from who is available, so the route does not supply a permanent person.
+ * A shop on several routes shows each one with its next day; the earliest is chosen first.
  *
  * Which values come from the route and which were typed over is tracked as "overrides", so the
  * form follows the suggestion until the user decides otherwise, with no effect-driven state sync.
@@ -67,7 +67,7 @@ function ScheduleForm({ row, onClose }: { row: ScheduleRow; onClose: () => void 
   const route = routes.find((candidate) => candidate.route_id === routeId) ?? null
 
   const date = dateOverride ?? row.delivery_date ?? route?.next_date ?? ""
-  const personId = personOverride ?? row.delivery_person_id ?? route?.delivery_person_id ?? ""
+  const personId = personOverride ?? row.delivery_person_id ?? ""
 
   const dateProblem = deliveryDayProblem(date)
   const personProblem = personId ? null : "Choose the delivery person."
@@ -76,15 +76,15 @@ function ScheduleForm({ row, onClose }: { row: ScheduleRow; onClose: () => void 
   const sendDayPassed = sendDay !== null && sendDay < businessToday()
 
   /**
-   * Choosing a route re-applies that route's day and person, replacing earlier hand edits.
-   * Where the route has no day or no mapped person the current value is kept, so a reschedule
+   * Choosing a route re-applies that route's day, replacing an earlier hand edit.
+   * The delivery person stays as chosen, because the route has no permanent driver.
+   * Where the route has no day the current date is kept, so a reschedule
    * never falls back to the previously stored date by accident.
    */
   function chooseRoute(nextRouteId: string) {
     setRouteOverride(nextRouteId)
     const chosen = routes.find((candidate) => candidate.route_id === nextRouteId)
     setDateOverride(chosen?.next_date ?? date)
-    setPersonOverride(chosen?.delivery_person_id ?? personId)
   }
 
   const schedule = useMutation({
@@ -195,16 +195,6 @@ function ScheduleForm({ row, onClose }: { row: ScheduleRow; onClose: () => void 
                 </option>
               ))}
             </select>
-            {route?.delivery_person_id && personId === route.delivery_person_id ? (
-              <span className="text-sm font-normal text-muted-foreground">
-                Filled in from route list {route.route_list ?? route.route_name}.
-              </span>
-            ) : null}
-            {route?.delivery_person_id && personId && personId !== route.delivery_person_id ? (
-              <span className="text-sm font-normal text-muted-foreground">
-                Different from the route's usual person ({route.delivery_person_name}).
-              </span>
-            ) : null}
             {persons.error ? (
               <span role="alert" className="text-sm font-normal text-destructive">
                 {persons.error.message}

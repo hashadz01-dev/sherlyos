@@ -10,6 +10,7 @@ export type NavGroup =
   | "Master data"
   | "Reports"
   | "Administration"
+  | "Help"
 
 export type AppNavItem = {
   to: string

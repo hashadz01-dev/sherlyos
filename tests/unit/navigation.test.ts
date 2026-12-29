@@ -17,6 +17,7 @@ const requiredPaths = [
   "/reports",
   "/settings",
   "/guide",
+  "/help",
 ]
 
 describe("navigation", () => {
@@ -100,6 +101,14 @@ describe("navigation", () => {
     expect(findNavigationItem("/guide")?.title).toBe("Help manual")
     expect(findNavigationItem("/guide/receiving-record")?.to).toBe("/guide")
     expect(navigationItems.find((item) => item.to === "/guide")?.hideInSidebar).toBe(true)
+  })
+
+  it("shows Help to every signed-in role", () => {
+    const help = navigationItems.find((item) => item.to === "/help")
+    expect(help?.label).toBe("Help")
+    expect(help?.group).toBe("Help")
+    expect(help?.permission).toBeUndefined()
+    expect(help?.hideInSidebar).toBeFalsy()
   })
 
   it("shows Reports only to Accounts and Admin", () => {

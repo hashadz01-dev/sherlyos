@@ -2,10 +2,10 @@
  * M8.3 HR employee card directory.
  * Active employees can get a login from this directory. Role changes stay on Users & Role.
  */
-import { useMemo, useRef, useState } from "react"
+import { useMemo, useState } from "react"
 import { Link, useNavigate, useSearchParams } from "react-router"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { KeyRound, MoreHorizontal, Upload, UserPlus, Users } from "lucide-react"
+import { KeyRound, MoreHorizontal, UserPlus, Users } from "lucide-react"
 import { AppModal } from "@/components/shared/AppModal"
 import { EmptyState } from "@/components/shared/EmptyState"
 import { LoadingBlock } from "@/components/shared/LoadingState"
@@ -22,18 +22,11 @@ import { useAuth } from "@/hooks/use-auth"
 import { useAccess } from "@/lib/access/use-access"
 import {
   employeeKeys,
-  importEmployeesBatch,
   deleteHrEmployee,
   listEmployeeDirectory,
   provisionEmployeeLogins,
   setHrEmployeeActive,
 } from "@/lib/employees/api"
-import {
-  buildEmployeeImportPreview,
-  parseEmployeeWorkbook,
-  previewRowsToBatchPayload,
-  type EmployeeImportPreview,
-} from "@/lib/employees/import"
 import {
   EMPLOYEE_DEPARTMENTS,
   EMPLOYEE_MANAGE,
@@ -53,7 +46,6 @@ export function EmployeesPage() {
   const queryClient = useQueryClient()
   const canManage = access.can(EMPLOYEE_MANAGE)
   const canProvisionLogin = canManage && access.can("roles.assign")
-  const fileRef = useRef<HTMLInputElement>(null)
 
   const [searchParams] = useSearchParams()
   // ALM Active staff KPI links here with ?status=active
@@ -66,10 +58,6 @@ export function EmployeesPage() {
   )
   const [menuId, setMenuId] = useState<string | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null)
-  const [importPreview, setImportPreview] = useState<EmployeeImportPreview | null>(
-    null,
-  )
-  const [importBusy, setImportBusy] = useState(false)
   const [loginBusy, setLoginBusy] = useState(false)
 
   const directory = useQuery({
@@ -147,56 +135,6 @@ export function EmployeesPage() {
     onError: (error: Error) => notify.error(error.message),
   })
 
-  async function onPickImportFile(file: File | null) {
-    if (!file) return
-    setImportBusy(true)
-    try {
-      const buffer = await file.arrayBuffer()
-      const raw = parseEmployeeWorkbook(buffer, file.name)
-      const preview = buildEmployeeImportPreview(
-        file.name,
-        raw,
-        rows.map((r) => r.employee_code),
-        rows.map((r) => r.full_name),
-      )
-      setImportPreview(preview)
-    } catch (error) {
-      notify.error(error instanceof Error ? error.message : "Could not read workbook")
-    } finally {
-      setImportBusy(false)
-      if (fileRef.current) fileRef.current.value = ""
-    }
-  }
-
-  async function confirmImport() {
-    if (!importPreview) return
-    const payload = previewRowsToBatchPayload(importPreview.rows)
-    if (payload.length === 0) {
-      notify.error("No valid rows to import")
-      return
-    }
-    setImportBusy(true)
-    try {
-      const result = await importEmployeesBatch(payload)
-      await queryClient.invalidateQueries({ queryKey: employeeKeys.all })
-      notify.success(
-        `Imported ${result.created_count} employee${result.created_count === 1 ? "" : "s"}`,
-      )
-      if (result.errors?.length) {
-        notify.error(`${result.errors.length} row(s) failed during commit`)
-      }
-      setImportPreview(null)
-    } catch (error) {
-      notify.error(
-        error instanceof Error
-          ? error.message
-          : "Import failed — confirm the HR migration is applied on this database",
-      )
-    } finally {
-      setImportBusy(false)
-    }
-  }
-
   return (
     <section>
       <PageHeader
@@ -205,15 +143,6 @@ export function EmployeesPage() {
         action={
           canManage ? (
             <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                disabled={importBusy}
-                onClick={() => fileRef.current?.click()}
-              >
-                <Upload className="size-4" />
-                Import
-              </Button>
               {canProvisionLogin ? (
                 <Button
                   type="button"
@@ -255,13 +184,6 @@ export function EmployeesPage() {
                 <UserPlus className="size-4" />
                 Add employee
               </Button>
-              <input
-                ref={fileRef}
-                type="file"
-                accept=".xlsx,.xls,.csv"
-                className="hidden"
-                onChange={(event) => onPickImportFile(event.target.files?.[0] ?? null)}
-              />
             </div>
           ) : null
         }
@@ -313,7 +235,7 @@ export function EmployeesPage() {
           title="No employees"
           description={
             rows.length === 0
-              ? "No HR employee records yet. Add an employee or import a workbook after review."
+              ? "No HR employee records yet. Add an employee to get started."
               : "No employees match these filters."
           }
         />
@@ -460,76 +382,6 @@ export function EmployeesPage() {
           </>
         }
       />
-
-      <AppModal
-        open={Boolean(importPreview)}
-        onOpenChange={(open) => {
-          if (!open && !importBusy) setImportPreview(null)
-        }}
-        title="Import preview"
-        description={
-          importPreview
-            ? `${importPreview.fileName}: ${importPreview.createCount} create, ${importPreview.skipCount} skip, ${importPreview.needsReviewCount} review, ${importPreview.invalidCount} invalid. Commit only after review.`
-            : undefined
-        }
-        contentClassName="max-w-4xl"
-      >
-        {importPreview ? (
-          <div className="grid gap-4">
-            <div className="max-h-80 overflow-auto rounded-xl ring-1 ring-slate-200">
-              <table className="w-full min-w-[48rem] text-left text-xs">
-                <thead className="sticky top-0 bg-slate-50">
-                  <tr>
-                    <th className="px-2 py-2 font-medium">Row</th>
-                    <th className="px-2 py-2 font-medium">Name</th>
-                    <th className="px-2 py-2 font-medium">Designation</th>
-                    <th className="px-2 py-2 font-medium">Code</th>
-                    <th className="px-2 py-2 font-medium">Action</th>
-                    <th className="px-2 py-2 font-medium">Issues</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {importPreview.rows.map((row) => (
-                    <tr key={row.rowNumber} className="border-t border-slate-100">
-                      <td className="px-2 py-1.5">{row.rowNumber}</td>
-                      <td className="px-2 py-1.5">{row.full_name || "—"}</td>
-                      <td className="px-2 py-1.5">{row.designation || "—"}</td>
-                      <td className="px-2 py-1.5 font-mono">
-                        {row.proposed_employee_code || "—"}
-                      </td>
-                      <td className="px-2 py-1.5 capitalize">
-                        {row.importAction.replace(/_/g, " ")}
-                      </td>
-                      <td className="px-2 py-1.5 text-[var(--status-danger)]">
-                        {row.errors.join("; ") || "—"}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <div className="flex flex-wrap justify-end gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                disabled={importBusy}
-                onClick={() => setImportPreview(null)}
-              >
-                Cancel
-              </Button>
-              <Button
-                type="button"
-                disabled={importBusy || importPreview.readyToImportCount === 0}
-                onClick={() => void confirmImport()}
-              >
-                {importBusy
-                  ? "Importing…"
-                  : `Import ${importPreview.readyToImportCount} ready`}
-              </Button>
-            </div>
-          </div>
-        ) : null}
-      </AppModal>
     </section>
   )
 }

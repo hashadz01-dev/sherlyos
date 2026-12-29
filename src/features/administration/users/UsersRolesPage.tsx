@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { useDocumentTitle } from "@/hooks/use-document-title"
-import { assignableRoleOptions } from "@/lib/access/assignable-roles"
+import { assignableRoleOptions, roleFilterNames } from "@/lib/access/assignable-roles"
 import { useAccess } from "@/lib/access/use-access"
 import { useAuth } from "@/hooks/use-auth"
 import { fetchAllRows } from "@/lib/supabase/fetch-all"
@@ -156,13 +156,11 @@ export function UsersRolesPage() {
   const [draft, setDraft] = useState<Draft>(emptyDraft)
   const directory = useQuery({ queryKey: ["users-roles"], queryFn: loadPeople })
 
-  const assignedRoles = useMemo(() => {
-    const names = new Set<string>()
-    for (const person of directory.data?.people ?? []) {
-      for (const assigned of assignableRoleOptions(person.roles)) names.add(assigned.name)
-    }
-    return [...names].sort((left, right) => left.localeCompare(right))
-  }, [directory.data?.people])
+  // Catalog roles, not only roles someone already holds, so Developer is filterable before it is assigned.
+  const assignedRoles = useMemo(
+    () => roleFilterNames(directory.data?.roles ?? []),
+    [directory.data?.roles],
+  )
 
   const visible = useMemo(() => {
     const term = search.trim().toLowerCase()

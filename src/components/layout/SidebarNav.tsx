@@ -11,6 +11,7 @@ import {
   Package,
   Search,
   ChartColumn,
+  CircleHelp,
   Wallet,
   type LucideIcon,
 } from "lucide-react"
@@ -43,6 +44,7 @@ const groupIcons: Record<NavGroup, LucideIcon> = {
   "Master data": Library,
   Reports: ChartColumn,
   Administration: Building2,
+  Help: CircleHelp,
 }
 
 /**

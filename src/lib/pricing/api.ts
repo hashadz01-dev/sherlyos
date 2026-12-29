@@ -57,6 +57,14 @@ export function deactivateProductSellingPrice(priceId: string) {
   )
 }
 
+/** Save the HSN/SAC printed on delivery notes and invoice notes. */
+export function setProductHsnSac(options: { productId: string; hsnSacCode: string | null }) {
+  return callRpc<{ id: string; sku: string; hsn_sac_code: string | null }>("set_product_hsn_sac", {
+    p_product_id: options.productId,
+    p_hsn_sac_code: options.hsnSacCode,
+  })
+}
+
 export function setProductBillingConversion(options: {
   productId: string
   billingUnit: string

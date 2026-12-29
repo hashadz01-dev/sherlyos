@@ -124,6 +124,7 @@ export function AppSidebar({
             <input
               ref={searchRef}
               id={searchId}
+              name="menu-search"
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}

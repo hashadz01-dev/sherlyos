@@ -1,14 +1,20 @@
 /**
  * Compact read-only timeline for godown dispatch / invoice / delivery stamps.
  */
+import type { ReactNode } from "react"
 import { formatOperationalStamp, type OperationalStamp } from "@/lib/operations/timestamps"
+
+export type OperationalStampView = OperationalStamp & {
+  /** Replaces the default time when a stamp needs a name or a status under it. */
+  content?: ReactNode
+}
 
 export function OperationalTimestamps({
   title = "Operational timestamps",
   stamps,
 }: {
   title?: string
-  stamps: OperationalStamp[]
+  stamps: OperationalStampView[]
 }) {
   if (stamps.length === 0) return null
 
@@ -18,10 +24,14 @@ export function OperationalTimestamps({
       <dl className="grid gap-2 text-sm sm:grid-cols-2">
         {stamps.map((row) => (
           <div key={row.label}>
-            <dt className="text-slate-500">{row.label}</dt>
-            <dd className={row.at ? "font-medium text-foreground" : "text-muted-foreground"}>
-              {formatOperationalStamp(row.at)}
-            </dd>
+            {row.content ?? (
+              <>
+                <dt className="text-slate-500">{row.label}</dt>
+                <dd className={row.at ? "font-medium text-foreground" : "text-muted-foreground"}>
+                  {formatOperationalStamp(row.at)}
+                </dd>
+              </>
+            )}
           </div>
         ))}
       </dl>

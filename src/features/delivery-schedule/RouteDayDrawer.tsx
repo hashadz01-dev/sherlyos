@@ -15,6 +15,7 @@ import {
 import { DeliveryNoteDocument } from "@/features/delivery-notes/DeliveryNoteDocument"
 import type { DeliveryNoteRow } from "@/lib/delivery-notes/api"
 import { getCompanyPrintIdentity, getDeliveryNote, getDeliveryNotes } from "@/lib/delivery-notes/api"
+import { getCompanyBillDetails, tallyInvoiceKeys } from "@/lib/invoices/tally-invoice"
 import {
   planOrderPackSummary,
   type PlanOrderAvailability,
@@ -491,6 +492,10 @@ function PlanDeliveryNotePreview({
     queryKey: ["company-print-identity"],
     queryFn: getCompanyPrintIdentity,
   })
+  const billDetails = useQuery({
+    queryKey: tallyInvoiceKeys.billDetails,
+    queryFn: getCompanyBillDetails,
+  })
 
   useEffect(() => {
     if (detail.data) onViewed(noteId)
@@ -521,6 +526,7 @@ function PlanDeliveryNotePreview({
         <DeliveryNoteDocument
           detail={detail.data}
           company={identity.data ?? null}
+          billDetails={billDetails.data ?? null}
           deliveryDate={deliveryDate}
           deliveryPersonName={deliveryPersonName}
           vehicleLabel={vehicleLabel}

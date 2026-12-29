@@ -39,6 +39,11 @@ export const HelpManualPage = lazy(() =>
     default: m.HelpManualPage,
   })),
 )
+export const HelpDeskPage = lazy(() =>
+  import("@/features/helpdesk/HelpDeskPage").then((m) => ({
+    default: m.HelpDeskPage,
+  })),
+)
 export const OrdersPage = lazy(() =>
   import("@/features/orders/OrdersPage").then((m) => ({
     default: m.OrdersPage,
@@ -142,6 +147,16 @@ export const NewDeliveryNotePage = lazy(() =>
 export const DeliveryNotePrintPage = lazy(() =>
   import("@/features/delivery-notes/DeliveryNotePrintPage").then((m) => ({
     default: m.DeliveryNotePrintPage,
+  })),
+)
+export const DeliveryDaySheetPage = lazy(() =>
+  import("@/features/delivery-notes/DeliveryDaySheetPage").then((m) => ({
+    default: m.DeliveryDaySheetPage,
+  })),
+)
+export const InvoiceDaySheetPage = lazy(() =>
+  import("@/features/invoices/InvoiceDaySheetPage").then((m) => ({
+    default: m.InvoiceDaySheetPage,
   })),
 )
 export const DeliveryNoteDetailPage = lazy(() =>

@@ -151,6 +151,7 @@ export type TicketCapabilities = {
   can_approve?: boolean
   can_reject?: boolean
   can_hold?: boolean
+  can_unhold?: boolean
 }
 
 export type TicketDetail = {
@@ -264,11 +265,11 @@ export function cancelTicket(ticketId: string, expectedVersion: number, reason: 
   })
 }
 
-/** Admin approve / reject / hold. Never used on the requester's own request. */
+/** Admin approve / reject / hold / unhold. Never used on the requester's own request. */
 export function decideTicket(input: {
   ticketId: string
   expectedVersion: number
-  decision: "approve" | "reject" | "hold"
+  decision: "approve" | "reject" | "hold" | "unhold"
   approvedAmount?: string | null
   reason?: string | null
 }) {

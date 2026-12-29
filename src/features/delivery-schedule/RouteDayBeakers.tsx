@@ -52,11 +52,7 @@ export function RouteListBeakerBoard({
                 <p className="mt-0.5 text-xs text-[#5a7f9f]">
                   Delivery person {group.deliveryPersonName}
                 </p>
-              ) : (
-                <p className="mt-0.5 text-xs text-[#5a7f9f]">
-                  Map a delivery person on Route delivery people
-                </p>
-              )}
+              ) : null}
             </div>
             <p className="text-xs font-medium tracking-[0.08em] text-[#5a7f9f] uppercase">
               {group.routeCount} {group.routeCount === 1 ? "route" : "routes"} · {group.shopCount}{" "}

@@ -1,7 +1,6 @@
 /**
- * M7.5B invoice-note draft rules.
- * These notes are not tax invoices. Finalization stays blocked until
- * accountant-approved GST, numbering, and date rules exist.
+ * Invoice-note workflow rules.
+ * The printed bill is the tax invoice. The official number comes from Tally.
  */
 
 export const invoiceNoteStatuses = [
@@ -39,7 +38,7 @@ export const invoiceNavPermissions = [
 export const invoicePreparePermissions = ["invoice_notes.prepare"] as const
 export const invoiceReviewPermissions = ["invoices.review"] as const
 
-/** Queue of posted dispatches that still need a priced draft. Not a tax invoice. */
+/** Queue of posted dispatches that still need a tax invoice. */
 export const INVOICE_AWAITING_QUEUE_TITLE = "Confirmed dispatches awaiting invoice note"
 
 export const invoiceEligibleDispatchStatusLabel: Record<string, string> = {
@@ -64,7 +63,7 @@ export function invoiceAwaitingQueueCopy(canPrepare: boolean) {
   return {
     title: INVOICE_AWAITING_QUEUE_TITLE,
     description:
-      "These confirmed orders are waiting for a Store Keeper to prepare a priced draft. They are not tax invoices.",
+      "These confirmed orders are waiting for a Store Keeper to prepare the tax invoice.",
   }
 }
 
@@ -80,10 +79,10 @@ export function driverCopyIdempotencyKey(noteId: string) {
   return `driver-copy-${noteId}`
 }
 
-/** Operator text when a confirmed dispatch cannot be drafted without a catalog price. */
+/** Operator text when a confirmed dispatch cannot be invoiced without a catalog price. */
 export function missingSellingPriceMessage(products: string[] | null | undefined) {
   if (!products || products.length === 0) return null
-  return `Selling price is missing for ${products.join(", ")}. Accounts must add the piece price before Prepare draft.`
+  return `Selling price is missing for ${products.join(", ")}. Accounts must add the piece price before Prepare invoice.`
 }
 
 export function shouldShowInvoiceAwaitingQueue(statusFilter: string) {
@@ -97,9 +96,9 @@ export function invoiceNotesEmptyCopy(
 ) {
   if (hasAwaitingDispatch && shouldShowInvoiceAwaitingQueue(statusFilter)) {
     return {
-      title: "No invoice-note drafts yet",
+      title: "No invoices yet",
       description:
-        "The confirmed order is listed above. A priced draft appears here after a Store Keeper prepares it.",
+        "The confirmed order is listed above. The tax invoice appears here after a Store Keeper prepares it.",
     }
   }
   if (isInvoiceNoteStatus(statusFilter)) {
@@ -111,7 +110,7 @@ export function invoiceNotesEmptyCopy(
   return {
     title: "No invoice notes",
     description:
-      "Drafts appear here after a Store Keeper prepares one from a confirmed dispatch.",
+      "Invoices appear here after a Store Keeper prepares one from a confirmed dispatch.",
   }
 }
 export const creditAdjustmentNavPermissions = ["invoices.review"] as const
@@ -145,6 +144,8 @@ export const priceNavPermissions = [
 ] as const
 
 export const INVOICE_DRAFT_WATERMARK = "DRAFT INVOICE NOTE — NOT A TAX INVOICE"
+/** Our copy lacks the signed government QR, so it must not pass as the e-invoice. */
+export const TALLY_E_INVOICE_WATERMARK = "REFERENCE COPY — USE THE TALLY E-INVOICE"
 export const INVOICE_PREVIEW_WATERMARK = "DRAFT INVOICE PREVIEW — NOT A TAX INVOICE"
 export const INVOICE_NO_LEGAL_SEAL = "NO LEGAL SEAL — DRAFT ONLY"
 export const TAX_PREVIEW_WATERMARK = "TAX CALCULATION PREVIEW — NOT A TAX INVOICE"

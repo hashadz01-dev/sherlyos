@@ -50,13 +50,24 @@ describe("master data forms", () => {
       sku: " SOAP-1 ",
       categoryId: "",
       supplierId: "",
+      hsnSacCode: "  ",
     })
     expect(parsed).toEqual({
       name: "Soap",
       sku: "SOAP-1",
       categoryId: "",
       supplierId: "",
+      hsnSacCode: "",
     })
+    expect(
+      productSchema.safeParse({
+        name: "Soap",
+        sku: "SOAP-1",
+        categoryId: "",
+        supplierId: "",
+        hsnSacCode: "12",
+      }).success,
+    ).toBe(false)
   })
 
   it("rejects a blank category name and an oversized code", () => {

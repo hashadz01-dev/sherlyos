@@ -10,10 +10,6 @@ vi.mock("@/hooks/use-document-title", () => ({
   useDocumentTitle: () => undefined,
 }))
 
-vi.mock("@/hooks/use-auth", () => ({
-  useAuth: () => ({ session: null }),
-}))
-
 describe("legal pages", () => {
   it("publishes terms and a privacy notice before sign-in", () => {
     const { rerender } = render(
@@ -42,6 +38,7 @@ describe("legal pages", () => {
     expect(screen.getByRole("link", { name: "Terms" })).toHaveAttribute("href", "/terms")
     expect(screen.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy")
     expect(screen.getByRole("link", { name: "Help manual" })).toHaveAttribute("href", "/guide")
+    expect(screen.getByRole("navigation", { name: "Footer" })).not.toHaveTextContent("@")
   })
 })
 

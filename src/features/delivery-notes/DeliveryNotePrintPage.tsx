@@ -1,19 +1,14 @@
 /**
- * Print route for delivery notes — same invoice-style document as the detail page.
- * Company identity comes from configured print identity / statutory seller; print is not blocked.
+ * Print route for a delivery note. The consolidated run sheet is the printed document.
  */
 import { Link, useParams } from "react-router"
 import { useQuery } from "@tanstack/react-query"
-import { DeliveryNoteDocument } from "@/features/delivery-notes/DeliveryNoteDocument"
+import { DayDeliveryNote } from "@/features/delivery-notes/DayDeliveryNote"
 import { LoadingBlock } from "@/components/shared/LoadingState"
 import { Button } from "@/components/ui/button"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { getDeliveryNotePrint } from "@/lib/delivery-notes/api"
-import {
-  listShopTaxIdentities,
-  listStatutorySellerIdentities,
-  statutoryKeys,
-} from "@/lib/statutory/api"
+import { listStatutorySellerIdentities, statutoryKeys } from "@/lib/statutory/api"
 
 export function DeliveryNotePrintPage() {
   const { noteId = "" } = useParams()
@@ -26,13 +21,6 @@ export function DeliveryNotePrintPage() {
     queryKey: statutoryKeys.sellers,
     queryFn: listStatutorySellerIdentities,
   })
-  const shopTax = useQuery({
-    queryKey: print.data?.shop.id
-      ? statutoryKeys.shops(print.data.shop.id)
-      : ["statutory-shop-tax", "none"],
-    queryFn: () => listShopTaxIdentities(print.data?.shop.id),
-    enabled: Boolean(print.data?.shop.id),
-  })
 
   const note = print.data?.delivery_note
   useDocumentTitle(note ? `Print ${note.delivery_note_number}` : "Print delivery note")
@@ -41,11 +29,6 @@ export function DeliveryNotePrintPage() {
     sellers.data?.find((row) => row.status === "verified") ??
     sellers.data?.find((row) => row.status === "submitted") ??
     sellers.data?.[0] ??
-    null
-  const shopTaxRow =
-    shopTax.data?.find((row) => row.status === "verified") ??
-    shopTax.data?.find((row) => row.status === "submitted") ??
-    shopTax.data?.[0] ??
     null
 
   return (
@@ -68,12 +51,11 @@ export function DeliveryNotePrintPage() {
         </p>
       ) : null}
 
-      {print.data && note ? (
-        <DeliveryNoteDocument
+      {print.data ? (
+        <DayDeliveryNote
           detail={print.data}
           company={print.data.company}
           seller={seller}
-          shopTax={shopTaxRow}
         />
       ) : null}
     </section>

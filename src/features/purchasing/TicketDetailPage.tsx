@@ -116,7 +116,7 @@ export function TicketDetailPage() {
     retry: false,
     mutationFn: async (input: {
       version: number
-      decision: "approve" | "reject" | "hold"
+      decision: "approve" | "reject" | "hold" | "unhold"
       approvedAmount?: string
       reason?: string
     }) => {
@@ -142,7 +142,9 @@ export function TicketDetailPage() {
           ? "Request approved — Accounts can buy"
           : variables.decision === "reject"
             ? "Request rejected"
-            : "Request put on hold",
+            : variables.decision === "unhold"
+              ? "Request taken off hold"
+              : "Request put on hold",
       )
       await refresh()
     },
@@ -185,6 +187,18 @@ export function TicketDetailPage() {
                 onClick={() => decide.mutate({ version: t.version, decision: "hold" })}
               >
                 Hold
+              </Button>
+            ) : null}
+            {/* Held requests stay paused until Admin unholds them. */}
+            {caps?.can_unhold && t ? (
+              <Button
+                type="button"
+                disabled={decide.isPending}
+                onClick={() => decide.mutate({ version: t.version, decision: "unhold" })}
+              >
+                {decide.isPending && decide.variables?.decision === "unhold"
+                  ? "Unholding…"
+                  : "Unhold"}
               </Button>
             ) : null}
             {caps?.can_reject ? (
@@ -232,6 +246,15 @@ export function TicketDetailPage() {
 
       {data && t && caps ? (
         <div className="grid gap-6">
+          {caps.can_unhold ? (
+            <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+              <p className="font-medium">On hold</p>
+              <p className="mt-1 text-amber-900/80">
+                Unhold this request before you approve or reject it.
+              </p>
+            </div>
+          ) : null}
+
           {caps.can_approve ? (
             <div className="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-950">
               <p className="font-medium">Admin decision</p>

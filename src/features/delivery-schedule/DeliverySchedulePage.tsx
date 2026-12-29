@@ -22,7 +22,6 @@ import { NeedsAttentionBanner } from "@/features/delivery-schedule/NeedsAttentio
 import { OrdersPoolPanel } from "@/features/delivery-schedule/OrdersPoolPanel"
 import { RouteDayDrawer } from "@/features/delivery-schedule/RouteDayDrawer"
 import { RouteDayTable } from "@/features/delivery-schedule/RouteDayTable"
-import { RoutePeoplePanel } from "@/features/delivery-schedule/RoutePeoplePanel"
 import { ScheduleNoteDialog } from "@/features/delivery-schedule/ScheduleNoteDialog"
 import { FilterSelect, FilterToolbar } from "@/features/masters/MasterControls"
 import { useDocumentTitle } from "@/hooks/use-document-title"
@@ -48,7 +47,6 @@ import {
   listDeliverySchedule,
   listPlanHelpers,
   listRouteDayCrew,
-  listRouteDeliveryPersons,
   scheduleIdempotencyKey,
   sendDeliveryRun,
   setRouteDayCrew,
@@ -104,13 +102,12 @@ import { pendingAriaLabel } from "@/lib/notifications/nav-counts"
 import { useNavNotificationCounts } from "@/lib/notifications/use-nav-notification-counts"
 import { notify } from "@/lib/utilities/notify"
 
-type Tab = "plan" | "pool" | "godown" | "routes"
+type Tab = "plan" | "pool" | "godown"
 
 const TAB_LABEL: Record<Tab, string> = {
   plan: "Plan",
   pool: "Orders pool",
   godown: "Godown notes",
-  routes: "Route delivery people",
 }
 
 const RUN_HISTORY_DAYS = 14
@@ -135,9 +132,7 @@ export function DeliverySchedulePage() {
 
   const showPlanning = canSchedule || canManage || canIssue || monitorOnly
   const tabs: Tab[] = showPlanning
-    ? canManage
-      ? ["plan", "pool", "godown", "routes"]
-      : ["plan", "pool", "godown"]
+    ? ["plan", "pool", "godown"]
     : ["godown"]
 
   const [tab, setTab] = useState<Tab>(tabs[0])
@@ -148,7 +143,6 @@ export function DeliverySchedulePage() {
     plan: counts.deliveryPlan.plan,
     pool: counts.deliveryPlan.pool,
     godown: counts.deliveryPlan.godown,
-    routes: 0,
   }
 
   const [selectedDate, setSelectedDate] = useState(() => earliestDeliveryDay())
@@ -199,11 +193,6 @@ export function DeliverySchedulePage() {
         "id, name, is_active",
         "name",
       ),
-    enabled: showPlanning,
-  })
-  const routePeople = useQuery({
-    queryKey: deliveryScheduleKeys.routePeople,
-    queryFn: listRouteDeliveryPersons,
     enabled: showPlanning,
   })
   const pendingQueue = useQuery({
@@ -286,33 +275,16 @@ export function DeliverySchedulePage() {
     })
   }, [routes.data, memberships.data, shops.data])
 
-  const peopleByList = useMemo(() => {
-    const map: Record<string, string | null> = {}
-    for (const row of routePeople.data ?? []) {
-      map[row.route_list] = row.delivery_person_name
-    }
-    return map
-  }, [routePeople.data])
-
-  const personIdsByList = useMemo(() => {
-    const map: Record<string, string | null> = {}
-    for (const row of routePeople.data ?? []) {
-      map[row.route_list] = row.delivery_person_id
-    }
-    return map
-  }, [routePeople.data])
-
+  // Delivery person is chosen on the route day from who is available, not from the route list.
   const beakerGroups = useMemo(
     () =>
       planningRouteBeakerBoard({
         routes: routeSources,
         rows,
         pendingOrders,
-        peopleByList,
-        personIdsByList,
         listOrder: ROUTE_LIST_ORDER,
       }),
-    [routeSources, rows, pendingOrders, peopleByList, personIdsByList],
+    [routeSources, rows, pendingOrders],
   )
 
   const selectedWeekdayKey = WEEKDAY_KEYS[weekdayIndex(selectedDate)]
@@ -886,8 +858,6 @@ export function DeliverySchedulePage() {
       ) : null}
 
       {activeTab === "godown" ? <GodownNotesPanel canReceive={canReceive} /> : null}
-
-      {activeTab === "routes" ? <RoutePeoplePanel canEdit={canManage} /> : null}
 
       <RouteDayDrawer
         row={drawerRow}

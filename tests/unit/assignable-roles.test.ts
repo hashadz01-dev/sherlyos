@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { assignableRoleOptions } from "@/lib/access/assignable-roles"
+import { assignableRoleOptions, roleFilterNames } from "@/lib/access/assignable-roles"
 
 describe("assignable role options", () => {
   it("hides Damage Verifier, Statutory verifier, Leave field approver, Godown Manager, and Employee from role pickers", () => {
@@ -25,5 +25,16 @@ describe("assignable role options", () => {
       "Salesperson",
       "Store Keeper",
     ])
+  })
+
+  it("lists Developer in the Users and role filter before anyone holds it", () => {
+    expect(
+      roleFilterNames([
+        { code: "admin", name: "Admin" },
+        { code: "developer", name: "Developer" },
+        { code: "store_keeper", name: "Store Keeper" },
+        { code: "damage_verifier", name: "Damage Verifier" },
+      ]),
+    ).toEqual(["Admin", "Developer", "Store Keeper"])
   })
 })

@@ -88,10 +88,12 @@ describe("product card presentation", () => {
         categoryTintName="Coffee"
         canClassifyExpiry
         canSetBilling
+        canSetHsn
         canManage
         onEdit={() => undefined}
         onClassify={() => undefined}
         onBilling={() => undefined}
+        onHsn={() => undefined}
         onToggleStatus={() => undefined}
       />,
     )
@@ -101,6 +103,8 @@ describe("product card presentation", () => {
     expect(screen.getByText("AVT-COFFEE-1000")).toBeTruthy()
     expect(screen.getByText("· Coffee · AVT")).toBeTruthy()
     expect(screen.getByText("120 nos / case")).toBeTruthy()
+    expect(screen.getByText("HSN missing")).toBeTruthy()
+    expect(screen.getByRole("button", { name: "HSN/SAC" })).toBeTruthy()
     expect(screen.getByText("unclassified")).toBeTruthy()
     expect(screen.getByText("Active")).toBeTruthy()
     expect(screen.queryByText(/qty|quantity|on hand|in stock/i)).toBeNull()

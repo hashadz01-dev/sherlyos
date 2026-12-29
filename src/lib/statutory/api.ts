@@ -1,12 +1,21 @@
 import { callRpc } from "@/lib/masters/api"
 
 export const statutoryKeys = {
+  ownership: ["statutory-operating-ownership"] as const,
   sellers: ["statutory-seller-identities"] as const,
   shops: (shopId: string) => ["statutory-shop-tax", shopId] as const,
   hsn: (productId: string) => ["statutory-hsn", productId] as const,
   rates: ["statutory-tax-schedules"] as const,
   policies: ["statutory-policies"] as const,
   readiness: ["statutory-readiness"] as const,
+}
+
+export type StatutoryOperatingOwnership = {
+  id: string
+  ownership_code: string
+  version: number
+  status: string
+  effective_from: string
 }
 
 export type StatutorySellerIdentity = {
@@ -95,6 +104,28 @@ export type StatutoryPolicy = {
 
 export function listStatutorySellerIdentities() {
   return callRpc<StatutorySellerIdentity[]>("list_statutory_seller_identities", {})
+}
+
+export function listStatutoryOperatingOwnership() {
+  return callRpc<StatutoryOperatingOwnership[]>("list_statutory_operating_ownership", {})
+}
+
+export function upsertStatutoryOperatingOwnership(args: Record<string, unknown>) {
+  return callRpc<StatutoryOperatingOwnership>("upsert_statutory_operating_ownership", args)
+}
+
+export function submitStatutoryOperatingOwnership(id: string, expectedVersion: number) {
+  return callRpc<StatutoryOperatingOwnership>("submit_statutory_operating_ownership", {
+    p_id: id,
+    p_expected_version: expectedVersion,
+  })
+}
+
+export function verifyStatutoryOperatingOwnership(id: string, expectedVersion: number) {
+  return callRpc<StatutoryOperatingOwnership>("verify_statutory_operating_ownership", {
+    p_id: id,
+    p_expected_version: expectedVersion,
+  })
 }
 
 export function upsertStatutorySellerIdentity(args: Record<string, unknown>) {

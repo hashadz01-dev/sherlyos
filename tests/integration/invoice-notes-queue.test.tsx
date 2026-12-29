@@ -85,8 +85,8 @@ describe("Invoice notes awaiting queue", () => {
     expect(screen.getByText(/DS-20261102-000001/)).toBeInTheDocument()
     expect(screen.getByText("Haritha Thevara", { exact: false })).toBeInTheDocument()
     expect(screen.getByText("Delivered")).toBeInTheDocument()
-    expect(screen.getByText("Awaiting draft")).toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "Prepare draft" })).not.toBeInTheDocument()
+    expect(screen.getByText("Awaiting invoice")).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Prepare invoice" })).not.toBeInTheDocument()
     expect(screen.getByRole("link", { name: /SO-20261030-000025/ })).toHaveAttribute(
       "href",
       "/orders/2558cf41-e600-4b92-9e2a-e12035123475",
@@ -108,7 +108,7 @@ describe("Invoice notes awaiting queue", () => {
     expect(screen.getByText("No cancelled invoice notes.")).toBeInTheDocument()
   })
 
-  it("keeps Prepare draft on the same order for Store Keeper", async () => {
+  it("keeps Prepare invoice on the same order for Store Keeper", async () => {
     access.roles = ["store_keeper"]
     access.permissions = ["invoice_notes.prepare"]
     invoiceApi.listInvoiceEligibleDispatches.mockResolvedValue([deliveredOrder])
@@ -118,6 +118,6 @@ describe("Invoice notes awaiting queue", () => {
       await screen.findByRole("heading", { name: "Prepare from confirmed dispatch" }),
     ).toBeInTheDocument()
     expect(await screen.findByText("SO-20261030-000025")).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Prepare draft" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Prepare invoice" })).toBeInTheDocument()
   })
 })

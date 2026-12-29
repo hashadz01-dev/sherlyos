@@ -22,6 +22,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { useDocumentTitle } from "@/hooks/use-document-title"
+import { hasAdminAccess } from "@/lib/access/admin-role"
 import { useAccess } from "@/lib/access/use-access"
 import { myProfileKeys, sidebarProfileKeys } from "@/lib/alm/sidebar-profile"
 import { istDateKey } from "@/lib/attendance/rules"
@@ -60,7 +61,7 @@ export function LeaveApplicationsPage() {
   // Admin reviews office leave. Rani Maijo reviews field leave.
   const canApprove =
     reviewAccess.data === true ||
-    (access.can(LEAVE_APPROVE) && access.roles.includes("admin"))
+    (access.can(LEAVE_APPROVE) && hasAdminAccess(access.roles))
   const [params, setParams] = useSearchParams()
   const counts = useNavNotificationCounts()
 

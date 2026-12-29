@@ -80,6 +80,16 @@ describe("verification rules", () => {
     expect(finalVariance(5, reconciledExpected(5, 0))).toBe(0)
   })
 
+  it("explains a recount save that the line status check rejected", () => {
+    expect(
+      verificationErrorMessage(
+        new Error(
+          'new row for relation "stock_verification_lines" violates check constraint "stock_verification_lines_status_check"',
+        ),
+      ),
+    ).toBe("The recount could not be saved. Refresh the page and save the recount again.")
+  })
+
   it("requires a recount only for an unresolved variance", () => {
     expect(recountRequired(-1, null)).toBe(true)
     expect(recountRequired(2, 4)).toBe(false)

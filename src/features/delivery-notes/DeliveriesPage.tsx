@@ -5,7 +5,9 @@ import { EmptyState } from "@/components/shared/EmptyState"
 import { LoadingBlock } from "@/components/shared/LoadingState"
 import { PageHeader } from "@/components/shared/PageHeader"
 import { StatusBadge, type StatusTone } from "@/components/shared/StatusBadge"
+import { Button } from "@/components/ui/button"
 import { CreateDeliveryNoteButton } from "@/features/delivery-notes/CreateDeliveryNoteButton"
+import { DayDeliveryNotesForDate } from "@/features/delivery-notes/DayDeliveryNotesForDate"
 import { FilterSelect, FilterToolbar, SearchField } from "@/features/masters/MasterControls"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { useAccess } from "@/lib/access/use-access"
@@ -21,10 +23,11 @@ import {
   HANDOVER_QUEUE_TITLE,
   summarizeOrderLines,
 } from "@/lib/delivery-notes/handover"
-import { formatDay } from "@/lib/delivery-schedule/rules"
+import { addDays, businessToday, formatDay, isIsoDay } from "@/lib/delivery-schedule/rules"
 import { loadOrderBranches, loadOrderLineRows, loadOrderShops } from "@/lib/orders/api"
 import { formatOrderTimestamp, readableSiteLabel } from "@/lib/orders/verification"
 import { matchesSearch } from "@/lib/masters/filters"
+import { listStatutorySellerIdentities, statutoryKeys } from "@/lib/statutory/api"
 import { formatGodownLabel } from "@/lib/warehouse/labels"
 
 const tone: Record<DeliveryNoteStatus, StatusTone> = {
@@ -63,6 +66,17 @@ export function DeliveriesPage() {
   const [status, setStatus] = useState("all")
   const [shopId, setShopId] = useState("all")
   const [branchId, setBranchId] = useState("all")
+  // Tomorrow is the usual planning day; today stays available for the run already out.
+  const [sheetDay, setSheetDay] = useState(() => addDays(businessToday(), 1))
+  const sellers = useQuery({
+    queryKey: statutoryKeys.sellers,
+    queryFn: listStatutorySellerIdentities,
+  })
+  const seller =
+    sellers.data?.find((row) => row.status === "verified") ??
+    sellers.data?.find((row) => row.status === "submitted") ??
+    sellers.data?.[0] ??
+    null
 
   const notes = useQuery({
     queryKey: ["delivery-notes", status, shopId, branchId],
@@ -144,9 +158,33 @@ export function DeliveriesPage() {
         description={
           isGodownInbox
             ? "Delivery notes from the Office Manager. Dates, delivery people and run sheets are handled in the Delivery plan. Stock does not change here."
-            : "Create delivery notes from verified orders for tomorrow's routes on the Delivery plan, or issue one here. Sending buckets the note onto the draft run sheet."
+            : "The day delivery note lists every shop on each driver's run for the chosen day. Create shop notes from verified orders here or on the Delivery plan."
+        }
+        action={
+          <Button asChild>
+            <Link to={`/deliveries/day?date=${sheetDay}`}>Print day delivery note</Link>
+          </Button>
         }
       />
+
+      <div className="mb-8 grid gap-3">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <h2 className="text-sm font-medium">Day delivery note · {formatDay(sheetDay)}</h2>
+          <label className="grid gap-1.5 text-sm font-medium">
+            Delivery day
+            <input
+              type="date"
+              className="h-10 rounded-lg border border-input bg-transparent px-2.5 text-sm font-normal"
+              value={sheetDay}
+              onChange={(event) => {
+                if (isIsoDay(event.target.value)) setSheetDay(event.target.value)
+              }}
+              aria-label="Delivery day"
+            />
+          </label>
+        </div>
+        <DayDeliveryNotesForDate day={sheetDay} seller={seller} />
+      </div>
 
       {notes.isLoading ? <LoadingBlock label="Loading delivery notes" /> : null}
       {notes.error ? (

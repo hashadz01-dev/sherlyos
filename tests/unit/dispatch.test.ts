@@ -9,9 +9,24 @@ import {
   cutoverBlocksDispatch,
   isStaleDispatchVersion,
   lotClassificationTotal,
+  partialDeliveryQuantityError,
 } from "@/lib/dispatch/rules"
 
 describe("dispatch rules", () => {
+  it("accepts only some, but not all, cases for a partial delivery", () => {
+    const lines = [
+      { order_line_id: "a", sku: "A", dispatched_cases: 2 },
+      { order_line_id: "b", sku: "B", dispatched_cases: 1 },
+    ]
+    expect(partialDeliveryQuantityError(lines, { a: "1", b: "0" })).toBeNull()
+    expect(partialDeliveryQuantityError(lines, { a: "2", b: "" })).toBeNull()
+    expect(partialDeliveryQuantityError(lines, {})).toMatch(/some, but not all/)
+    expect(partialDeliveryQuantityError(lines, { a: "2", b: "1" })).toMatch(/some, but not all/)
+    expect(partialDeliveryQuantityError(lines, { a: "3" })).toMatch(/cannot exceed 2/)
+    expect(partialDeliveryQuantityError(lines, { a: "1.5" })).toMatch(/whole number/)
+    expect(partialDeliveryQuantityError(lines, { a: "-1" })).toMatch(/whole number/)
+  })
+
   it("blocks dispatch while dual-write is off", () => {
     expect(
       cutoverBlocksDispatch({ dual_write_enabled: false, aggregate_only_blocked: false }),

@@ -50,8 +50,7 @@ export async function sendDeliveryNoteToGodownManager(input: {
   if (note.status !== "sent") {
     throw new Error("This delivery note is not ready to send to the Store Keeper.")
   }
-  // Auto-bucket skips shops whose route list has no mapped person. Use the
-  // driver saved on that route day so the Store Keeper still gets a sheet.
+  // Notes are not auto-assigned a driver. Use the driver saved on that route day.
   if (!note.delivery_date || !note.delivery_person_id) {
     note = await scheduleNoteFromRouteDayCrew(note)
     detail = { ...detail, delivery_note: note }

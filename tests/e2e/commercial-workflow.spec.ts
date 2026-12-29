@@ -91,13 +91,14 @@ test("invoice notes and credit adjustments stay non-statutory across the commerc
   await expect(page.getByRole("heading", { name: "Invoice notes" })).toBeVisible({
     timeout: 20_000,
   })
-  await expect(page.getByText("DRAFT INVOICE NOTE — NOT A TAX INVOICE")).toBeVisible()
+  await expect(page.getByText("DRAFT INVOICE NOTE — NOT A TAX INVOICE")).toHaveCount(0)
   await expect(page.getByRole("button", { name: /finalize|issue tax invoice|allocate/i })).toHaveCount(0)
 
   const noteLinks = page.getByRole("link", { name: /IN-/i })
   if ((await noteLinks.count()) > 0) {
     await noteLinks.first().click()
-    await expect(page.getByText(/DRAFT INVOICE NOTE — NOT A TAX INVOICE/i).first()).toBeVisible()
+    await expect(page.getByText(/DRAFT INVOICE NOTE — NOT A TAX INVOICE/i)).toHaveCount(0)
+    await expect(page.getByRole("heading", { name: "TAX INVOICE" })).toBeVisible()
     await expect(page.getByRole("button", { name: /finalize|issue tax invoice/i })).toHaveCount(0)
     await page.getByRole("link", { name: "Handover documents" }).click()
     await expect(page.getByText("DRAFT INVOICE PREVIEW — NOT A TAX INVOICE")).toBeVisible()

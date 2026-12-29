@@ -30,7 +30,7 @@ function trimmedName(value?: string | null) {
 }
 
 /**
- * Display name for the order Source field — the person who took the order,
+ * Display name for the Order taken by field — the person who took the order,
  * not the channel/role code (salesperson, accounts, …).
  */
 export function orderSourcePersonLabel(row: {

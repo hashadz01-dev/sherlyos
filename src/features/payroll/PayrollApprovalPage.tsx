@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input"
 import { PayrollLinks } from "@/features/payroll/PayrollLinks"
 import { useAuth } from "@/hooks/use-auth"
 import { useDocumentTitle } from "@/hooks/use-document-title"
+import { hasAdminAccess } from "@/lib/access/admin-role"
 import { useAccess } from "@/lib/access/use-access"
 import { formatInr } from "@/lib/invoices/rules"
 import {
@@ -29,7 +30,7 @@ export function PayrollApprovalPage() {
   const access = useAccess()
   const { session } = useAuth()
   const userId = session?.user.id ?? null
-  const isAdmin = access.roles.includes("admin")
+  const isAdmin = hasAdminAccess(access.roles)
 
   const runsQuery = useQuery({
     queryKey: payrollKeys.runs,

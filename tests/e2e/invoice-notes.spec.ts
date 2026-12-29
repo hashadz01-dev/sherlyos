@@ -82,15 +82,14 @@ async function signIn(page: Page) {
   })
 }
 
-test("invoice notes stay drafts and are not tax invoices", async ({ page }) => {
+test("invoice notes print as tax invoices", async ({ page }) => {
   await signIn(page)
   await page.goto("/invoices")
   await expect(page.getByRole("heading", { name: "Invoice notes" })).toBeVisible({
     timeout: 20_000,
   })
-  await expect(page.getByText("DRAFT INVOICE NOTE — NOT A TAX INVOICE")).toBeVisible()
-  await expect(page.getByText(/GST tax invoices are blocked/i)).toBeVisible()
-  await expect(page.getByText(/TAX CALCULATION PREVIEW|NOT A TAX INVOICE/i).first()).toBeVisible()
+  await expect(page.getByText("DRAFT INVOICE NOTE — NOT A TAX INVOICE")).toHaveCount(0)
+  await expect(page.getByText(/invoice number is the one issued in Tally/i)).toBeVisible()
   await expect(page.getByRole("button", { name: /finalize|issue tax invoice/i })).toHaveCount(0)
 })
 

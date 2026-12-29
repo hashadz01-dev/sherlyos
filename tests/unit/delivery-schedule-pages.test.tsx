@@ -29,8 +29,6 @@ const api = vi.hoisted(() => ({
   sendDeliveryRun: vi.fn(),
   cancelDeliveryRun: vi.fn(),
   acknowledgeDeliveryRun: vi.fn(),
-  listRouteDeliveryPersons: vi.fn(),
-  setRouteListDeliveryPerson: vi.fn(),
 }))
 
 const masters = vi.hoisted(() => ({
@@ -77,7 +75,6 @@ vi.mock("@/lib/delivery-schedule/api", () => ({
     runsAll: ["delivery-runs"],
     run: (id: string) => ["delivery-run", id],
     suggestion: (id: string) => ["delivery-schedule-suggestion", id],
-    routePeople: ["route-delivery-persons"],
     persons: ["delivery-persons"],
     helpers: ["plan-helpers"],
     vehicles: ["plan-vehicles"],
@@ -94,8 +91,6 @@ vi.mock("@/lib/delivery-schedule/api", () => ({
   sendDeliveryRun: (...args: unknown[]) => api.sendDeliveryRun(...args),
   cancelDeliveryRun: (...args: unknown[]) => api.cancelDeliveryRun(...args),
   acknowledgeDeliveryRun: (...args: unknown[]) => api.acknowledgeDeliveryRun(...args),
-  listRouteDeliveryPersons: () => api.listRouteDeliveryPersons(),
-  setRouteListDeliveryPerson: (...args: unknown[]) => api.setRouteListDeliveryPerson(...args),
   listRouteDayCrew: () => Promise.resolve([]),
   listPlanHelpers: () => Promise.resolve([]),
   listPlanVehicles: () => Promise.resolve([]),
@@ -285,14 +280,6 @@ beforeEach(() => {
     { id: "p-tom", full_name: "Tom" },
     { id: "p-liji", full_name: "Liji" },
   ])
-  api.listRouteDeliveryPersons.mockResolvedValue([
-    {
-      route_list: "Liji",
-      route_count: 1,
-      delivery_person_id: "p-liji",
-      delivery_person_name: "Liji",
-    },
-  ])
   const dayName = WEEKDAY_NAMES[weekdayIndex(DAY)]
   masters.loadRowsIfPresent.mockImplementation(async (table: string) => {
     if (table === "sales_routes") {
@@ -362,16 +349,10 @@ describe("Office Manager delivery plan", () => {
     expect(await screen.findByText("Ernakulam")).toBeInTheDocument()
   })
 
-  it("lets the Office Manager choose the delivery person of each route list", async () => {
-    api.listRouteDeliveryPersons.mockResolvedValue([
-      { route_list: "Liji", route_count: 3, delivery_person_id: null, delivery_person_name: null },
-    ])
-    api.setRouteListDeliveryPerson.mockResolvedValue([])
+  it("does not offer a permanent delivery person for each route list", async () => {
     renderAt("/delivery-plan")
-    const user = userEvent.setup()
-    await user.click(await screen.findByRole("tab", { name: "Route delivery people" }))
-    await user.selectOptions(await screen.findByLabelText("Delivery person for Liji"), "p-liji")
-    await waitFor(() => expect(api.setRouteListDeliveryPerson).toHaveBeenCalledWith("Liji", "p-liji"))
+    expect(await screen.findByRole("tab", { name: "Plan" })).toBeInTheDocument()
+    expect(screen.queryByRole("tab", { name: "Route delivery people" })).not.toBeInTheDocument()
   })
 })
 

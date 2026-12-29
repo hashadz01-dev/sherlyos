@@ -1,11 +1,11 @@
 /**
- * Delivery-note detail: compact workflow actions + embedded invoice-style DELIVERY NOTE.
- * Create already generates a usable note; this screen does not show draft/version/void.
+ * Delivery-note detail shows the consolidated delivery note for the driver's run.
+ * Print uses the same landscape sheet.
  */
 import { useState } from "react"
 import { Link, useParams } from "react-router"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { DeliveryNoteDocument } from "@/features/delivery-notes/DeliveryNoteDocument"
+import { DayDeliveryNote } from "@/features/delivery-notes/DayDeliveryNote"
 import { AppModal } from "@/components/shared/AppModal"
 import { LoadingBlock } from "@/components/shared/LoadingState"
 import { OperationalTimestamps } from "@/components/shared/OperationalTimestamps"
@@ -28,11 +28,9 @@ import {
   scheduleIdempotencyKey,
 } from "@/lib/delivery-schedule/api"
 import { formatDay } from "@/lib/delivery-schedule/rules"
-import { plannedVehicleLabel } from "@/lib/delivery-schedule/vehicle-plan"
 import { getDeliveryNoteLoadWeight } from "@/lib/orders/api"
 import { loadWeightLabel } from "@/lib/products/weight"
 import {
-  listShopTaxIdentities,
   listStatutorySellerIdentities,
   statutoryKeys,
 } from "@/lib/statutory/api"
@@ -93,25 +91,13 @@ export function DeliveryNoteDetailPage() {
     queryFn: () => getDeliveryNoteLoadWeight(noteId),
     enabled: noteId !== "",
   })
-  const identity = useQuery({
-    queryKey: ["company-print-identity"],
-    queryFn: getCompanyPrintIdentity,
-    enabled:
-      can("delivery_notes.issue") ||
-      can("delivery_notes.schedule") ||
-      can("delivery_runs.receive") ||
-      can("operations.monitor"),
-  })
   const sellers = useQuery({
     queryKey: statutoryKeys.sellers,
     queryFn: listStatutorySellerIdentities,
   })
-  const shopTax = useQuery({
-    queryKey: detail.data?.shop.id
-      ? statutoryKeys.shops(detail.data.shop.id)
-      : ["statutory-shop-tax", "none"],
-    queryFn: () => listShopTaxIdentities(detail.data?.shop.id),
-    enabled: Boolean(detail.data?.shop.id),
+  const identity = useQuery({
+    queryKey: ["company-print-identity"],
+    queryFn: getCompanyPrintIdentity,
   })
 
   const note = detail.data?.delivery_note
@@ -121,11 +107,6 @@ export function DeliveryNoteDetailPage() {
     sellers.data?.find((row) => row.status === "verified") ??
     sellers.data?.find((row) => row.status === "submitted") ??
     sellers.data?.[0] ??
-    null
-  const shopTaxRow =
-    shopTax.data?.find((row) => row.status === "verified") ??
-    shopTax.data?.find((row) => row.status === "submitted") ??
-    shopTax.data?.[0] ??
     null
 
   const canIssue = can("delivery_notes.issue")
@@ -155,7 +136,6 @@ export function DeliveryNoteDetailPage() {
     await queryClient.invalidateQueries({ queryKey: ["delivery-notes"] })
     await queryClient.invalidateQueries({ queryKey: ["delivery-note", noteId] })
     await queryClient.invalidateQueries({ queryKey: ["verified-orders-without-dn"] })
-    await queryClient.invalidateQueries({ queryKey: ["company-print-identity"] })
     await queryClient.invalidateQueries({ queryKey: deliveryScheduleKeys.schedule })
     await queryClient.invalidateQueries({ queryKey: deliveryScheduleKeys.runsAll })
   }
@@ -223,6 +203,13 @@ export function DeliveryNoteDetailPage() {
               {canPrint ? (
                 <Button type="button" onClick={() => window.print()}>
                   Print
+                </Button>
+              ) : null}
+              {note?.delivery_date ? (
+                <Button asChild variant="outline">
+                  <Link to={`/deliveries/day?date=${note.delivery_date}`}>
+                    Print day delivery note
+                  </Link>
                 </Button>
               ) : null}
             </div>
@@ -325,13 +312,10 @@ export function DeliveryNoteDetailPage() {
             ) : null}
           </div>
 
-          <DeliveryNoteDocument
+          <DayDeliveryNote
             detail={detail.data}
             company={identity.data ?? null}
             seller={seller}
-            shopTax={shopTaxRow}
-            deliveryPersonName={note.delivery_person_name}
-            vehicleLabel={plannedVehicleLabel(note.delivery_date, note.delivery_person_id)}
           />
         </div>
       ) : null}

@@ -72,7 +72,7 @@ export function PayrollEmployeesPage() {
       {!employees.isLoading && rows.length === 0 ? (
         <EmptyState
           title="No employees"
-          description="Import or add HR employees under Administration first."
+          description="Add HR employees under Administration first."
         />
       ) : null}
 

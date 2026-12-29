@@ -57,6 +57,7 @@ import {
   dispatchStatusLabel,
   dispatchStatusTone,
   isStaleDispatchVersion,
+  partialDeliveryQuantityError,
 } from "@/lib/dispatch/rules"
 import { formatStorageLocationCode } from "@/lib/warehouse/labels"
 
@@ -79,13 +80,15 @@ export function DispatchDetailPage() {
   const [partialOpen, setPartialOpen] = useState(false)
   const [cancelReason, setCancelReason] = useState("")
   const [recipientName, setRecipientName] = useState("")
-  const [ackNotes, setAckNotes] = useState("")
   const [storePhoto, setStorePhoto] = useState<File | null>(null)
   const [signatureFile, setSignatureFile] = useState<File | null>(null)
   const [podGeo, setPodGeo] = useState<PodGeoTag | null>(null)
   const [failReason, setFailReason] = useState("")
   const [partialReason, setPartialReason] = useState("")
   const [partialQty, setPartialQty] = useState<Record<string, string>>({})
+  const [partialError, setPartialError] = useState<string | null>(null)
+  // Bumped when quantities change after signing, so the owner signs the final figures.
+  const [partialSealRevision, setPartialSealRevision] = useState(0)
   const [assigneeSlots, setAssigneeSlots] = useState<string[]>([""])
   const [vehicle, setVehicle] = useState("")
   const [actionError, setActionError] = useState<string | null>(null)
@@ -222,40 +225,56 @@ export function DispatchDetailPage() {
     onSuccess: onActionSuccess,
     onError,
   })
+  /** Drop captured proof so it never carries over between delivery forms. */
+  function resetPod() {
+    setStorePhoto(null)
+    setSignatureFile(null)
+    setPodGeo(null)
+  }
+
+  /**
+   * Upload both proofs before the outcome RPC so it can require verified assets.
+   * Shared by full and partial delivery.
+   */
+  async function uploadPod() {
+    if (!storePhoto || !signatureFile || !podGeo) {
+      throw new Error("Store photo, geo tag, and shop-owner signature are required.")
+    }
+    const photoAssetId = await uploadDispatchPodAsset(dispatchId, "store_photo", storePhoto)
+    const signatureAssetId = await uploadDispatchPodAsset(
+      dispatchId,
+      "signature",
+      signatureFile,
+    )
+    return {
+      recipient_name: recipientName,
+      pod_photo_asset: photoAssetId,
+      pod_signature_asset: signatureAssetId,
+      p_latitude: podGeo.latitude,
+      p_longitude: podGeo.longitude,
+      p_captured_at: podGeo.capturedAt,
+      p_geo_accuracy_m: podGeo.accuracyM,
+    }
+  }
+
+  const podReady = recipientName.trim() !== "" && Boolean(storePhoto && podGeo && signatureFile)
+
   const acknowledge = useMutation({
-    mutationFn: async () => {
-      if (!storePhoto || !signatureFile || !podGeo) {
-        throw new Error("Store photo, geo tag, and shop-owner signature are required.")
-      }
-      // Upload both proofs before acknowledge so the RPC can require verified assets.
-      const photoAssetId = await uploadDispatchPodAsset(dispatchId, "store_photo", storePhoto)
-      const signatureAssetId = await uploadDispatchPodAsset(
-        dispatchId,
-        "signature",
-        signatureFile,
-      )
-      return acknowledgeDispatchDelivery({
+    mutationFn: async () =>
+      acknowledgeDispatchDelivery({
         target_dispatch: dispatchId,
-        recipient_name: recipientName,
-        acknowledgement_notes: ackNotes.trim() === "" ? null : ackNotes.trim(),
+        // Notes are no longer collected; the RPC still expects the argument.
+        acknowledgement_notes: null,
         proof_reference: null,
         expected_version: request?.version ?? 1,
         idempotency_key: nextKey("ds-pod"),
-        pod_photo_asset: photoAssetId,
-        pod_signature_asset: signatureAssetId,
-        p_latitude: podGeo.latitude,
-        p_longitude: podGeo.longitude,
-        p_captured_at: podGeo.capturedAt,
-        p_geo_accuracy_m: podGeo.accuracyM,
-      })
-    },
+        ...(await uploadPod()),
+      }),
     onSuccess: onActionSuccess,
     onError,
     onSettled: () => {
       setAckOpen(false)
-      setStorePhoto(null)
-      setSignatureFile(null)
-      setPodGeo(null)
+      resetPod()
     },
   })
   const fail = useMutation({
@@ -270,9 +289,19 @@ export function DispatchDetailPage() {
     onError,
     onSettled: () => setFailOpen(false),
   })
+  const partialQtyError = partialDeliveryQuantityError(request?.delivery_lines ?? [], partialQty)
+
+  function closePartial() {
+    setPartialOpen(false)
+    setPartialError(null)
+    resetPod()
+  }
+
   const partial = useMutation({
-    mutationFn: () =>
-      recordPartialDispatchDelivery({
+    mutationFn: async () => {
+      setPartialError(null)
+      if (partialQtyError) throw new Error(partialQtyError)
+      return recordPartialDispatchDelivery({
         target_dispatch: dispatchId,
         exception_reason: partialReason,
         expected_version: request?.version ?? 1,
@@ -281,11 +310,65 @@ export function DispatchDetailPage() {
           order_line_id: line.order_line_id,
           delivered_cases: Number(partialQty[line.order_line_id] ?? "0"),
         })),
-      }),
-    onSuccess: onActionSuccess,
-    onError,
-    onSettled: () => setPartialOpen(false),
+        ...(await uploadPod()),
+      })
+    },
+    onSuccess: async () => {
+      closePartial()
+      await onActionSuccess()
+    },
+    // Keep the form open on failure so the captured proof survives a retry.
+    onError: (error: Error) => {
+      setPartialError(
+        isStaleDispatchVersion(error)
+          ? "This dispatch changed. Refresh and try again."
+          : error.message,
+      )
+    },
   })
+
+  /** Recipient, geo-tagged photo, and signature inputs used by both delivery forms. */
+  function podFields(busy: boolean, sealRevision = 0) {
+    return (
+      <>
+        <label className="grid gap-1 text-sm font-medium">
+          Recipient name
+          <input
+            className="h-10 rounded-lg border border-input px-2.5 text-sm font-normal"
+            value={recipientName}
+            onChange={(event) => setRecipientName(event.target.value)}
+            maxLength={120}
+            aria-label="Recipient name"
+          />
+        </label>
+        <StorePhotoCapture
+          disabled={busy}
+          photo={storePhoto}
+          geo={podGeo}
+          onPhotoChange={(file) => {
+            setStorePhoto(file)
+            // Retake clears the signed seal until a new geo-tagged photo is ready.
+            if (!file) {
+              setSignatureFile(null)
+              setPodGeo(null)
+            }
+          }}
+          onGeoChange={(geo) => {
+            // A new geo stamp remounts the pad, so drop any earlier signature with it.
+            if (geo?.capturedAt !== podGeo?.capturedAt) setSignatureFile(null)
+            setPodGeo(geo)
+          }}
+        />
+        <DocSealPad
+          // Remount when the geo-tagged photo changes so Save state resets.
+          key={`${podGeo ? podGeo.capturedAt : "awaiting-geo-photo"}-${sealRevision}`}
+          // Signature only after the combined geo-tagged photo is ready.
+          disabled={busy || !storePhoto || !podGeo}
+          onSignatureChange={setSignatureFile}
+        />
+      </>
+    )
+  }
 
   const pending =
     confirm.isPending ||
@@ -342,6 +425,7 @@ export function DispatchDetailPage() {
           onStart={() => start.mutate()}
           onAck={() => {
             setActionError(null)
+            resetPod()
             setAckOpen(true)
           }}
           onFail={() => setFailOpen(true)}
@@ -351,6 +435,9 @@ export function DispatchDetailPage() {
               seed[line.order_line_id] = String(line.delivered_cases ?? 0)
             }
             setPartialQty(seed)
+            setActionError(null)
+            setPartialError(null)
+            resetPod()
             setPartialOpen(true)
           }}
         />
@@ -408,11 +495,7 @@ export function DispatchDetailPage() {
         open={ackOpen}
         onOpenChange={(open) => {
           setAckOpen(open)
-          if (!open) {
-            setStorePhoto(null)
-            setSignatureFile(null)
-            setPodGeo(null)
-          }
+          if (!open) resetPod()
         }}
         title="Record proof of delivery"
         description="Take one geo-tagged store photo, then collect the shop owner’s signature. Inventory is not changed."
@@ -425,13 +508,7 @@ export function DispatchDetailPage() {
             <Button
               type="button"
               onClick={() => acknowledge.mutate()}
-              disabled={
-                acknowledge.isPending ||
-                recipientName.trim() === "" ||
-                !storePhoto ||
-                !podGeo ||
-                !signatureFile
-              }
+              disabled={acknowledge.isPending || !podReady}
             >
               {acknowledge.isPending ? "Saving" : "Acknowledge delivery"}
             </Button>
@@ -439,47 +516,7 @@ export function DispatchDetailPage() {
         }
       >
         <div className="grid gap-4">
-          <label className="grid gap-1 text-sm font-medium">
-            Recipient name
-            <input
-              className="h-10 rounded-lg border border-input px-2.5 text-sm font-normal"
-              value={recipientName}
-              onChange={(event) => setRecipientName(event.target.value)}
-              maxLength={120}
-              aria-label="Recipient name"
-            />
-          </label>
-          <StorePhotoCapture
-            disabled={acknowledge.isPending}
-            photo={storePhoto}
-            geo={podGeo}
-            onPhotoChange={(file) => {
-              setStorePhoto(file)
-              // Retake clears the signed seal until a new geo-tagged photo is ready.
-              if (!file) {
-                setSignatureFile(null)
-                setPodGeo(null)
-              }
-            }}
-            onGeoChange={setPodGeo}
-          />
-          <DocSealPad
-            // Remount when the geo-tagged photo changes so Save state resets.
-            key={podGeo ? podGeo.capturedAt : "awaiting-geo-photo"}
-            // Signature only after the combined geo-tagged photo is ready.
-            disabled={acknowledge.isPending || !storePhoto || !podGeo}
-            onSignatureChange={setSignatureFile}
-          />
-          <label className="grid gap-1 text-sm font-medium">
-            Notes (optional)
-            <textarea
-              className="min-h-20 rounded-lg border border-input px-3 py-2 text-sm font-normal"
-              value={ackNotes}
-              onChange={(event) => setAckNotes(event.target.value)}
-              maxLength={500}
-              aria-label="Acknowledgement notes"
-            />
-          </label>
+          {podFields(acknowledge.isPending)}
         </div>
       </AppModal>
       <AppModal
@@ -516,18 +553,32 @@ export function DispatchDetailPage() {
       </AppModal>
       <AppModal
         open={partialOpen}
-        onOpenChange={setPartialOpen}
+        onOpenChange={(open) => {
+          if (open) setPartialOpen(true)
+          else if (!partial.isPending) closePartial()
+        }}
         title="Record partial delivery"
-        description="Undelivered cases stay deducted. This does not create a credit note or restore stock."
+        description="Enter the delivered cases, take one geo-tagged store photo, then collect the shop owner’s signature. Undelivered cases stay deducted. This does not create a credit note or restore stock."
+        contentClassName="max-h-[90vh] overflow-y-auto sm:max-w-lg"
         footer={
           <>
-            <Button type="button" variant="outline" onClick={() => setPartialOpen(false)}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={closePartial}
+              disabled={partial.isPending}
+            >
               Back
             </Button>
             <Button
               type="button"
               onClick={() => partial.mutate()}
-              disabled={partial.isPending || partialReason.trim() === ""}
+              disabled={
+                partial.isPending ||
+                partialReason.trim() === "" ||
+                partialQtyError !== null ||
+                !podReady
+              }
             >
               {partial.isPending ? "Saving" : "Record partial delivery"}
             </Button>
@@ -542,16 +593,28 @@ export function DispatchDetailPage() {
                 className="h-10 rounded-lg border border-input px-2.5 text-sm font-normal"
                 inputMode="numeric"
                 value={partialQty[line.order_line_id] ?? "0"}
-                onChange={(event) =>
+                disabled={partial.isPending}
+                onChange={(event) => {
+                  const value = event.target.value
                   setPartialQty((current) => ({
                     ...current,
-                    [line.order_line_id]: event.target.value,
+                    [line.order_line_id]: value,
                   }))
-                }
+                  // The signature covers these quantities; changing them needs a fresh one.
+                  if (signatureFile) {
+                    setSignatureFile(null)
+                    setPartialSealRevision((revision) => revision + 1)
+                  }
+                }}
                 aria-label={`Delivered cases for ${line.sku}`}
               />
             </label>
           ))}
+          {partialQtyError ? (
+            <p className="text-xs text-slate-600" aria-live="polite">
+              {partialQtyError}
+            </p>
+          ) : null}
           <label className="grid gap-1 text-sm font-medium">
             Reason
             <textarea
@@ -562,6 +625,14 @@ export function DispatchDetailPage() {
               aria-label="Partial delivery reason"
             />
           </label>
+          <div className="grid gap-4 border-t border-slate-200 pt-4">
+            {podFields(partial.isPending, partialSealRevision)}
+          </div>
+          {partialError ? (
+            <p role="alert" className="text-sm text-destructive">
+              {partialError}
+            </p>
+          ) : null}
         </div>
       </AppModal>
     </section>

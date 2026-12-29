@@ -454,12 +454,20 @@ export async function dispatchPodAssetPreview(
   return signed.data.signedUrl
 }
 
+/** Records a partial delivery together with the same proof a full delivery needs. */
 export function recordPartialDispatchDelivery(input: {
   target_dispatch: string
   delivered_lines: { order_line_id: string; delivered_cases: number }[]
   exception_reason: string
   expected_version: number
   idempotency_key: string
+  recipient_name: string
+  pod_photo_asset: string
+  pod_signature_asset: string
+  p_latitude: number
+  p_longitude: number
+  p_captured_at: string
+  p_geo_accuracy_m?: number | null
 }) {
   return dispatchRpc<DispatchDetail>("record_partial_dispatch_delivery", input)
 }

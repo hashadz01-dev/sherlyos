@@ -11,12 +11,19 @@ import { StatusBadge } from "@/components/shared/StatusBadge"
 import { AppModal } from "@/components/shared/AppModal"
 import { TextField } from "@/components/forms/TextField"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { useAccess } from "@/lib/access/use-access"
 import { callRpc, loadRows } from "@/lib/masters/api"
-import { setProductBillingConversion } from "@/lib/pricing/api"
+import { setProductBillingConversion, setProductHsnSac } from "@/lib/pricing/api"
 import { getProduct, searchProducts } from "@/lib/masters/product-search"
 import { caseWeightGrams, formatGrams } from "@/lib/products/weight"
+import {
+  PRODUCT_PHOTO_ACCEPT,
+  clearProductPhoto,
+  productPhotoProblem,
+  uploadProductPhoto,
+} from "@/lib/products/photo"
 import { notify } from "@/lib/utilities/notify"
 import { catalogQuery } from "@/lib/query/cache-policy"
 import { invalidateProductCatalogs } from "@/lib/query/invalidate-catalogs"
@@ -56,6 +63,7 @@ type Product = {
   billed_units_per_case?: number | string | null
   piece_weight_grams?: number | string | null
   image_url?: string | null
+  hsn_sac_code?: string | null
 }
 
 type Named = { id: string; name: string; is_active: boolean }
@@ -65,6 +73,13 @@ const emptyValues: ProductValues = {
   sku: "",
   categoryId: "",
   supplierId: "",
+  hsnSacCode: "",
+}
+
+type ProductSavePayload = {
+  values: ProductValues
+  photoFile: File | null
+  removePhoto: boolean
 }
 
 export function ProductsPage() {
@@ -88,8 +103,12 @@ export function ProductsPage() {
   const [billedUnitsPerCase, setBilledUnitsPerCase] = useState("1")
   /** Net grams per piece; case weight is derived with billed units per case. */
   const [pieceWeightGrams, setPieceWeightGrams] = useState("")
+  const [hsnTarget, setHsnTarget] = useState<Product | null>(null)
+  const [hsnSacCode, setHsnSacCode] = useState("")
   const canClassifyExpiry = can("products.expiry_policy.manage")
   const canSetBilling = can("products.manage")
+  // Product managers and Accounts can record the code printed on notes.
+  const canSetHsn = can("products.manage") || can("statutory.config.prepare")
   const previewCaseWeight = caseWeightGrams(pieceWeightGrams, billedUnitsPerCase)
   const [debouncedSearch, setDebouncedSearch] = useState("")
 
@@ -123,21 +142,53 @@ export function ProductsPage() {
   })
 
   const save = useMutation({
-    mutationFn: async (values: ProductValues) => {
+    mutationFn: async ({ values, photoFile, removePhoto }: ProductSavePayload) => {
       const args = {
         product_sku: values.sku,
         product_name: values.name,
         next_supplier: emptyToNull(values.supplierId),
         next_category: emptyToNull(values.categoryId),
       }
+      let productId: string
       if (editing === "new") {
-        await callRpc("create_product", args)
-        return
+        productId = await callRpc<string>("create_product", args)
+      } else {
+        if (!editing) return { warning: null }
+        productId = editing.id
+        await callRpc("update_product", { target_product: editing.id, ...args })
       }
-      if (!editing) return
-      await callRpc("update_product", { target_product: editing.id, ...args })
+      // HSN lives on its own writer so Accounts can record it without a full product edit.
+      if (canSetHsn) {
+        const nextCode = values.hsnSacCode.trim()
+        const previousCode = editing === "new" ? "" : (editing.hsn_sac_code ?? "")
+        if (nextCode !== previousCode) {
+          await setProductHsnSac({
+            productId,
+            hsnSacCode: nextCode || null,
+          })
+        }
+      }
+      // Photo upload needs the saved product id, so it runs after create/update.
+      // A photo failure still keeps the product; the operator can attach it on edit.
+      try {
+        if (photoFile) {
+          await uploadProductPhoto(
+            productId,
+            photoFile,
+            editing === "new" ? null : editing.image_url,
+          )
+        } else if (removePhoto && editing !== "new" && editing) {
+          await clearProductPhoto(productId, editing.image_url)
+        }
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : "Try again."
+        return {
+          warning: `Product saved, but the image could not be stored. ${detail}`,
+        }
+      }
+      return { warning: null }
     },
-    onMutate: async (values) => {
+    onMutate: async ({ values }) => {
       if (!editing || editing === "new") return
       const previous = await optimisticPatchLists<Product>(
         queryClient,
@@ -151,6 +202,7 @@ export function ProductsPage() {
                   name: values.name,
                   supplier_id: values.supplierId || null,
                   category_id: values.categoryId || null,
+                  hsn_sac_code: values.hsnSacCode.trim() || null,
                 }
               : row,
           ),
@@ -158,9 +210,10 @@ export function ProductsPage() {
       setEditing(null)
       return { previous }
     },
-    onSuccess: async () => {
+    onSuccess: async (result) => {
       setEditing(null)
-      notify.success("Product saved")
+      if (result?.warning) notify.error(result.warning)
+      else notify.success("Product saved")
       await invalidateProductCatalogs(queryClient)
     },
     onError: (error: Error, _values, context) => {
@@ -235,6 +288,27 @@ export function ProductsPage() {
     onSuccess: async () => {
       setBillingTarget(null)
       notify.success("Billing conversion saved")
+      await queryClient.invalidateQueries({ queryKey: ["products-search"] })
+      await queryClient.invalidateQueries({ queryKey: ["product-by-id"] })
+    },
+    onError: (error: Error) => notify.error(error.message),
+  })
+
+  const saveHsn = useMutation({
+    mutationFn: async () => {
+      if (!hsnTarget) return
+      const cleaned = hsnSacCode.trim()
+      if (cleaned && !/^[0-9]{4,8}$/.test(cleaned)) {
+        throw new Error("HSN/SAC must be 4 to 8 digits.")
+      }
+      await setProductHsnSac({
+        productId: hsnTarget.id,
+        hsnSacCode: cleaned || null,
+      })
+    },
+    onSuccess: async () => {
+      setHsnTarget(null)
+      notify.success("HSN/SAC saved")
       await queryClient.invalidateQueries({ queryKey: ["products-search"] })
       await queryClient.invalidateQueries({ queryKey: ["product-by-id"] })
     },
@@ -323,6 +397,9 @@ export function ProductsPage() {
                     {product.category_id ? ` · ${categoryName.get(product.category_id) ?? "Category"}` : ""}
                     {product.supplier_id ? ` · ${supplierName.get(product.supplier_id) ?? "Supplier"}` : ""}
                     {packAmount ? ` · ${packAmount}` : ""}
+                    {product.hsn_sac_code
+                      ? ` · HSN ${product.hsn_sac_code}`
+                      : " · HSN missing"}
                     {` · ${product.expiry_policy ?? "unclassified"}`}
                   </span>
                 </button>
@@ -361,6 +438,17 @@ export function ProductsPage() {
                       Billing units
                     </Button>
                   ) : null}
+                  {canSetHsn ? (
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        setHsnTarget(product)
+                        setHsnSacCode(product.hsn_sac_code ?? "")
+                      }}
+                    >
+                      HSN/SAC
+                    </Button>
+                  ) : null}
                   {can("products.manage") ? (
                     <Button variant="outline" onClick={() => setStatusTarget(product)}>
                       {product.is_active ? "Deactivate" : "Activate"}
@@ -396,6 +484,7 @@ export function ProductsPage() {
                   categoryTintName={category.tintName}
                   canClassifyExpiry={canClassifyExpiry}
                   canSetBilling={canSetBilling}
+                  canSetHsn={canSetHsn}
                   canManage={can("products.manage")}
                   onEdit={() => setEditing(product)}
                   onClassify={() => {
@@ -415,6 +504,10 @@ export function ProductsPage() {
                       )
                     })
                   }}
+                  onHsn={() => {
+                    setHsnTarget(product)
+                    setHsnSacCode(product.hsn_sac_code ?? "")
+                  }}
                   onToggleStatus={() => setStatusTarget(product)}
                 />
               </li>
@@ -430,9 +523,10 @@ export function ProductsPage() {
           suppliers={suppliers.data ?? []}
           canChooseSupplier={can("suppliers.read")}
           canSave={can("products.manage")}
+          canSetHsn={canSetHsn}
           pending={save.isPending}
           onClose={() => setEditing(null)}
-          onSave={(values) => save.mutate(values)}
+          onSave={(payload) => save.mutate(payload)}
         />
       ) : null}
       <ConfirmStatusDialog
@@ -534,6 +628,38 @@ export function ProductsPage() {
             : " (piece × units per case)"}
         </p>
       </AppModal>
+      <AppModal
+        open={Boolean(hsnTarget)}
+        onOpenChange={(open) => {
+          if (!open) setHsnTarget(null)
+        }}
+        title="HSN/SAC"
+        description="This code is printed on delivery notes and invoice notes. Enter 4 to 8 digits. Leave it blank to clear."
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setHsnTarget(null)}>
+              Cancel
+            </Button>
+            <Button
+              disabled={saveHsn.isPending || !hsnTarget}
+              onClick={() => saveHsn.mutate()}
+            >
+              Save HSN/SAC
+            </Button>
+          </>
+        }
+      >
+        <label className="grid gap-2 text-sm font-medium">
+          HSN/SAC code
+          <input
+            className="h-10 rounded-lg border border-input px-3 text-sm font-normal"
+            inputMode="numeric"
+            autoComplete="off"
+            value={hsnSacCode}
+            onChange={(event) => setHsnSacCode(event.target.value)}
+          />
+        </label>
+      </AppModal>
     </section>
   )
 }
@@ -544,6 +670,7 @@ function ProductDialog({
   suppliers,
   canChooseSupplier,
   canSave,
+  canSetHsn,
   pending,
   onClose,
   onSave,
@@ -553,9 +680,10 @@ function ProductDialog({
   suppliers: Named[]
   canChooseSupplier: boolean
   canSave: boolean
+  canSetHsn: boolean
   pending: boolean
   onClose: () => void
-  onSave: (values: ProductValues) => void
+  onSave: (payload: ProductSavePayload) => void
 }) {
   const form = useForm<ProductValues>({
     resolver: zodResolver(productSchema),
@@ -565,11 +693,48 @@ function ProductDialog({
           sku: product.sku,
           categoryId: product.category_id ?? "",
           supplierId: product.supplier_id ?? "",
+          hsnSacCode: product.hsn_sac_code ?? "",
         }
       : emptyValues,
   })
+  const [photoFile, setPhotoFile] = useState<File | null>(null)
+  const [photoPreview, setPhotoPreview] = useState<string | null>(product?.image_url ?? null)
+  const [removePhoto, setRemovePhoto] = useState(false)
+  const [photoError, setPhotoError] = useState<string | null>(null)
   const { isDirty: productDirty } = form.formState
-  useUnsavedWorkGuard("product-form", productDirty)
+  const photoDirty = Boolean(photoFile) || removePhoto
+  useUnsavedWorkGuard("product-form", productDirty || photoDirty)
+
+  useEffect(() => {
+    if (!photoFile) return
+    const url = URL.createObjectURL(photoFile)
+    setPhotoPreview(url)
+    return () => URL.revokeObjectURL(url)
+  }, [photoFile])
+
+  function choosePhoto(file: File | null) {
+    if (!file) return
+    const problem = productPhotoProblem(file)
+    if (problem) {
+      setPhotoError(problem)
+      setPhotoFile(null)
+      return
+    }
+    setPhotoError(null)
+    setPhotoFile(file)
+    setRemovePhoto(false)
+  }
+
+  function clearChosenPhoto() {
+    setPhotoFile(null)
+    setPhotoError(null)
+    if (product?.image_url) {
+      setRemovePhoto(true)
+      setPhotoPreview(null)
+      return
+    }
+    setPhotoPreview(null)
+  }
 
   return (
     <AppModal
@@ -578,7 +743,8 @@ function ProductDialog({
         if (!open) onClose()
       }}
       title={product ? product.name : "New product"}
-      description="Category and supplier are optional. The inventory unit is one carton case."
+      description="Category, supplier, and image are optional. The inventory unit is one carton case."
+      contentClassName="max-h-[min(90vh,44rem)] overflow-y-auto"
       footer={
         canSave ? (
           <>
@@ -599,10 +765,55 @@ function ProductDialog({
       <form
         id="product-form"
         className="grid gap-3"
-        onSubmit={form.handleSubmit(onSave)}
+        onSubmit={form.handleSubmit((values) =>
+          onSave({ values, photoFile, removePhoto }),
+        )}
       >
         <TextField label="Product name" {...form.register("name")} error={form.formState.errors.name?.message} disabled={!canSave} />
         <TextField label="SKU" {...form.register("sku")} error={form.formState.errors.sku?.message} disabled={!canSave} />
+        <div className="grid gap-2">
+          <label className="grid gap-2 text-sm font-medium">
+            Product image
+            <Input
+              type="file"
+              accept={PRODUCT_PHOTO_ACCEPT}
+              disabled={!canSave || pending}
+              aria-label="Product image"
+              className="h-10 py-1.5 file:mr-3"
+              onChange={(event) => {
+                choosePhoto(event.target.files?.[0] ?? null)
+                event.target.value = ""
+              }}
+            />
+          </label>
+          <p className="text-xs text-muted-foreground">
+            Optional. JPEG, PNG, or WebP, up to 5 MB.
+          </p>
+          {photoPreview ? (
+            <img
+              src={photoPreview}
+              alt=""
+              className="h-28 w-full rounded-lg bg-slate-50 object-contain ring-1 ring-slate-200/80"
+            />
+          ) : null}
+          {photoPreview && canSave ? (
+            <Button type="button" variant="outline" onClick={clearChosenPhoto}>
+              Remove image
+            </Button>
+          ) : null}
+          {photoError ? (
+            <p role="alert" className="text-sm text-destructive">
+              {photoError}
+            </p>
+          ) : null}
+        </div>
+        <TextField
+          label="HSN/SAC"
+          inputMode="numeric"
+          {...form.register("hsnSacCode")}
+          error={form.formState.errors.hsnSacCode?.message}
+          disabled={!canSave || !canSetHsn}
+        />
         <label className="grid gap-2 text-sm">
           Category
           <FilterSelect

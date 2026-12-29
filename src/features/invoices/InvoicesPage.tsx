@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { Link, useNavigate } from "react-router"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { DayInvoiceNotesForDate } from "@/features/invoices/DayInvoiceNotesForDate"
 import { EmptyState } from "@/components/shared/EmptyState"
 import { LoadingBlock } from "@/components/shared/LoadingState"
 import { PageHeader } from "@/components/shared/PageHeader"
@@ -16,7 +17,6 @@ import {
   prepareInvoiceNote,
 } from "@/lib/invoices/api"
 import {
-  INVOICE_DRAFT_WATERMARK,
   formatInr,
   invoiceAwaitingQueueCopy,
   invoiceEligibleDispatchStatusLabel,
@@ -27,7 +27,9 @@ import {
   missingSellingPriceMessage,
   shouldShowInvoiceAwaitingQueue,
 } from "@/lib/invoices/rules"
+import { businessToday, formatDay, isIsoDay } from "@/lib/delivery-schedule/rules"
 import { matchesSearch } from "@/lib/masters/filters"
+import { listStatutorySellerIdentities, statutoryKeys } from "@/lib/statutory/api"
 import { notify } from "@/lib/utilities/notify"
 
 export function InvoicesPage() {
@@ -39,6 +41,16 @@ export function InvoicesPage() {
   const awaitingCopy = invoiceAwaitingQueueCopy(canPrepare)
   const [search, setSearch] = useState("")
   const [status, setStatus] = useState("all")
+  const [sheetDay, setSheetDay] = useState(() => businessToday())
+  const sellers = useQuery({
+    queryKey: statutoryKeys.sellers,
+    queryFn: listStatutorySellerIdentities,
+  })
+  const seller =
+    sellers.data?.find((row) => row.status === "verified") ??
+    sellers.data?.find((row) => row.status === "submitted") ??
+    sellers.data?.[0] ??
+    null
 
   const notes = useQuery({
     queryKey: invoiceKeys.list(status, "all", "all"),
@@ -59,7 +71,7 @@ export function InvoicesPage() {
         expectedVersion: 1,
       }),
     onSuccess: async (note) => {
-      notify.success(`Draft ${note.note_number} prepared. This is not a tax invoice.`)
+      notify.success(`Invoice ${note.note_number} prepared.`)
       await queryClient.invalidateQueries({ queryKey: ["invoice-notes"] })
       await queryClient.invalidateQueries({ queryKey: invoiceKeys.eligible })
       // Store Keeper sends the driver copy from the note, so open it immediately.
@@ -94,14 +106,32 @@ export function InvoicesPage() {
     <section className="min-w-0">
       <PageHeader
         title="Invoice notes"
-        description="Priced drafts from confirmed dispatch. GST tax invoices are blocked until accountant rules are approved."
+        description="The sales invoice note lists every shop invoice on each driver's run for the chosen day, with HSN and GST once those details are approved. Open a note to review, send, or record the Tally number."
+        action={
+          <Button asChild>
+            <Link to={`/invoices/day?date=${sheetDay}`}>Print day invoice note</Link>
+          </Button>
+        }
       />
-      <p
-        role="note"
-        className="mb-4 max-w-3xl text-sm leading-6 text-muted-foreground"
-      >
-        {INVOICE_DRAFT_WATERMARK}. Statutory numbering, GST, and legal seal are not available.
-      </p>
+
+      <div className="mb-8 grid gap-3">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <h2 className="text-sm font-medium">Day invoice note · {formatDay(sheetDay)}</h2>
+          <label className="grid gap-1.5 text-sm font-medium">
+            Invoice day
+            <input
+              type="date"
+              className="h-10 rounded-lg border border-input bg-transparent px-2.5 text-sm font-normal"
+              value={sheetDay}
+              onChange={(event) => {
+                if (isIsoDay(event.target.value)) setSheetDay(event.target.value)
+              }}
+              aria-label="Invoice day"
+            />
+          </label>
+        </div>
+        <DayInvoiceNotesForDate day={sheetDay} seller={seller} />
+      </div>
 
       <FilterToolbar>
         <SearchField label="Search invoice notes" value={search} onChange={setSearch} />
@@ -129,7 +159,7 @@ export function InvoicesPage() {
           <p className="mt-1 text-sm text-muted-foreground">{awaitingCopy.description}</p>
           {awaitingRows.length === 0 ? (
             <p className="mt-3 text-sm text-muted-foreground">
-              No confirmed dispatches are waiting for an invoice-note draft.
+              No confirmed dispatches are waiting for an invoice.
             </p>
           ) : (
             <ul className="mt-3 divide-y divide-slate-200/80">
@@ -167,10 +197,10 @@ export function InvoicesPage() {
                           (row.missing_selling_prices?.length ?? 0) > 0
                         }
                       >
-                        Prepare draft
+                        Prepare invoice
                       </Button>
                     ) : (
-                      <StatusBadge tone="warning">Awaiting draft</StatusBadge>
+                      <StatusBadge tone="warning">Awaiting invoice</StatusBadge>
                     )}
                   </span>
                 </li>

@@ -73,8 +73,22 @@ describe("delivery note document", () => {
     expect(screen.getAllByText("400.00")).toHaveLength(2)
     expect(screen.getByText("480.00")).toBeInTheDocument()
     expect(screen.getByText("960.00")).toBeInTheDocument()
-    expect(screen.getByText("Total amount")).toBeInTheDocument()
-    expect(screen.getByText("1,360.00")).toBeInTheDocument()
+    expect(screen.getByText("₹ 1,360.00")).toBeInTheDocument()
+    expect(screen.getAllByText("3 cases")).toHaveLength(2)
+    expect(
+      screen.getByText("Indian Rupees One Thousand Three Hundred Sixty Only"),
+    ).toBeInTheDocument()
+    expect(screen.getByRole("img", { name: "Payment QR code" })).toBeInTheDocument()
+  })
+
+  it("prints the saved bank QR when Statutory has one", () => {
+    render(
+      <DeliveryNoteDocument
+        detail={detail}
+        billDetails={{ bank_branch: "THOPPUMPADY", payment_qr: "upi://pay?pa=test@bank" }}
+      />,
+    )
+    expect(screen.getByRole("img", { name: "Payment QR code" })).toBeInTheDocument()
   })
 
   it("prints the route-day date before the note is scheduled", () => {
@@ -111,5 +125,25 @@ describe("delivery note document", () => {
 
     expect(screen.getAllByText("—").length).toBeGreaterThan(4)
     expect(screen.queryByText("5 %")).not.toBeInTheDocument()
+  })
+
+  it("stamps the note only after the Store Keeper accepts it", () => {
+    const { rerender } = render(<DeliveryNoteDocument detail={detail} />)
+    expect(screen.queryByLabelText("Received verified")).not.toBeInTheDocument()
+    rerender(
+      <DeliveryNoteDocument
+        detail={{
+          ...detail,
+          delivery_note: {
+            ...detail.delivery_note,
+            status: "acknowledged",
+            acknowledged_at: "2026-12-21T20:00:00Z",
+          },
+        }}
+      />,
+    )
+    expect(screen.getByLabelText("Received verified")).toHaveTextContent(
+      "22-Dec-26",
+    )
   })
 })

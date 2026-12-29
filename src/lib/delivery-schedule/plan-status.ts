@@ -96,7 +96,7 @@ export function buildRouteDayPlanRows(input: {
   vehicleByPerson: Record<string, { id: string; label: string } | null | undefined>
 }): RouteDayPlanRow[] {
   return input.beakers.map((beaker) => {
-    // A generated note is not scheduled yet, so fall back to the route-list driver.
+    // A generated note is not scheduled yet. The route-day driver is overlaid later.
     const personId = beaker.rows[0]?.delivery_person_id ?? beaker.deliveryPersonId ?? null
     const personName =
       beaker.rows[0]?.delivery_person_name?.trim() ||

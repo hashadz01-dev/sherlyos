@@ -365,10 +365,27 @@ main .overflow-x-auto {
   }
 
   .invoice-handover-print,
-  .invoice-tax-print,
   .delivery-note-print {
     max-width: none !important;
     padding: 0 !important;
+  }
+
+  /* The tax bill keeps its own padding; the page margin is already set above. */
+  .invoice-tax-print {
+    max-width: none !important;
+    width: auto !important;
+    transform: none !important;
+  }
+
+  .invoice-tax-fit,
+  .bill-sheet-fit {
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  .bill-sheet-fit article {
+    width: auto !important;
+    transform: none !important;
   }
 
   .invoice-handover-print thead,
@@ -380,6 +397,22 @@ main .overflow-x-auto {
   .invoice-handover-print tr,
   .invoice-tax-print tr,
   .delivery-note-print tr {
+    break-inside: avoid;
+  }
+
+  .delivery-day-sheet-screen {
+    padding: 0 !important;
+  }
+
+  .delivery-day-sheet-page {
+    max-width: none !important;
+  }
+
+  .run-sheet-page thead {
+    display: table-header-group;
+  }
+
+  .run-sheet-page tr {
     break-inside: avoid;
   }
 

@@ -140,6 +140,7 @@ export const ticketEventLabels: Record<string, string> = {
   "decision.approve": "Approved",
   "decision.reject": "Rejected",
   "decision.hold": "Put on hold",
+  "decision.unhold": "Taken off hold",
 }
 
 export function isTicketStatus(value: string): value is TicketStatus {

@@ -16,6 +16,7 @@ import { PayrollLinks } from "@/features/payroll/PayrollLinks"
 import { PayrollSendSheet } from "@/features/payroll/PayrollSendSheet"
 import { useAuth } from "@/hooks/use-auth"
 import { useDocumentTitle } from "@/hooks/use-document-title"
+import { hasAdminAccess } from "@/lib/access/admin-role"
 import { useAccess } from "@/lib/access/use-access"
 import { formatInr } from "@/lib/invoices/rules"
 import {
@@ -38,7 +39,7 @@ export function PayrollHomePage() {
   const { session } = useAuth()
   const userId = session?.user.id ?? null
   const queryClient = useQueryClient()
-  const isAdmin = access.roles.includes("admin")
+  const isAdmin = hasAdminAccess(access.roles)
   const [yearMonth, setYearMonth] = useState(currentPayrollYearMonth())
   const [verifierId, setVerifierId] = useState("")
   const [cashId, setCashId] = useState("")

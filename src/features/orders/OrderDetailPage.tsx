@@ -419,7 +419,7 @@ function OrderRecordPage({ mode }: { mode: OrderWorkflowMode }) {
               <dd>{shopName}</dd>
             </div>
             <div>
-              <dt className="text-sm text-muted-foreground">Source</dt>
+              <dt className="text-sm text-muted-foreground">Order taken by</dt>
               <dd>{orderSourcePersonLabel(order)}</dd>
             </div>
             {/* Text and voice are the same "order note" channel — only show what exists. */}

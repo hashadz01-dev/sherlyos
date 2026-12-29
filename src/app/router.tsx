@@ -139,11 +139,13 @@ import {
   LeaveAuditPage,
   HolidayCalendarPage,
   StaffCalendarPage,
+  AlmDashPage,
+  DeliveryAttendanceReviewPage,
   AttendanceCorrectionsPage,
   AlmAttendanceConfigPage,
   MyProfilePage,
 } from "@/app/lazy-pages"
-import { ATTENDANCE_READ } from "@/lib/attendance/rules"
+import { ATTENDANCE_READ, ATTENDANCE_VERIFY } from "@/lib/attendance/rules"
 import {
   LEAVE_APPLY,
   LEAVE_APPROVE,
@@ -1368,6 +1370,24 @@ export const appRouteObjects: RouteObject[] = [
               <RequirePermission permission={ATTENDANCE_READ}>
                 <StaffCalendarPage />
               </RequirePermission>
+            ),
+          },
+          {
+            path: "alm/attendance-verification",
+            element: (
+              <RequirePermission permission={ATTENDANCE_VERIFY}>
+                <DeliveryAttendanceReviewPage />
+              </RequirePermission>
+            ),
+          },
+          {
+            path: "alm/dash",
+            element: (
+              <RequireAnyPermission
+                permissions={[ATTENDANCE_READ, LEAVE_READ, LEAVE_APPLY, LEAVE_APPROVE]}
+              >
+                <AlmDashPage />
+              </RequireAnyPermission>
             ),
           },
           {

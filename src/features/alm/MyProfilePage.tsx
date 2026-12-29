@@ -60,6 +60,7 @@ import {
   employeeInitials,
   formatShiftClockTime,
   shiftDurationMinutes,
+  isDeliveryAttendanceDesignation,
   visibleEmployeeDepartment,
 } from "@/lib/employees/rules"
 import {
@@ -262,6 +263,7 @@ export function MyProfilePage() {
       shiftStart: shift?.start_time,
       shiftEnd: shift?.end_time,
       rules: attendanceRules.data,
+      allowEarlyOut: isDeliveryAttendanceDesignation(data?.employee?.designation),
     })
     const views = new Map<string, StaffDayView>()
     for (const [dateKey, view] of classified) {
@@ -286,6 +288,7 @@ export function MyProfilePage() {
     shift?.start_time,
     shift?.end_time,
     attendanceRules.data,
+    data?.employee?.designation,
   ])
 
   const presentCount = useMemo(() => countPresentDays([...dayViews.values()]), [dayViews])
@@ -304,6 +307,8 @@ export function MyProfilePage() {
     return dayStatus({
       punchCount: attendance?.punch_count ?? 0,
       lastPunchAt: attendance?.last_punch_at,
+      firstPunchAt: attendance?.first_punch_at,
+      allowEarlyOut: isDeliveryAttendanceDesignation(employee.designation),
       workDate,
       shiftStart,
       shiftEnd,
@@ -316,6 +321,8 @@ export function MyProfilePage() {
         dayOutPunchAt({
           punchCount: attendance.punch_count,
           lastPunchAt: attendance.last_punch_at,
+          firstPunchAt: attendance.first_punch_at,
+          allowEarlyOut: isDeliveryAttendanceDesignation(data?.employee?.designation),
           workDate,
           shiftStart,
           shiftEnd,
@@ -738,6 +745,10 @@ export function MyProfilePage() {
                             dayOutPunchAt({
                               punchCount: row.punch_count,
                               lastPunchAt: row.last_punch_at,
+                              firstPunchAt: row.first_punch_at,
+                              allowEarlyOut: isDeliveryAttendanceDesignation(
+                                data?.employee?.designation,
+                              ),
                               workDate: row.work_date,
                               shiftStart,
                               shiftEnd,

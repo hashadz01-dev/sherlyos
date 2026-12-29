@@ -63,7 +63,10 @@ import {
   listCurrentEmployeeShifts,
   listEmployeeDirectory,
 } from "@/lib/employees/api"
-import { isAttendanceExemptDesignation } from "@/lib/employees/rules"
+import {
+  isAttendanceExemptDesignation,
+  isDeliveryAttendanceDesignation,
+} from "@/lib/employees/rules"
 import {
   canReviewLeave,
   leaveKeys,
@@ -225,6 +228,7 @@ export function AlmHubPage() {
         shiftStart: shiftByEmployeeId.get(person.id)?.start_time,
         shiftEnd: shiftByEmployeeId.get(person.id)?.end_time,
         rules: attendanceRules.data,
+        allowEarlyOut: isDeliveryAttendanceDesignation(person.designation),
       })
       const view = views.get(workDate)
       if (view?.kind === "half_lop") halfLop += 1

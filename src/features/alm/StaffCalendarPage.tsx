@@ -32,7 +32,10 @@ import {
   listCurrentEmployeeShifts,
   listEmployeeDirectory,
 } from "@/lib/employees/api"
-import { isAttendanceExemptDesignation } from "@/lib/employees/rules"
+import {
+  isAttendanceExemptDesignation,
+  isDeliveryAttendanceDesignation,
+} from "@/lib/employees/rules"
 import {
   leaveKeys,
   listEmployeeLeaveInRange,
@@ -194,6 +197,7 @@ export function StaffCalendarPage() {
       shiftStart: shift?.start_time,
       shiftEnd: shift?.end_time,
       rules: attendanceRules.data,
+      allowEarlyOut: isDeliveryAttendanceDesignation(selectedEmployee?.designation),
     })
   }, [
     year,
@@ -205,6 +209,7 @@ export function StaffCalendarPage() {
     shift?.start_time,
     shift?.end_time,
     attendanceRules.data,
+    selectedEmployee?.designation,
   ])
 
   const presentCount = useMemo(

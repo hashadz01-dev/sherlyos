@@ -47,6 +47,16 @@
 - Monthly grid (Sundays marked as weekly offs; company holidays highlighted) plus a year list. Admin can add, edit, and delete holidays by clicking a day or using **Add holiday**.
 - ALM Overview **Attendance trend** is month-to-date (1st → selected IST day). **No punch** is not counted on Sundays (weekly off) or company holidays unless the holiday is marked `office_working`.
 
+## ALM Dash
+
+- Path: `/alm/dash`. Sidebar label **ALM Dash**, listed above **Leave & Applications**.
+- Attendance readers (`attendance.read`) pick an employee login and see that person’s month KPIs (present, ½ LOP, LOP, leave days, casual leave remaining/entitled), attendance calendar, selected-day punch-in records, punch-in graph, and attendance mix.
+- The employee list defaults to linked logins. Clear **Show linked logins only** to include active staff without a login.
+- Staff without attendance access see their own dashboard from `alm_get_my_profile`.
+- Owner designation stays leave-only: punch KPIs, punch records, and graphs stay hidden.
+- **Delivery attendance** is on ALM Dash for **Driver** and **Helper**. They record In, then Out, with a front-camera selfie. The photo is stamped with location, date, and time. The selfie is sent to Accounts and does not count as a punch until it is verified. After verification the selfie leaves ALM Dash; pending and rejected photos stay. A verified delivery Out counts even before the office punch-out window. Attendance readers can still open pending or rejected selfies for the selected day.
+- **Attendance verification** is `/alm/attendance-verification` for Accounts. The date filter lists that IST day, with pending selfies at the top. Verify writes the punch at the selfie time. Reject sends the selfie back so the Driver or Helper can record it again. The sidebar shows the pending count.
+
 ## Staff calendar
 
 - Path: `/alm/staff-calendar` (needs `attendance.read`). Optional `?emp=<employee-id>`.

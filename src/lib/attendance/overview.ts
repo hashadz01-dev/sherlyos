@@ -6,7 +6,10 @@
 import type { DeviceUserDaily } from "@/lib/attendance/api"
 import { dayOutPunchAt, dayStatus, istDateKey } from "@/lib/attendance/rules"
 import type { EmployeeDirectoryRow, EmployeeShift } from "@/lib/employees/api"
-import { isAttendanceExemptDesignation } from "@/lib/employees/rules"
+import {
+  isAttendanceExemptDesignation,
+  isDeliveryAttendanceDesignation,
+} from "@/lib/employees/rules"
 import type { Holiday } from "@/lib/leave/api"
 
 /** Minimal shift clocks for out-window status (defaults apply when missing). */
@@ -63,6 +66,9 @@ export function punchDeviceLabel(deviceName: string, location: string | null): s
   const key = deviceName.trim().toUpperCase()
   if (key === "OFFICE") return "Office Punch-in device"
   if (key === "GODOWN") return "Godown Punch-in device"
+  if (key === "DELIVERY-ATTENDANCE" || key === "DELIVERY ATTENDANCE") {
+    return "Delivery attendance"
+  }
   if (location?.toLowerCase() === "office") return "Office Punch-in device"
   if (location?.toLowerCase() === "godown") return "Godown Punch-in device"
   return deviceName || location || "Punch-in device"
@@ -253,6 +259,8 @@ export function buildAttentionRows(
     const status = dayStatus({
       punchCount: punch.punch_count,
       lastPunchAt: punch.last_punch_at,
+      firstPunchAt: punch.first_punch_at,
+      allowEarlyOut: isDeliveryAttendanceDesignation(employee?.designation),
       workDate: punch.work_date,
       shiftStart: shift?.start_time,
       shiftEnd: shift?.end_time,
@@ -322,6 +330,8 @@ export function buildRecentPunchRows(
       const statusInput = {
         punchCount: row.punch_count,
         lastPunchAt: row.last_punch_at,
+        firstPunchAt: row.first_punch_at,
+        allowEarlyOut: isDeliveryAttendanceDesignation(employee?.designation),
         workDate: row.work_date,
         shiftStart: shift?.start_time,
         shiftEnd: shift?.end_time,

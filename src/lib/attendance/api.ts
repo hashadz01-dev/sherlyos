@@ -126,7 +126,7 @@ function requireClient() {
 
 /**
  * Lists the eTimeTrack punch-in devices, GODOWN and OFFICE, ordered by name.
- * The MANUAL correction serial is omitted so it never appears as a device tab.
+ * The MANUAL correction serial and DELIVERY-ATTENDANCE are omitted so they never appear as device tabs.
  * @returns Device rows
  */
 export async function listAttendanceDevices(): Promise<AttendanceDevice[]> {

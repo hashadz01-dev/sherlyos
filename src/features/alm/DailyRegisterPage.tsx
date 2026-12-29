@@ -37,6 +37,7 @@ import {
   listCurrentEmployeeShifts,
   listEmployeeDirectory,
 } from "@/lib/employees/api"
+import { isDeliveryAttendanceDesignation } from "@/lib/employees/rules"
 
 type EditTarget = {
   employeeId: string
@@ -155,6 +156,8 @@ export function DailyRegisterPage() {
                 const statusInput = {
                   punchCount: row.punch_count,
                   lastPunchAt: row.last_punch_at,
+                  firstPunchAt: row.first_punch_at,
+                  allowEarlyOut: isDeliveryAttendanceDesignation(row.employee?.designation),
                   workDate: row.work_date,
                   shiftStart: row.shift?.start_time,
                   shiftEnd: row.shift?.end_time,

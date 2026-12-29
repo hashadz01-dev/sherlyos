@@ -128,6 +128,14 @@ const DESIGNATION_ALIASES: Record<string, string> = {
 /** Designations that do not punch and are excluded from attendance headcount. */
 export const ATTENDANCE_EXEMPT_DESIGNATIONS = new Set(["Owner"])
 
+/** Driver and Helper record delivery attendance with a geo-tagged selfie. */
+export function isDeliveryAttendanceDesignation(
+  designation: string | null | undefined,
+): boolean {
+  const key = (designation ?? "").trim().toLowerCase()
+  return key === "driver" || key === "helper"
+}
+
 /** True when this designation is Owner (or another non-punching principal). */
 export function isAttendanceExemptDesignation(
   designation: string | null | undefined,

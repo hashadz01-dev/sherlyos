@@ -82,6 +82,8 @@ export function classifyPunchDay(input: {
   punch: PunchDayTimes
   shiftStart?: string | null
   shiftEnd?: string | null
+  /** Driver and Helper Out selfies close the day without an early-leave penalty. */
+  allowEarlyOut?: boolean
   rules: AttendanceMercyRules
   merciesLeft: number
   now?: Date
@@ -100,6 +102,8 @@ export function classifyPunchDay(input: {
   const hasValidOut = isValidShiftOutPunch({
     punchCount: input.punch.punch_count,
     lastPunchAt: input.punch.last_punch_at,
+    firstPunchAt: input.punch.first_punch_at,
+    allowEarlyOut: input.allowEarlyOut,
     workDate: input.workDate,
     shiftStart: input.shiftStart,
     shiftEnd: input.shiftEnd,
@@ -111,7 +115,7 @@ export function classifyPunchDay(input: {
   if (!hasValidOut) {
     // Evening absence after the day can still be judged.
     if (dayClosed) outBand = "half_lop"
-  } else {
+  } else if (!input.allowEarlyOut) {
     const lastMs = Date.parse(input.punch.last_punch_at)
     const outResult = classifyDelayBand(delayMs(endMs, lastMs), input.rules, merciesLeft)
     merciesLeft = outResult.merciesLeft

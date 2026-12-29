@@ -72,6 +72,7 @@ export function classifyStaffDay(args: {
   leaveApplications: readonly LeaveApplication[]
   shiftStart?: string | null
   shiftEnd?: string | null
+  allowEarlyOut?: boolean
 }): StaffDayView {
   const { dateKey, todayKey, punch, holidays, leaveApplications } = args
   const holiday = findHolidayCoveringDate(holidays, dateKey)
@@ -118,6 +119,8 @@ export function classifyStaffDay(args: {
     const outAt = dayOutPunchAt({
       punchCount: punch.punch_count,
       lastPunchAt: punch.last_punch_at,
+      firstPunchAt: punch.first_punch_at,
+      allowEarlyOut: args.allowEarlyOut,
       workDate: dateKey,
       shiftStart: args.shiftStart,
       shiftEnd: args.shiftEnd,
@@ -189,6 +192,7 @@ export function classifyStaffMonth(args: {
   leaveApplications: readonly LeaveApplication[]
   shiftStart?: string | null
   shiftEnd?: string | null
+  allowEarlyOut?: boolean
   rules?: AttendanceMercyRules
   now?: Date
 }): Map<string, StaffDayView> {
@@ -207,6 +211,7 @@ export function classifyStaffMonth(args: {
       leaveApplications: args.leaveApplications,
       shiftStart: args.shiftStart,
       shiftEnd: args.shiftEnd,
+      allowEarlyOut: args.allowEarlyOut,
     })
 
     // Leave, holiday, and weekly off stay ahead of punch LOP.
@@ -221,6 +226,7 @@ export function classifyStaffMonth(args: {
       punch,
       shiftStart: args.shiftStart,
       shiftEnd: args.shiftEnd,
+      allowEarlyOut: args.allowEarlyOut,
       rules,
       merciesLeft,
       now: args.now,

@@ -17,6 +17,7 @@ import {
   isAuthUserLinkedElsewhere,
   isEmployeeCodeTaken,
   departmentForEmployee,
+  isDeliveryAttendanceDesignation,
   normalizeDesignation,
   shiftDurationMinutes,
   stripStatutoryFromDirectoryRow,
@@ -143,6 +144,14 @@ describe("normalizeDesignation", () => {
       designation: "Assist. Manager",
       designationSource: null,
     })
+  })
+})
+
+describe("isDeliveryAttendanceDesignation", () => {
+  it("matches Driver and Helper only", () => {
+    expect(isDeliveryAttendanceDesignation("Driver")).toBe(true)
+    expect(isDeliveryAttendanceDesignation("helper")).toBe(true)
+    expect(isDeliveryAttendanceDesignation("Sales Executive")).toBe(false)
   })
 })
 

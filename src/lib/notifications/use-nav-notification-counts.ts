@@ -20,6 +20,11 @@ import {
   listMyLeaveApplications,
 } from "@/lib/leave/api"
 import { hasAdminAccess } from "@/lib/access/admin-role"
+import {
+  countPendingDeliveryAttendance,
+  deliveryAttendanceKeys,
+} from "@/lib/attendance/delivery-attendance"
+import { ATTENDANCE_VERIFY } from "@/lib/attendance/rules"
 import { countOpenHelpdeskRequests, helpdeskKeys } from "@/lib/helpdesk/api"
 import { HELPDESK_MANAGE } from "@/lib/helpdesk/rules"
 import { LEAVE_APPLY, LEAVE_APPROVE } from "@/lib/leave/rules"
@@ -185,6 +190,13 @@ export function useNavNotificationCounts(): NavNotificationCounts {
     enabled: ready && canPlan,
     ...notifyQuery,
   })
+  const canVerifyDelivery = access.can(ATTENDANCE_VERIFY)
+  const deliveryPending = useQuery({
+    queryKey: deliveryAttendanceKeys.pendingCount,
+    queryFn: countPendingDeliveryAttendance,
+    enabled: ready && canVerifyDelivery,
+    ...notifyQuery,
+  })
   const canManageHelpdesk = access.can(HELPDESK_MANAGE)
   const helpdeskOpen = useQuery({
     queryKey: helpdeskKeys.openCount,
@@ -230,6 +242,9 @@ export function useNavNotificationCounts(): NavNotificationCounts {
   if (canIssueNotes) byPath["/deliveries"] = generatedNotes.data?.length ?? 0
   if (canPlan) byPath["/delivery-plan"] = deliveryPlanSidebarCount(deliveryPlan)
   if (canManageHelpdesk) byPath["/help"] = helpdeskOpen.data ?? 0
+  if (canVerifyDelivery) {
+    byPath["/alm/attendance-verification"] = deliveryPending.data ?? 0
+  }
 
   return {
     byPath,

@@ -6,6 +6,7 @@
 
 export const ATTENDANCE_READ = "attendance.read"
 export const ATTENDANCE_MANAGE = "attendance.manage"
+export const ATTENDANCE_VERIFY = "attendance.verify"
 
 /**
  * Synthetic serial for daily-register punch corrections.
@@ -15,12 +16,22 @@ export const ATTENDANCE_MANAGE = "attendance.manage"
 export const MANUAL_CORRECTION_SERIAL = "MANUAL"
 
 /**
+ * Synthetic serial for Driver and Helper selfie attendance.
+ * It is stored on attendance_devices so those marks count as punches, and it is
+ * not a physical punch-in device.
+ */
+export const DELIVERY_ATTENDANCE_SERIAL = "DELIVERY-ATTENDANCE"
+
+/**
  * Physical Office and Godown devices only. MANUAL stays in the ledger for
  * corrections and is left out of punch-in device tabs and filters.
  * @param serialNumber - attendance_devices.serial_number
  */
 export function isPunchInDevice(serialNumber: string): boolean {
-  return serialNumber !== MANUAL_CORRECTION_SERIAL
+  return (
+    serialNumber !== MANUAL_CORRECTION_SERIAL &&
+    serialNumber !== DELIVERY_ATTENDANCE_SERIAL
+  )
 }
 
 /** Deep sync window. Matches DEEP_SYNC_MAX_DAYS in the attendance-sync function. */
@@ -98,6 +109,10 @@ export type DayStatusInput = {
   punchCount: number
   /** ISO timestamptz of the day's last device punch (candidate Out). */
   lastPunchAt?: string | null
+  /** ISO timestamptz of the day's first punch. Used when an early Out is allowed. */
+  firstPunchAt?: string | null
+  /** Driver and Helper delivery Out can close the day before the office window. */
+  allowEarlyOut?: boolean
   /** IST work_date key (yyyy-mm-dd). */
   workDate: string
   /** HH:MM or HH:MM:SS — used to detect overnight shifts. */
@@ -186,11 +201,21 @@ function nextIstDateKey(dateKey: string): string {
 export function isValidShiftOutPunch(input: {
   punchCount: number
   lastPunchAt?: string | null
+  firstPunchAt?: string | null
+  allowEarlyOut?: boolean
   workDate: string
   shiftStart?: string | null
   shiftEnd?: string | null
 }): boolean {
   if (input.punchCount < 2 || !input.lastPunchAt) return false
+  // Delivery crew finish routes at different hours, so a later Out selfie counts.
+  if (input.allowEarlyOut) {
+    if (!input.firstPunchAt) return true
+    const firstMs = Date.parse(input.firstPunchAt)
+    const lastMs = Date.parse(input.lastPunchAt)
+    if (Number.isNaN(firstMs) || Number.isNaN(lastMs)) return false
+    return lastMs > firstMs
+  }
   const endMs = shiftEndUtcMs(input.workDate, input.shiftStart, input.shiftEnd)
   const windowStartMs = endMs - VALID_OUT_BEFORE_SHIFT_END_MINUTES * 60 * 1000
   const lastMs = Date.parse(input.lastPunchAt)

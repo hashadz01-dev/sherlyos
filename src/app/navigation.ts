@@ -124,6 +124,26 @@ export const navigationItems: AppNavItem[] = [
     hideInSidebar: true,
   },
   {
+    to: "/alm/dash",
+    label: "ALM Dash",
+    title: "ALM Dash",
+    description:
+      "Per-employee attendance and leave dashboard with calendar, day punches, KPIs, and punch-in graphs.",
+    group: "ALM",
+    icon: CalendarDays,
+    anyPermissions: ["attendance.read", "leave.read", "leave.apply", "leave.approve"],
+  },
+  {
+    to: "/alm/attendance-verification",
+    label: "Attendance verification",
+    title: "Attendance verification",
+    description:
+      "Accounts verifies Driver and Helper delivery selfies before they count as attendance.",
+    group: "ALM",
+    icon: ClipboardCheck,
+    permission: "attendance.verify",
+  },
+  {
     to: "/alm/leave",
     label: "Leave & Applications",
     title: "Leave & Applications",

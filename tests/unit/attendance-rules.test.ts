@@ -109,6 +109,17 @@ describe("dayStatus / valid out window", () => {
     const late = "2026-12-15T10:45:00+00:00"
     expect(VALID_OUT_BEFORE_SHIFT_END_MINUTES).toBe(60)
     expect(
+      isValidShiftOutPunch({
+        punchCount: 2,
+        firstPunchAt: "2026-12-30T03:10:00.000Z",
+        lastPunchAt: "2026-12-30T09:40:00.000Z",
+        allowEarlyOut: true,
+        workDate: "2026-12-30",
+        shiftStart: "08:30",
+        shiftEnd: "17:30",
+      }),
+    ).toBe(true)
+    expect(
       dayStatus({
         punchCount: 2,
         lastPunchAt: late,
@@ -189,5 +200,6 @@ describe("isPunchInDevice", () => {
     expect(isPunchInDevice("PGG2241300249")).toBe(true)
     expect(isPunchInDevice("PGG2241300252")).toBe(true)
     expect(isPunchInDevice("MANUAL")).toBe(false)
+    expect(isPunchInDevice("DELIVERY-ATTENDANCE")).toBe(false)
   })
 })

@@ -33,6 +33,7 @@ export function VerificationGeoCamera({
   placeFallback = "Godown verification",
   cameraDeniedMessage = "Allow camera access to photograph the godown.",
   stampFailMessage = "Could not stamp the photo.",
+  facingMode = "environment",
 }: {
   open: boolean
   disabled?: boolean
@@ -48,6 +49,8 @@ export function VerificationGeoCamera({
   /** Context-specific copy when getUserMedia is denied. */
   cameraDeniedMessage?: string
   stampFailMessage?: string
+  /** Front camera for a delivery-attendance selfie. Godown and POD stay on the rear camera. */
+  facingMode?: "user" | "environment"
 }) {
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const streamRef = useRef<MediaStream | null>(null)
@@ -96,7 +99,7 @@ export function VerificationGeoCamera({
     setLocationReady(false)
   }
 
-  /** Prefer rear camera; fall back to any camera when facingMode is unsupported. */
+  /** Prefer the requested camera; fall back to any camera when facingMode is unsupported. */
   async function openMediaStream() {
     if (!navigator.mediaDevices?.getUserMedia) {
       throw new Error("This device cannot open the camera.")
@@ -105,7 +108,7 @@ export function VerificationGeoCamera({
       return await navigator.mediaDevices.getUserMedia({
         audio: false,
         video: {
-          facingMode: { ideal: "environment" },
+          facingMode: { ideal: facingMode },
           width: { ideal: 1280 },
           height: { ideal: 720 },
         },

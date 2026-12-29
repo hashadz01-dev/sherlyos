@@ -696,6 +696,16 @@ export const StaffCalendarPage = lazy(() =>
     default: m.StaffCalendarPage,
   })),
 )
+export const AlmDashPage = lazy(() =>
+  import("@/features/alm/AlmDashPage").then((m) => ({
+    default: m.AlmDashPage,
+  })),
+)
+export const DeliveryAttendanceReviewPage = lazy(() =>
+  import("@/features/alm/DeliveryAttendanceReviewPage").then((m) => ({
+    default: m.DeliveryAttendanceReviewPage,
+  })),
+)
 export const MyProfilePage = lazy(() =>
   import("@/features/alm/MyProfilePage").then((m) => ({
     default: m.MyProfilePage,

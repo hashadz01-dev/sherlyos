@@ -49,6 +49,18 @@ describe("punch day outcomes", () => {
     })
     expect(result.band).toBe("half_lop")
   })
+
+  it("accepts a Driver Out before the office punch-out window", () => {
+    const result = classifyPunchDay({
+      workDate: "2026-12-08",
+      todayKey: "2026-12-15",
+      punch: punch("2026-12-08", "08:30", "15:10"),
+      allowEarlyOut: true,
+      rules,
+      merciesLeft: 2,
+    })
+    expect(result.band).toBe("ok")
+  })
 })
 
 describe("monthly mercy calendar", () => {

@@ -15,7 +15,7 @@ const listSources = vi.mocked(listDamageReportSources)
 function transitRows(page: number) {
   const all = Array.from({ length: 11 }, (_, index) => ({
     id: `d${index + 1}`,
-    kind: "dispatch_consumed",
+    kind: "dispatch_consumed" as const,
     label: `DS-${String(index + 1).padStart(2, "0")}`,
     godown_id: "g1",
     dispatch_id: `d${index + 1}`,

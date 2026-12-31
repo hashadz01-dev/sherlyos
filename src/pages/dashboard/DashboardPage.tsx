@@ -1,5 +1,6 @@
+import { lazy, Suspense } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { Link } from "react-router"
+import { Link, useSearchParams } from "react-router"
 import { LoadingBlock } from "@/components/shared/LoadingState"
 import { ActivityTrends } from "@/features/dashboard/ActivityTrends"
 import {
@@ -25,16 +26,93 @@ import {
   reportsReadPermission,
 } from "@/lib/reports/access"
 import {
+  parseOverviewView,
+  showAccountsOwnerSwitch,
+} from "@/lib/reports/accounts-overview"
+import {
   getOperationsDashboard,
   reportKeys,
   type OperationsDashboard,
 } from "@/lib/reports/api"
+const OwnerOverviewPage = lazy(() =>
+  import("@/features/dashboard/owner/OwnerOverviewPage").then((module) => ({
+    default: module.OwnerOverviewPage,
+  })),
+)
+const AccountsOverviewPage = lazy(() =>
+  import("@/features/dashboard/accounts/AccountsOverviewPage").then((module) => ({
+    default: module.AccountsOverviewPage,
+  })),
+)
+
+/**
+ * Accounts (orders.verify) get the Accounts page.
+ * Other reports readers get the owner Overview. Everyone else keeps the operations page.
+ */
+export function DashboardPage() {
+  const access = useAccess()
+  const [params, setParams] = useSearchParams()
+
+  if (access.loading) return <LoadingBlock label="Loading overview" />
+
+  const view = parseOverviewView(params.get("view"), access.can)
+  const bothRoles = showAccountsOwnerSwitch(access.can)
+
+  if (view === "accounts") {
+    return (
+      <Suspense fallback={<LoadingBlock label="Loading overview" />}>
+        <AccountsOverviewPage
+          showSwitch={bothRoles}
+          onOwnerView={() => {
+            const copy = new URLSearchParams(params)
+            copy.set("view", "owner")
+            setParams(copy, { replace: true })
+          }}
+        />
+      </Suspense>
+    )
+  }
+
+  if (!access.can(reportsReadPermission)) {
+    return <OperationsDashboardPage />
+  }
+
+  return (
+    <Suspense fallback={<LoadingBlock label="Loading overview" />}>
+      {bothRoles ? (
+        <div className="mb-3 flex justify-end">
+          <div className="flex rounded-xl border border-[#e3e8f1] bg-white p-1" role="group" aria-label="Overview">
+            <button
+              type="button"
+              className="min-h-10 rounded-lg px-3 text-sm font-medium text-[#0f1b33]"
+              onClick={() => {
+                const copy = new URLSearchParams(params)
+                copy.set("view", "accounts")
+                setParams(copy, { replace: true })
+              }}
+            >
+              Accounts
+            </button>
+            <button
+              type="button"
+              aria-pressed="true"
+              className="min-h-10 rounded-lg bg-[#2f6fe0] px-3 text-sm font-medium text-white"
+            >
+              Owner
+            </button>
+          </div>
+        </div>
+      ) : null}
+      <OwnerOverviewPage />
+    </Suspense>
+  )
+}
 
 /**
  * Compact operations command centre.
  * KPI cards stay on the current snapshot. Historical activity uses the selected period.
  */
-export function DashboardPage() {
+function OperationsDashboardPage() {
   useDocumentTitle(
     "Operations Dashboard",
     "Your warehouse operations at a glance.",

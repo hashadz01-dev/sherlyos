@@ -1,5 +1,5 @@
 import { Bell, CircleHelp, Menu } from "lucide-react"
-import { Link, useNavigate } from "react-router"
+import { Link, useNavigate, useSearchParams } from "react-router"
 import { findNavigationItem } from "@/app/navigation"
 import { BrandMark } from "@/components/layout/BrandMark"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
@@ -22,15 +22,24 @@ import {
 } from "@/components/ui/popover"
 import { useAuth } from "@/hooks/use-auth"
 import { EmailLink } from "@/components/shared/ContactLinks"
+import { useAccess } from "@/lib/access/use-access"
+import { overviewTopBarTitle } from "@/lib/reports/accounts-overview"
 import { emailInitial } from "@/lib/utilities/email-initial"
 import { useUiStore } from "@/stores/ui-store"
 
 export function TopBar({ pathname }: { pathname: string }) {
   const navigate = useNavigate()
   const { session, signOut } = useAuth()
+  const access = useAccess()
+  const [params] = useSearchParams()
   const setMobileNavOpen = useUiStore((state) => state.setMobileNavOpen)
   const current = findNavigationItem(pathname)
   const email = session?.user.email
+  // `/` is shared. Accounts sees Accounts, owner Overview sees Overview.
+  const title =
+    (!access.loading && overviewTopBarTitle(pathname, params.get("view"), access.can)) ||
+    current?.title ||
+    "SherlysOS"
 
   async function handleSignOut() {
     await signOut()
@@ -54,7 +63,7 @@ export function TopBar({ pathname }: { pathname: string }) {
       </div>
       <div className="hidden min-w-0 md:block">
         <p className="truncate text-sm font-medium text-foreground">
-          {current?.title ?? "SherlysOS"}
+          {title}
         </p>
       </div>
       <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">

@@ -1,8 +1,7 @@
 import type { AppNavItem } from "@/types/navigation"
 
-/** Paths that stay Admin/staff-admin unless employees.read or audit.read is granted. */
+/** Paths that stay Admin/staff-admin unless employees.manage or audit.read is granted. */
 export const ADMIN_ONLY_NAV_PATHS = [
-  "/godowns",
   "/users-roles",
   "/audit",
 ] as const

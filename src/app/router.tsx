@@ -1439,60 +1439,33 @@ export const appRouteObjects: RouteObject[] = [
             ),
           },
           {
+            // Signed-in roles can browse godowns, zones, and crates. Writes stay on the page checks.
             path: "godowns",
-            element: (
-              <RequirePermission permission="employees.manage">
-                <GodownsPage />
-              </RequirePermission>
-            ),
+            element: <GodownsPage />,
           },
           {
             path: "godowns/:godownId/zones",
-            element: (
-              <RequirePermission permission="employees.manage">
-                <GodownZonesPage />
-              </RequirePermission>
-            ),
+            element: <GodownZonesPage />,
           },
           {
             path: "godowns/:godownId/zones/planned/:zoneKey",
-            element: (
-              <RequirePermission permission="employees.manage">
-                <PlannedZonePreviewPage />
-              </RequirePermission>
-            ),
+            element: <PlannedZonePreviewPage />,
           },
           {
             path: "godowns/:godownId/zones/planned/:zoneKey/crates/:slot",
-            element: (
-              <RequirePermission permission="employees.manage">
-                <PlannedCratePreviewPage />
-              </RequirePermission>
-            ),
+            element: <PlannedCratePreviewPage />,
           },
           {
             path: "godowns/:godownId/zones/:zoneId/crates/preview/:slot",
-            element: (
-              <RequirePermission permission="employees.manage">
-                <PlannedCratePreviewPage />
-              </RequirePermission>
-            ),
+            element: <PlannedCratePreviewPage />,
           },
           {
             path: "godowns/:godownId/zones/:zoneId/crates",
-            element: (
-              <RequirePermission permission="employees.manage">
-                <ZoneCratesPage />
-              </RequirePermission>
-            ),
+            element: <ZoneCratesPage />,
           },
           {
             path: "godowns/:godownId/zones/:zoneId/crates/:crateId",
-            element: (
-              <RequirePermission permission="employees.manage">
-                <CrateCapacityPage />
-              </RequirePermission>
-            ),
+            element: <CrateCapacityPage />,
           },
           {
             path: "branches",

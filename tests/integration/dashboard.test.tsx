@@ -15,6 +15,11 @@ const reports = vi.hoisted(() => ({
   getOperationsDashboardPeriod: vi.fn(),
 }))
 
+const accountsOverview = vi.hoisted(() => ({
+  getAccountsOverview: vi.fn(),
+  getAccountsOverviewDetail: vi.fn(),
+}))
+
 const damageApi = vi.hoisted(() => ({
   getDamageDashboard: vi.fn(),
 }))
@@ -46,6 +51,17 @@ vi.mock("@/lib/reports/api", async () => {
     ...actual,
     getOperationsDashboard: reports.getOperationsDashboard,
     getOperationsDashboardPeriod: reports.getOperationsDashboardPeriod,
+  }
+})
+
+vi.mock("@/lib/reports/accounts-overview", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/reports/accounts-overview")>(
+    "@/lib/reports/accounts-overview",
+  )
+  return {
+    ...actual,
+    getAccountsOverview: accountsOverview.getAccountsOverview,
+    getAccountsOverviewDetail: accountsOverview.getAccountsOverviewDetail,
   }
 })
 
@@ -93,6 +109,35 @@ function renderDashboard() {
 
 describe("dashboard", () => {
   beforeEach(() => {
+    accountsOverview.getAccountsOverview.mockResolvedValue({
+      timezone: "Asia/Kolkata",
+      from: "2026-12-02",
+      to: "2026-12-31",
+      previous_from: "2026-11-02",
+      previous_to: "2026-12-01",
+      today: "2026-12-31",
+      waiting_count: 2,
+      money: { visible: false },
+      bills: { visible: false },
+      petty: { visible: false },
+      spent: { visible: false },
+      ageing: { visible: false },
+      attention: [
+        {
+          key: "orders",
+          label: "Orders to verify",
+          detail: "Packing cannot start before this",
+          href: "/orders/verification",
+          count: 2,
+          age_days: 1,
+        },
+      ],
+    })
+    accountsOverview.getAccountsOverviewDetail.mockResolvedValue({
+      tab: "stock",
+      visible: true,
+      items: [],
+    })
     reports.getOperationsDashboardPeriod.mockResolvedValue({
       timezone: "UTC",
       filter_branch: null,
@@ -252,13 +297,16 @@ describe("dashboard", () => {
     })
     renderDashboard()
 
-    expect((await screen.findAllByText("Submitted")).length).toBeGreaterThan(0)
+    expect(await screen.findByRole("heading", { name: "Accounts" })).toBeInTheDocument()
+    expect(screen.getAllByText("Accounts").length).toBeGreaterThan(1)
+    expect(await screen.findByText("Orders to verify")).toBeInTheDocument()
     expect(
       screen.queryByText(/You are not assigned to Godown 1/i),
     ).not.toBeInTheDocument()
-    expect(
-      screen.getByRole("link", { name: "Open Verified orders" }),
-    ).toHaveAttribute("href", "/orders/verification")
+    expect(screen.getByRole("link", { name: /Orders to verify/ })).toHaveAttribute(
+      "href",
+      "/orders/verification",
+    )
     expect(
       screen.getByRole("link", { name: "Order verification" }),
     ).toBeInTheDocument()

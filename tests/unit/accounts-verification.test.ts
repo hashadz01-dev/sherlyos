@@ -42,6 +42,7 @@ describe("Accounts verification navigation", () => {
     expect(paths).toContain("/deliveries")
     expect(paths).toContain("/invoices")
     expect(paths).toContain("/employees")
+    expect(paths).toContain("/godowns")
     for (const path of ADMIN_ONLY_NAV_PATHS) {
       expect(paths).not.toContain(path)
     }

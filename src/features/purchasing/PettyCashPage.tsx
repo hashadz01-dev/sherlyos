@@ -27,11 +27,9 @@ import {
   recordPettyCashTopUp,
   type PettyCashEntryFilters,
 } from "@/lib/purchasing/petty-cash-api"
+import { PETTY_CASH_FLOAT_TARGET } from "@/lib/purchasing/petty-cash-float"
 import { formatGodownLabel } from "@/lib/warehouse/labels"
 import { notify } from "@/lib/utilities/notify"
-
-/** Target company float from the operations architecture (INR). */
-const PETTY_CASH_FLOAT_TARGET = 25_000
 
 /** Parse ledger amount text/number for threshold comparisons. */
 function balanceNumber(value: string | number | null | undefined): number {

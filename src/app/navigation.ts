@@ -743,7 +743,7 @@ export const navigationItems: AppNavItem[] = [
       "Physical warehouses. Workflow branches from the blueprint are not listed here.",
     group: "Administration",
     icon: Building2,
-    permission: "employees.manage",
+    // Every signed-in role can open the warehouse map. Create and activate stay on branches.manage.
   },
   {
     to: "/audit",

@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button"
 import {
   canvasToJpegFile,
   drawPodGeoStamp,
+  geoStampNote,
   lookupPodPlaceLabel,
   readPodGeoTag,
   type PodGeoTag,
@@ -37,7 +38,7 @@ export function VerificationGeoCamera({
 }: {
   open: boolean
   disabled?: boolean
-  onCapture: (file: File) => void
+  onCapture: (file: File, stampNote?: string) => void
   onClose: () => void
   title?: string
   hint?: string
@@ -304,9 +305,10 @@ export function VerificationGeoCamera({
   function usePhoto() {
     if (!pendingFile || !geo) return
     const file = pendingFile
+    const stampNote = geoStampNote(geo, placeLabel, placeFallback)
     clearPending()
     resetPrefetch()
-    onCapture(file)
+    onCapture(file, stampNote)
     onClose()
   }
 
@@ -390,7 +392,7 @@ export function VerificationGeoCamera({
           <img
             src={pendingPreview}
             alt={previewAlt}
-            className="max-h-56 w-full max-w-full rounded-lg bg-muted object-contain"
+            className="max-h-80 w-full max-w-full rounded-lg bg-muted object-contain"
           />
           <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap">
             <Button

@@ -61,6 +61,24 @@ export async function lookupPodPlaceLabel(
   }
 }
 
+/** Readable geo-tag for the photo viewer. The same lines are burned into the JPEG. */
+export function geoStampNote(
+  geo: PodGeoTag,
+  place: PodPlaceLabel | null,
+  placeFallback: string,
+) {
+  const placeLine = place?.title || placeFallback
+  const detail = place?.detail?.trim()
+  const accuracy = geo.accuracyM != null ? `, accuracy ±${Math.round(geo.accuracyM)} m` : ""
+  const lines = [
+    placeLine,
+    detail || null,
+    `Lat ${geo.latitude.toFixed(6)}, Long ${geo.longitude.toFixed(6)}${accuracy}`,
+    formatStampClock(geo.capturedAt),
+  ].filter(Boolean)
+  return lines.join("\n").slice(0, 500)
+}
+
 function formatStampClock(iso: string) {
   const date = new Date(iso)
   const datePart = date.toLocaleDateString(undefined, {
@@ -89,6 +107,111 @@ export type GeoStampBranding = {
   placeFallback?: string
 }
 
+export type GeoStampPlan = {
+  pad: number
+  titleSize: number
+  bodySize: number
+  smallSize: number
+  bandHeight: number
+  /** Baselines measured from the top of the stamp band. */
+  headingY: number
+  placeY: number
+  detailYs: number[]
+  coordsY: number
+  clockY: number
+}
+
+/**
+ * Size the stamp from the lines it must show. Font size follows the frame width,
+ * so a fixed share of the height used to push the address, coordinates, and time
+ * off the bottom of a wide camera frame.
+ */
+export function planGeoStamp(
+  width: number,
+  height: number,
+  detailLines: number,
+): GeoStampPlan {
+  const pad = Math.max(8, Math.round(width * 0.025))
+  let titleSize = Math.max(14, Math.round(width * 0.028))
+  let bodySize = Math.max(12, Math.round(width * 0.022))
+  let smallSize = Math.max(11, Math.round(width * 0.018))
+  const lines = Math.max(0, Math.min(2, detailLines))
+
+  const bandFor = () => {
+    const gaps =
+      Math.round(bodySize * 0.45) +
+      (lines > 0 ? lines * Math.round(smallSize * 0.35) : 0) +
+      Math.round(smallSize * 0.55) +
+      Math.round(smallSize * 0.4)
+    return pad * 2 + titleSize + bodySize + lines * smallSize + bodySize + smallSize + gaps
+  }
+
+  // Keep the banner readable, but never taller than the frame.
+  const maxBand = Math.max(72, Math.min(height - 4, Math.round(height * 0.46)))
+  while (bandFor() > maxBand && titleSize > 11) {
+    titleSize -= 1
+    bodySize = Math.max(10, bodySize - 1)
+    smallSize = Math.max(9, smallSize - 1)
+  }
+
+  const bandHeight = Math.min(height, bandFor())
+  let y = pad + titleSize
+  const headingY = y
+  y += Math.round(bodySize * 0.45) + bodySize
+  const placeY = y
+  const detailYs: number[] = []
+  for (let index = 0; index < lines; index += 1) {
+    y += Math.round(smallSize * 0.35) + smallSize
+    detailYs.push(y)
+  }
+  y += Math.round(smallSize * 0.55) + bodySize
+  const coordsY = y
+  y += Math.round(smallSize * 0.4) + smallSize
+  const clockY = y
+
+  return {
+    pad,
+    titleSize,
+    bodySize,
+    smallSize,
+    bandHeight,
+    headingY,
+    placeY,
+    detailYs,
+    coordsY,
+    clockY,
+  }
+}
+
+/** Break a long address across the stamp instead of cutting it to one short line. */
+function wrapCanvasText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+  maxLines: number,
+) {
+  const words = text.trim().split(/\s+/).filter(Boolean)
+  if (words.length === 0) return []
+  const lines: string[] = []
+  let current = ""
+  for (const word of words) {
+    const next = current ? `${current} ${word}` : word
+    if (current && ctx.measureText(next).width > maxWidth) {
+      lines.push(current)
+      current = word
+      if (lines.length === maxLines) break
+    } else {
+      current = next
+    }
+  }
+  if (lines.length < maxLines && current) lines.push(current)
+  const used = lines.join(" ")
+  if (used.length < text.trim().length && lines.length > 0) {
+    lines[lines.length - 1] = truncateCanvasText(ctx, `${lines[lines.length - 1]}…`, maxWidth)
+  }
+  return lines.map((line) => truncateCanvasText(ctx, line, maxWidth))
+}
+
 /**
  * Burn a GPS Map Camera–style banner onto the bottom of the frame.
  * Mutates the canvas in place so the uploaded JPEG carries the stamp.
@@ -103,49 +226,56 @@ export function drawPodGeoStamp(
 ) {
   const heading = branding.heading ?? "SherlysOS POD"
   const placeFallback = branding.placeFallback ?? "Store delivery location"
-  const bandHeight = Math.max(Math.round(height * 0.26), 120)
-  const top = height - bandHeight
-  const pad = Math.round(width * 0.03)
-  const titleSize = Math.max(14, Math.round(width * 0.035))
-  const bodySize = Math.max(12, Math.round(width * 0.028))
-  const smallSize = Math.max(11, Math.round(width * 0.024))
+  const detail = place?.detail?.trim() || null
+  // Plan for two address lines, then drop the second if the address fits on one.
+  const planned = planGeoStamp(width, height, detail ? 2 : 0)
+  ctx.font = `400 ${planned.smallSize}px system-ui, sans-serif`
+  const detailLines = detail
+    ? wrapCanvasText(ctx, detail, width - planned.pad * 2, 2)
+    : []
+  const plan = detailLines.length === planned.detailYs.length
+    ? planned
+    : planGeoStamp(width, height, detailLines.length)
+  const top = height - plan.bandHeight
 
   ctx.save()
   ctx.fillStyle = "rgba(0, 0, 0, 0.72)"
-  ctx.fillRect(0, top, width, bandHeight)
+  ctx.fillRect(0, top, width, plan.bandHeight)
 
-  let y = top + pad + titleSize
   ctx.fillStyle = "#ffffff"
-  ctx.font = `700 ${titleSize}px system-ui, sans-serif`
-  ctx.fillText(heading, pad, y)
+  ctx.font = `700 ${plan.titleSize}px system-ui, sans-serif`
+  ctx.fillText(heading, plan.pad, top + plan.headingY)
 
-  y += titleSize + Math.round(bodySize * 0.55)
-  ctx.font = `600 ${bodySize}px system-ui, sans-serif`
+  ctx.font = `600 ${plan.bodySize}px system-ui, sans-serif`
   const title = place?.title || placeFallback
-  ctx.fillText(truncateCanvasText(ctx, title, width - pad * 2), pad, y)
+  ctx.fillText(truncateCanvasText(ctx, title, width - plan.pad * 2), plan.pad, top + plan.placeY)
 
-  if (place?.detail) {
-    y += bodySize + Math.round(smallSize * 0.45)
-    ctx.font = `400 ${smallSize}px system-ui, sans-serif`
+  if (detailLines.length > 0) {
+    ctx.font = `400 ${plan.smallSize}px system-ui, sans-serif`
     ctx.fillStyle = "#e2e8f0"
-    ctx.fillText(truncateCanvasText(ctx, place.detail, width - pad * 2), pad, y)
+    detailLines.forEach((line, index) => {
+      const baseline = plan.detailYs[index]
+      if (baseline != null) ctx.fillText(line, plan.pad, top + baseline)
+    })
   }
 
-  y += bodySize + Math.round(smallSize * 0.7)
   ctx.fillStyle = "#ffffff"
-  ctx.font = `600 ${bodySize}px system-ui, sans-serif`
+  ctx.font = `600 ${plan.bodySize}px system-ui, sans-serif`
   const accuracy =
     geo.accuracyM != null ? `  ·  ±${Math.round(geo.accuracyM)}m` : ""
   ctx.fillText(
-    `Lat ${geo.latitude.toFixed(6)}°    Long ${geo.longitude.toFixed(6)}°${accuracy}`,
-    pad,
-    y,
+    truncateCanvasText(
+      ctx,
+      `Lat ${geo.latitude.toFixed(6)}°    Long ${geo.longitude.toFixed(6)}°${accuracy}`,
+      width - plan.pad * 2,
+    ),
+    plan.pad,
+    top + plan.coordsY,
   )
 
-  y += bodySize + Math.round(smallSize * 0.55)
-  ctx.font = `500 ${smallSize}px system-ui, sans-serif`
+  ctx.font = `500 ${plan.smallSize}px system-ui, sans-serif`
   ctx.fillStyle = "#cbd5e1"
-  ctx.fillText(formatStampClock(geo.capturedAt), pad, y)
+  ctx.fillText(formatStampClock(geo.capturedAt), plan.pad, top + plan.clockY)
   ctx.restore()
 }
 
